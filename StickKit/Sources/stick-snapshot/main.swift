@@ -12,12 +12,13 @@ import UniformTypeIdentifiers
 // at 30 fps per exercise (three-quarter and side), for turning into video with ffmpeg.
 
 var arguments = Array(CommandLine.arguments.dropFirst())
-if arguments.contains(where: { $0.hasPrefix("-") && !["--frames", "--baked", "--only"].contains($0) }) {
-    print("usage: stick-snapshot [output-dir] [--baked dir] [--only id1,id2] [--frames]")
+if arguments.contains(where: { $0.hasPrefix("-") && !["--frames", "--baked", "--only", "--cell"].contains($0) }) {
+    print("usage: stick-snapshot [output-dir] [--baked dir] [--only id1,id2] [--cell px] [--frames]")
     exit(arguments.contains { $0 == "-h" || $0 == "--help" } ? 0 : 2)
 }
 let wantFrames = arguments.contains("--frames")
 arguments.removeAll { $0 == "--frames" }
+var cellArgument: Int?
 // --only id1,id2 renders just those exercises.
 var only: Set<String>?
 if let i = arguments.firstIndex(of: "--only"), i + 1 < arguments.count {
@@ -42,6 +43,10 @@ func write(_ image: CGImage, to url: URL) throws {
 }
 
 let renderer = try StickRenderer()
+if let i = arguments.firstIndex(of: "--cell"), i + 1 < arguments.count {
+    cellArgument = Int(arguments[i + 1])
+    arguments.removeSubrange(i...(i + 1))
+}
 // Per-exercise starting camera from catalog.json, when the baked folder has one.
 let views: [String: (yaw: Float, pitch: Float)] = {
     guard let data = try? Data(contentsOf: baked.appendingPathComponent("catalog.json")),
@@ -58,7 +63,7 @@ guard !files.isEmpty else {
     exit(1)
 }
 
-let cell = 300
+let cell = cellArgument ?? 300
 let moments = 6
 let columns = moments + 1
 let start = Date()

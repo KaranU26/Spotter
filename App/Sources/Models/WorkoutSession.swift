@@ -4,12 +4,14 @@ import SwiftData
 import UIKit
 import UserNotifications
 
-/// Owns the workout in progress and the rest timer.
+/// Owns the workout in progress, the rest timer and the Lock Screen / Dynamic Island activity.
 /// The workout itself lives in SwiftData (endedAt == nil), so it survives the app being killed.
+/// Edits go through `editor`.
 @MainActor
 @Observable
 final class WorkoutSession {
     private(set) var workout: Workout?
+    private(set) var editor: WorkoutEditor?
     /// Full-screen logger showing (true) or collapsed to the bar above the tab bar (false).
     var isExpanded = false
     /// Set right after saving, to show the summary.
@@ -18,13 +20,21 @@ final class WorkoutSession {
     private(set) var restEnd: Date?
     private(set) var restTotal: TimeInterval = 0
     private var restTask: Task<Void, Never>?
+    /// Exercise of the most recently ticked set, shown on the Lock Screen.
+    private var currentExercise = ""
 
     private let context: ModelContext
+    private let catalog: ExerciseCatalog
+    private let activity = WorkoutActivity()
 
-    init(context: ModelContext) {
+    init(context: ModelContext, catalog: ExerciseCatalog) {
         self.context = context
+        self.catalog = catalog
         let open = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil }, sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
-        workout = try? context.fetch(open).first
+        if let workout = try? context.fetch(open).first {
+            attach(workout)
+            activity.resume(workout: workout, state: activityState)
+        }
         updateIdleTimer()
     }
 
@@ -39,9 +49,10 @@ final class WorkoutSession {
     func start(_ routine: Routine) {
         let workout = Workout(name: routine.name)
         for (i, planned) in routine.orderedExercises.enumerated() {
-            let entry = WorkoutExercise(exerciseID: planned.exerciseID, order: i, restSeconds: planned.restSeconds)
+            let entry = WorkoutExercise(exerciseID: planned.exerciseID, order: i, restSeconds: planned.restSeconds,
+                                        supersetGroup: planned.supersetGroup)
             entry.sets = planned.orderedSets.enumerated().map { j, s in
-                WorkoutSet(order: j, kind: s.kind, weight: s.weight, reps: s.reps, seconds: s.seconds)
+                WorkoutSet(order: j, kind: s.kind, weight: s.weight, reps: s.reps, seconds: s.seconds, distance: s.distance)
             }
             if entry.sets.isEmpty { entry.sets = [WorkoutSet(order: 0)] }
             workout.exercises.append(entry)
@@ -54,9 +65,10 @@ final class WorkoutSession {
     func repeatWorkout(_ old: Workout) {
         let workout = Workout(name: old.name)
         for (i, oldEntry) in old.orderedExercises.enumerated() {
-            let entry = WorkoutExercise(exerciseID: oldEntry.exerciseID, order: i, restSeconds: oldEntry.restSeconds)
+            let entry = WorkoutExercise(exerciseID: oldEntry.exerciseID, order: i, restSeconds: oldEntry.restSeconds,
+                                        supersetGroup: oldEntry.supersetGroup)
             entry.sets = oldEntry.orderedSets.enumerated().map { j, s in
-                WorkoutSet(order: j, kind: s.kind, weight: s.weight, reps: s.reps, seconds: s.seconds)
+                WorkoutSet(order: j, kind: s.kind, weight: s.weight, reps: s.reps, seconds: s.seconds, distance: s.distance)
             }
             workout.exercises.append(entry)
         }
@@ -66,11 +78,18 @@ final class WorkoutSession {
     private func begin(_ workout: Workout) {
         guard self.workout == nil else { return }
         context.insert(workout)
-        try? context.save()
-        self.workout = workout
+        context.saveOrLog()
+        attach(workout)
         isExpanded = true
         updateIdleTimer()
+        currentExercise = workout.orderedExercises.first.map { catalog.name($0.exerciseID) } ?? ""
+        activity.start(workout: workout, state: activityState)
         Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
+    }
+
+    private func attach(_ workout: Workout) {
+        self.workout = workout
+        editor = WorkoutEditor(workout: workout, context: context, isLive: true)
     }
 
     static func defaultName(at date: Date = .now) -> String {
@@ -82,75 +101,43 @@ final class WorkoutSession {
         }
     }
 
-    // MARK: Editing
+    // MARK: Logging
 
-    func add(_ exercises: [ExerciseInfo]) {
-        guard let workout else { return }
-        let restDefault = UserDefaults.standard.object(forKey: "defaultRest") as? Int ?? 90
-        var order = (workout.exercises.map(\.order).max() ?? -1) + 1
-        for info in exercises {
-            let entry = WorkoutExercise(exerciseID: info.id, order: order, restSeconds: restDefault)
-            let previous = Stats.previousSets(of: info.id, before: workout.startedAt, in: context)
-            let count = max(previous.filter { $0.kind != .warmup }.count, 1)
-            entry.sets = (0..<count).map { WorkoutSet(order: $0) }
-            workout.exercises.append(entry)
-            order += 1
-        }
-        try? context.save()
-    }
-
-    func addSet(to entry: WorkoutExercise) {
-        let last = entry.orderedSets.last
-        let set = WorkoutSet(order: (last?.order ?? -1) + 1, weight: last?.weight, reps: last?.reps, seconds: last?.seconds)
-        entry.sets.append(set)
-    }
-
-    func remove(_ set: WorkoutSet, from entry: WorkoutExercise) {
-        entry.sets.removeAll { $0 == set }
-        context.delete(set)
-        for (i, s) in entry.orderedSets.enumerated() { s.order = i }
-    }
-
-    func remove(_ entry: WorkoutExercise) {
-        guard let workout else { return }
-        workout.exercises.removeAll { $0 == entry }
-        context.delete(entry)
-        for (i, e) in workout.orderedExercises.enumerated() { e.order = i }
-    }
-
-    func move(_ entry: WorkoutExercise, by offset: Int) {
-        guard let workout else { return }
-        var list = workout.orderedExercises
-        guard let i = list.firstIndex(of: entry), list.indices.contains(i + offset) else { return }
-        list.swapAt(i, i + offset)
-        for (k, e) in list.enumerated() { e.order = k }
-    }
-
-    func replace(_ entry: WorkoutExercise, with info: ExerciseInfo) {
-        entry.exerciseID = info.id
-        for set in entry.sets where !set.completed {
-            set.weight = nil
-            set.reps = nil
-            set.seconds = nil
-        }
-    }
-
-    /// Ticks a set. Empty fields are filled from the previous session (or the set above), like the grey hints show.
+    /// Ticks a set and, for the last exercise of a superset (or a plain exercise), starts its rest timer.
     func toggle(_ set: WorkoutSet, in entry: WorkoutExercise, previous: WorkoutSet?) {
-        if set.completed {
-            set.completed = false
-            set.completedAt = nil
-            return
+        guard let editor else { return }
+        let completed = editor.toggle(set, in: entry, previous: previous)
+        context.saveOrLog()
+        guard completed else { return }
+        currentExercise = nextExercise(after: entry).map { catalog.name($0.exerciseID) } ?? ""
+        if entry.restSeconds > 0, editor.isLastInSuperset(entry) {
+            startRest(seconds: entry.restSeconds)
+        } else {
+            updateActivity()
         }
-        let above = entry.orderedSets.last { $0.order < set.order && $0.completed }
-        if set.weight == nil { set.weight = previous?.weight ?? above?.weight }
-        if set.reps == nil { set.reps = previous?.reps ?? above?.reps }
-        if set.seconds == nil { set.seconds = previous?.seconds ?? above?.seconds }
-        set.completed = true
-        set.completedAt = .now
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        try? context.save()
-        if entry.restSeconds > 0 { startRest(seconds: entry.restSeconds) }
+    }
+
+    func save() {
+        context.saveOrLog()
+    }
+
+    /// Where the next unticked set is: the next exercise round a superset, else this exercise
+    /// until it's done, else the first later exercise with work left.
+    private func nextExercise(after entry: WorkoutExercise) -> WorkoutExercise? {
+        guard let workout else { return nil }
+        let ordered = workout.orderedExercises
+        func hasWork(_ e: WorkoutExercise) -> Bool { e.sets.contains { !$0.completed } }
+        if let group = entry.supersetGroup {
+            let members = ordered.filter { $0.supersetGroup == group }
+            if let i = members.firstIndex(of: entry) {
+                let rotated = members[(i + 1)...] + members[...i]
+                if let next = rotated.first(where: hasWork) { return next }
+            }
+        } else if hasWork(entry) {
+            return entry
+        }
+        let after = ordered.drop { $0 != entry }.dropFirst()
+        return after.first(where: hasWork) ?? ordered.first(where: hasWork)
     }
 
     // MARK: Rest timer
@@ -174,6 +161,7 @@ final class WorkoutSession {
         restTask?.cancel()
         restEnd = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
+        updateActivity()
     }
 
     private func scheduleRestEnd(_ end: Date) {
@@ -187,13 +175,30 @@ final class WorkoutSession {
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(end.timeIntervalSinceNow, 1), repeats: false)
         center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: trigger))
+        updateActivity()
 
         restTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
             guard !Task.isCancelled, let self else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             self.restEnd = nil
+            self.updateActivity()
         }
+    }
+
+    // MARK: Live Activity
+
+    private var activityState: WorkoutActivityAttributes.ContentState {
+        WorkoutActivityAttributes.ContentState(
+            exercise: currentExercise,
+            setsDone: workout?.completedSets.count ?? 0,
+            restStart: restEnd.map { $0.addingTimeInterval(-restTotal) },
+            restEnd: restEnd
+        )
+    }
+
+    private func updateActivity() {
+        activity.update(activityState)
     }
 
     // MARK: Finishing
@@ -203,23 +208,12 @@ final class WorkoutSession {
     /// Drops unticked sets and empty exercises, stamps the end time and returns the saved workout.
     @discardableResult
     func finish(name: String, notes: String) -> Workout? {
-        guard let workout else { return nil }
-        for entry in workout.exercises {
-            for set in entry.sets where !set.completed {
-                entry.sets.removeAll { $0 == set }
-                context.delete(set)
-            }
-            for (i, s) in entry.orderedSets.enumerated() { s.order = i }
-        }
-        for entry in workout.exercises where entry.sets.isEmpty {
-            workout.exercises.removeAll { $0 == entry }
-            context.delete(entry)
-        }
-        for (i, e) in workout.orderedExercises.enumerated() { e.order = i }
+        guard let workout, let editor else { return nil }
+        editor.removeUnfinished()
         workout.name = name.trimmingCharacters(in: .whitespaces).isEmpty ? Self.defaultName(at: workout.startedAt) : name
         workout.notes = notes
         workout.endedAt = .now
-        try? context.save()
+        context.saveOrLog()
         close()
         justFinished = workout
         return workout
@@ -228,13 +222,17 @@ final class WorkoutSession {
     func discard() {
         guard let workout else { return }
         context.delete(workout)
-        try? context.save()
+        context.saveOrLog()
         close()
     }
 
     private func close() {
-        skipRest()
+        restTask?.cancel()
+        restEnd = nil
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
+        activity.end()
         workout = nil
+        editor = nil
         isExpanded = false
         updateIdleTimer()
     }

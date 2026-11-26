@@ -59,44 +59,93 @@ public struct Pose: Sendable {
     }
 }
 
-/// A capsule drawn between two joints.
+/// A rounded limb drawn between two joints, `radius` at `from` narrowing to `radiusTo` at `to`.
 public struct Bone: Sendable {
     public var from: Joint
     public var to: Joint
     public var radius: Float
+    public var radiusTo: Float
     public var color: SIMD4<Float>
+
+    public init(from: Joint, to: Joint, radius: Float, radiusTo: Float? = nil, color: SIMD4<Float>) {
+        self.from = from
+        self.to = to
+        self.radius = radius
+        self.radiusTo = radiusTo ?? radius
+        self.color = color
+    }
 }
 
 /// Turns a pose into shapes. Proportions here are what make every exercise look consistent.
+///
+/// The figure is a neutral mannequin built from as few smooth pieces as possible:
+/// one oval torso, tapered limbs whose radii match where they meet (so knees and elbows
+/// blend instead of stepping), mitten hands that continue the forearm, and an egg-shaped head.
 public enum Stickman {
-    public static let headRadius: Float = 0.128
-    public static let handRadius: Float = 0.052
+    // Torso: oval, wider than deep, a little narrower at the waist.
+    static let torsoWidth: Float = 0.165
+    static let torsoDepth: Float = 0.14
+    static let torsoTaper: Float = 0.92
+    /// The torso's top end sits this far above the chest joint so the shoulders join the arms without a gap.
+    static let torsoAboveChest: Float = 0.03
+    /// Older poses rest the back 0.15 behind the spine line (benches, pads, walls); keep the back there.
+    static let backContact: Float = 0.15
+
+    static let headWidth: Float = 0.115
+    static let headDepth: Float = 0.122
+    static let handLength: Float = 0.075
+
+    // Radii along each limb, matching at the joints.
+    static let shoulder: Float = 0.064, elbow: Float = 0.051, wrist: Float = 0.043, fingertips: Float = 0.039
+    static let hip: Float = 0.094, knee: Float = 0.068, ankle: Float = 0.050, toe: Float = 0.044
 
     public static let bones: [Bone] = {
         let body = Palette.body
-        var bones: [Bone] = [
-            Bone(from: .pelvis, to: .chest, radius: 0.15, color: body),
-            Bone(from: .shoulderL, to: .shoulderR, radius: 0.072, color: body),
-            Bone(from: .hipL, to: .hipR, radius: 0.092, color: body),
-            Bone(from: .neck, to: .head, radius: 0.05, color: body),
-        ]
+        var bones: [Bone] = [Bone(from: .neck, to: .head, radius: 0.05, radiusTo: 0.045, color: body)]
         for side in [(Joint.shoulderL, Joint.elbowL, Joint.wristL), (.shoulderR, .elbowR, .wristR)] {
-            bones.append(Bone(from: side.0, to: side.1, radius: 0.06, color: body))
-            bones.append(Bone(from: side.1, to: side.2, radius: 0.052, color: body))
+            bones.append(Bone(from: side.0, to: side.1, radius: shoulder, radiusTo: elbow, color: body))
+            bones.append(Bone(from: side.1, to: side.2, radius: elbow, radiusTo: wrist, color: body))
         }
         for side in [(Joint.hipL, Joint.kneeL, Joint.ankleL, Joint.toeL), (.hipR, .kneeR, .ankleR, .toeR)] {
-            bones.append(Bone(from: side.0, to: side.1, radius: 0.086, color: body))
-            bones.append(Bone(from: side.1, to: side.2, radius: 0.068, color: body))
-            bones.append(Bone(from: side.2, to: side.3, radius: 0.052, color: body))
+            bones.append(Bone(from: side.0, to: side.1, radius: hip, radiusTo: knee, color: body))
+            bones.append(Bone(from: side.1, to: side.2, radius: knee, radiusTo: ankle, color: body))
+            bones.append(Bone(from: side.2, to: side.3, radius: ankle, radiusTo: toe, color: body))
         }
         return bones
     }()
 
+    /// Bones plus a stand-in for the torso, for checks like "does anything go through the floor".
+    public static let collisionBones: [Bone] = bones + [
+        Bone(from: .pelvis, to: .chest, radius: torsoDepth * torsoTaper, radiusTo: torsoDepth, color: Palette.body),
+    ]
+
     public static func shapes(for pose: Pose) -> [Shape] {
-        var shapes = bones.map { Shape.capsule(pose[$0.from], pose[$0.to], radius: $0.radius, color: $0.color) }
-        shapes.append(.sphere(pose[.wristL], radius: handRadius, color: Palette.body))
-        shapes.append(.sphere(pose[.wristR], radius: handRadius, color: Palette.body))
-        shapes.append(.sphere(pose[.head], radius: headRadius, color: Palette.head))
+        var shapes = bones.map {
+            Shape.taperedCapsule(pose[$0.from], pose[$0.to], radiusA: $0.radius, radiusB: $0.radiusTo, color: $0.color)
+        }
+
+        // Torso, from pelvis to just above the chest, shifted back so its back stays where poses expect it.
+        let side = pose[.hipL] - pose[.hipR]
+        var up = pose[.chest] - pose[.pelvis]
+        up = simd_length(up) > 1e-5 ? simd_normalize(up) : [0, 1, 0]
+        var torso = Shape.ovalCapsule(pose[.pelvis], pose[.chest] + up * torsoAboveChest, side: side,
+                                      width: torsoWidth, depth: torsoDepth, taper: torsoTaper, color: Palette.body)
+        torso.center -= torso.rotation.columns.2 * (backContact - torsoDepth)
+        shapes.append(torso)
+
+        // Hands: short mittens continuing the forearm.
+        for (elbow, wrist) in [(Joint.elbowL, Joint.wristL), (.elbowR, .wristR)] {
+            var along = pose[wrist] - pose[elbow]
+            along = simd_length(along) > 1e-5 ? simd_normalize(along) : [0, -1, 0]
+            shapes.append(.taperedCapsule(pose[wrist], pose[wrist] + along * handLength,
+                                          radiusA: Self.wrist, radiusB: fingertips, color: Palette.body))
+        }
+
+        // Head: slightly egg-shaped, tilted with the neck.
+        var headUp = pose[.head] - pose[.neck]
+        headUp = simd_length(headUp) > 1e-5 ? simd_normalize(headUp) : [0, 1, 0]
+        shapes.append(.ovalCapsule(pose[.head] - headUp * 0.012, pose[.head] + headUp * 0.012, side: side,
+                                   width: headWidth, depth: headDepth, color: Palette.head))
         return shapes
     }
 }

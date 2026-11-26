@@ -8,12 +8,13 @@ struct ProfileView: View {
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
     private var workouts: [Workout]
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var metric: Metric = .volume
 
     enum Metric: String, CaseIterable { case volume = "Volume", workouts = "Workouts", duration = "Duration" }
 
     var body: some View {
-        let weeks = Stats.weeks(workouts)
+        let weeks = Stats.weeks(workouts) { $0.volume(catalog, bodyweight: bodyweight) }
         let thisWeek = weeks.last
         ScrollView {
             VStack(spacing: 16) {
@@ -25,7 +26,7 @@ struct ProfileView: View {
                     }
                     Divider()
                     HStack {
-                        StatTile(title: "Total volume", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume }))
+                        StatTile(title: "Total volume", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }))
                         StatTile(title: "Time trained", value: Durations.short(workouts.reduce(0) { $0 + $1.duration }))
                     }
                 }
@@ -89,6 +90,15 @@ struct ProfileView: View {
         }
         .background(Theme.background)
         .navigationTitle("Profile")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    SettingsView()
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+            }
+        }
     }
 
     private func value(_ week: Stats.Week) -> Double {
@@ -106,6 +116,9 @@ struct SettingsView: View {
     @Environment(WorkoutSession.self) private var session
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("defaultRest") private var defaultRest = 90
+    @AppStorage("bodyweight") private var bodyweight = 0.0
+    @AppStorage("rpeEnabled") private var rpeEnabled = false
+    @AppStorage(PlateMath.barKey) private var barWeight = PlateMath.defaultBar
     @State private var confirmReset = false
 
     var body: some View {
@@ -117,13 +130,34 @@ struct SettingsView: View {
                 }
             }
             Section {
+                HStack {
+                    Text("Body weight")
+                    Spacer()
+                    NumberField(value: Binding(get: { bodyweight > 0 ? unit.fromKg(bodyweight) : nil },
+                                               set: { bodyweight = $0.map(unit.toKg) ?? 0 }),
+                                placeholder: "–", decimals: true)
+                        .frame(width: 90)
+                    Text(unit.rawValue).foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text("Counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.")
+            }
+            Section {
                 Picker("Default rest timer", selection: $defaultRest) {
                     ForEach(ExerciseLogSection.restOptions, id: \.self) { s in
                         Text(s == 0 ? "Off" : Durations.clock(s)).tag(s)
                     }
                 }
+                Toggle("Track RPE", isOn: $rpeEnabled)
+                Picker("Barbell weight", selection: Binding(get: { PlateMath.bar(for: unit) }, set: { barWeight = $0 })) {
+                    ForEach(PlateMath.bars(for: unit), id: \.kg) { bar in
+                        Text(bar.label).tag(bar.kg)
+                    }
+                }
+            } header: {
+                Text("Logging")
             } footer: {
-                Text("Used for exercises you add to a workout. Each exercise can change it.")
+                Text("RPE adds a column for how hard each set felt (10 = nothing left). The barbell weight is used by the plate and warm-up calculators.")
             }
             Section("Library") {
                 LabeledContent("Exercises", value: "\(catalog.exercises.count)")
@@ -139,12 +173,20 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
-        .confirmationDialog("Delete all workouts and routines?", isPresented: $confirmReset, titleVisibility: .visible) {
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { dismissKeyboard() }
+            }
+        }
+        .alert("Delete all workouts and routines?", isPresented: $confirmReset) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete Everything", role: .destructive) {
                 session.discard()
                 try? context.delete(model: Workout.self)
                 try? context.delete(model: Routine.self)
-                try? context.save()
+                context.saveOrLog()
             }
         } message: {
             Text("This can't be undone.")
@@ -178,7 +220,10 @@ enum SampleData {
                     let set = WorkoutSet(order: s)
                     switch info.tracking {
                     case .duration: set.seconds = 45 + Int(progress) * 5
-                    case .reps: set.reps = reps + Int(progress) - s
+                    case .reps, .assistedReps: set.reps = reps + Int(progress) - s
+                    case .distanceDuration:
+                        set.distance = 2000
+                        set.seconds = 540 - Int(progress) * 10
                     case .weightReps, .weightedReps:
                         set.weight = base > 0 ? base + progress * 2.5 : nil
                         set.reps = reps - (s == 2 ? 1 : 0)
@@ -194,7 +239,7 @@ enum SampleData {
             session += 1
             day = calendar.date(byAdding: .day, value: session % 3 == 0 ? 3 : 2, to: day) ?? day
         }
-        try? context.save()
+        context.saveOrLog()
     }
 }
 #endif

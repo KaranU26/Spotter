@@ -1,0 +1,12 @@
+// Pull-up on an assisted machine or with a band. Log the assistance; less assistance is progress.
+{
+  name: "Assisted Pull-Up",
+  reuses: "pull-up",
+  equipment: "machine",
+  tracking: "assistedReps",
+  instructions: [
+    "Set the assistance weight and kneel or stand on the platform.",
+    "Grip the handles a little wider than your shoulders.",
+    "Pull your chin over the bar, then lower with control.",
+  ],
+}

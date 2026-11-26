@@ -1,6 +1,9 @@
 import Foundation
 import SwiftData
 
+// Every property added after the first release is optional or has a default,
+// so SwiftData migrates existing stores automatically.
+
 /// A logged workout. In progress while `endedAt` is nil (there is at most one of those).
 @Model
 final class Workout {
@@ -21,25 +24,35 @@ final class Workout {
     var duration: TimeInterval { (endedAt ?? .now).timeIntervalSince(startedAt) }
 
     var completedSets: [WorkoutSet] { exercises.flatMap(\.sets).filter(\.completed) }
-    /// Sum of weight × reps over completed sets, in kg.
-    var volume: Double { completedSets.reduce(0) { $0 + $1.volume } }
+
+    /// Total load moved over completed sets, in kg. Bodyweight exercises count `bodyweight`
+    /// (plus added weight, minus assistance) when it's known.
+    @MainActor func volume(_ catalog: ExerciseCatalog, bodyweight: Double) -> Double {
+        exercises.reduce(0) { total, entry in
+            let tracking = catalog[entry.exerciseID]?.tracking ?? .weightReps
+            return total + entry.sets.filter(\.completed).reduce(0) { $0 + $1.volume(tracking: tracking, bodyweight: bodyweight) }
+        }
+    }
 }
 
 @Model
 final class WorkoutExercise {
-    /// Catalog id, e.g. "back-squat".
+    /// Catalog id, e.g. "back-squat", or "custom-…" for a user-made exercise.
     var exerciseID: String
     var order: Int
     var notes: String = ""
     var restSeconds: Int = 90
+    /// Exercises sharing a group number (and sitting next to each other) form a superset.
+    var supersetGroup: Int?
     var workout: Workout?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSet.exercise)
     var sets: [WorkoutSet] = []
 
-    init(exerciseID: String, order: Int, restSeconds: Int) {
+    init(exerciseID: String, order: Int, restSeconds: Int, supersetGroup: Int? = nil) {
         self.exerciseID = exerciseID
         self.order = order
         self.restSeconds = restSeconds
+        self.supersetGroup = supersetGroup
     }
 
     var orderedSets: [WorkoutSet] { sets.sorted { $0.order < $1.order } }
@@ -72,20 +85,27 @@ enum SetKind: String, CaseIterable, Codable {
 final class WorkoutSet {
     var order: Int
     var kindRaw: String = SetKind.normal.rawValue
-    /// Kilograms (added weight for weighted bodyweight exercises).
+    /// Kilograms. Added weight for weighted bodyweight exercises, assistance for assisted ones.
     var weight: Double?
     var reps: Int?
     var seconds: Int?
+    /// Metres, for distance exercises.
+    var distance: Double?
+    /// Rate of perceived exertion, 6–10 in half steps.
+    var rpe: Double?
     var completed: Bool = false
     var completedAt: Date?
     var exercise: WorkoutExercise?
 
-    init(order: Int, kind: SetKind = .normal, weight: Double? = nil, reps: Int? = nil, seconds: Int? = nil) {
+    init(order: Int, kind: SetKind = .normal, weight: Double? = nil, reps: Int? = nil, seconds: Int? = nil,
+         distance: Double? = nil, rpe: Double? = nil) {
         self.order = order
         self.kindRaw = kind.rawValue
         self.weight = weight
         self.reps = reps
         self.seconds = seconds
+        self.distance = distance
+        self.rpe = rpe
     }
 
     var kind: SetKind {
@@ -93,7 +113,19 @@ final class WorkoutSet {
         set { kindRaw = newValue.rawValue }
     }
 
+    /// Weight on the bar × reps. Used for "best set" records.
     var volume: Double { (weight ?? 0) * Double(reps ?? 0) }
+
+    func volume(tracking: Tracking, bodyweight: Double) -> Double {
+        let reps = Double(self.reps ?? 0)
+        switch tracking {
+        case .weightReps: return (weight ?? 0) * reps
+        case .reps: return bodyweight * reps
+        case .weightedReps: return (bodyweight + (weight ?? 0)) * reps
+        case .assistedReps: return max(bodyweight - (weight ?? 0), 0) * reps
+        case .duration, .distanceDuration: return 0
+        }
+    }
 
     /// Epley estimate. Nil without both weight and reps.
     var estimatedOneRepMax: Double? {
@@ -109,6 +141,10 @@ final class Routine {
     var notes: String = ""
     var createdAt: Date = Date.now
     var lastStartedAt: Date?
+    /// Folder name; nil is "My Routines".
+    var folder: String?
+    /// Position within its folder.
+    var order: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \RoutineExercise.routine)
     var exercises: [RoutineExercise] = []
 
@@ -124,14 +160,16 @@ final class RoutineExercise {
     var exerciseID: String
     var order: Int
     var restSeconds: Int = 90
+    var supersetGroup: Int?
     var routine: Routine?
     @Relationship(deleteRule: .cascade, inverse: \RoutineSet.exercise)
     var sets: [RoutineSet] = []
 
-    init(exerciseID: String, order: Int, restSeconds: Int) {
+    init(exerciseID: String, order: Int, restSeconds: Int, supersetGroup: Int? = nil) {
         self.exerciseID = exerciseID
         self.order = order
         self.restSeconds = restSeconds
+        self.supersetGroup = supersetGroup
     }
 
     var orderedSets: [RoutineSet] { sets.sorted { $0.order < $1.order } }
@@ -144,14 +182,16 @@ final class RoutineSet {
     var weight: Double?
     var reps: Int?
     var seconds: Int?
+    var distance: Double?
     var exercise: RoutineExercise?
 
-    init(order: Int, kind: SetKind = .normal, weight: Double? = nil, reps: Int? = nil, seconds: Int? = nil) {
+    init(order: Int, kind: SetKind = .normal, weight: Double? = nil, reps: Int? = nil, seconds: Int? = nil, distance: Double? = nil) {
         self.order = order
         self.kindRaw = kind.rawValue
         self.weight = weight
         self.reps = reps
         self.seconds = seconds
+        self.distance = distance
     }
 
     var kind: SetKind {
@@ -160,9 +200,66 @@ final class RoutineSet {
     }
 }
 
+/// An exercise the user made. It borrows the animation of a built-in exercise, or has none.
+@Model
+final class CustomExercise {
+    /// "custom-<uuid>", used as the exercise id in workouts and routines.
+    var id: String
+    var name: String
+    var equipment: String
+    var muscle: String
+    var secondary: [String] = []
+    var trackingRaw: String
+    /// Built-in exercise whose animation to show.
+    var animationID: String?
+    var notes: String = ""
+    var createdAt: Date = Date.now
+
+    init(name: String, equipment: String, muscle: String, tracking: Tracking, animationID: String?) {
+        self.id = "custom-\(UUID().uuidString.lowercased())"
+        self.name = name
+        self.equipment = equipment
+        self.muscle = muscle
+        self.trackingRaw = tracking.rawValue
+        self.animationID = animationID
+    }
+
+    var tracking: Tracking {
+        get { Tracking(rawValue: trackingRaw) ?? .weightReps }
+        set { trackingRaw = newValue.rawValue }
+    }
+}
+
 enum AppSchema {
     static let models: [any PersistentModel.Type] = [
         Workout.self, WorkoutExercise.self, WorkoutSet.self,
         Routine.self, RoutineExercise.self, RoutineSet.self,
+        CustomExercise.self,
     ]
+}
+
+/// Superset helpers shared by workouts and routines.
+enum Superset {
+    static let colors: [String] = ["A", "B", "C", "D", "E", "F"]
+
+    /// Letter for each group number in the order groups first appear.
+    static func letters(for groups: [Int?]) -> [Int: String] {
+        var letters: [Int: String] = [:]
+        for group in groups.compactMap({ $0 }) where letters[group] == nil {
+            let i = letters.count
+            letters[group] = i < colors.count ? colors[i] : "\(i + 1)"
+        }
+        return letters
+    }
+}
+
+extension ModelContext {
+    /// Saves and reports failures instead of swallowing them.
+    func saveOrLog(_ file: String = #fileID, _ line: Int = #line) {
+        do {
+            try save()
+        } catch {
+            print("⚠️ Save failed at \(file):\(line): \(error)")
+        }
+    }
 }

@@ -16,6 +16,12 @@ enum WeightUnit: String, CaseIterable, Identifiable {
         self == .kg ? value : value / Self.poundsPerKg
     }
 
+    /// Distances follow the weight choice: km with kg, miles with lb.
+    var distanceUnit: String { self == .kg ? "km" : "mi" }
+
+    func fromMetres(_ metres: Double) -> Double { self == .kg ? metres / 1000 : metres / 1609.344 }
+    func toMetres(_ value: Double) -> Double { self == .kg ? value * 1000 : value * 1609.344 }
+
     /// "62.5" style: up to two decimals, no trailing zeros.
     func number(_ kg: Double) -> String {
         Self.format(fromKg(kg))

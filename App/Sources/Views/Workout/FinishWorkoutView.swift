@@ -9,6 +9,7 @@ struct FinishWorkoutView: View {
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var name = ""
     @State private var notes = ""
 
@@ -25,7 +26,7 @@ struct FinishWorkoutView: View {
                 Section {
                     HStack {
                         StatTile(title: "Duration", value: Durations.short(workout.duration))
-                        StatTile(title: "Volume", value: unit.formatTotal(workout.volume))
+                        StatTile(title: "Volume", value: unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)))
                         StatTile(title: "Sets", value: "\(workout.completedSets.count)")
                     }
                 }
@@ -81,6 +82,7 @@ struct WorkoutSummaryView: View {
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var records: [PersonalRecord] = []
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }) private var finished: [Workout]
 
@@ -99,7 +101,7 @@ struct WorkoutSummaryView: View {
                     Card {
                         HStack {
                             StatTile(title: "Duration", value: Durations.short(workout.duration))
-                            StatTile(title: "Volume", value: unit.formatTotal(workout.volume))
+                            StatTile(title: "Volume", value: unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)))
                             StatTile(title: "Sets", value: "\(workout.completedSets.count)")
                         }
                     }

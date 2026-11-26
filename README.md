@@ -2,13 +2,14 @@
 
 A strength-training logger for iPhone, in the spirit of Hevy, where every exercise has a small rotatable 3D animation.
 Animations aren't videos or models: each is a 1–3 KB `.stk` file of joint positions, drawn on the phone in real time
-with Metal. The 67 bundled exercises take 175 KB together.
+with Metal. The 71 bundled exercises take 175 KB together (variants like weighted or assisted pull-ups share
+their base exercise's file).
 
 ## Layout
 
 | Folder | What's in it |
 |---|---|
-| `App/` | The iPhone app (SwiftUI + SwiftData, iOS 26.1+). `project.yml` generates the Xcode project. |
+| `App/` | The iPhone app (SwiftUI + SwiftData, iOS 26.1+) and its Lock Screen widget extension (`Widgets/`). `project.yml` generates the Xcode project. |
 | `StickKit/` | Swift package: the Metal renderer, `.stk` format and player, `StickView` (ships in the app), plus Mac-only authoring tools. |
 | `Exercises/Definitions/` | One JSON5 file per exercise: key poses, timing, equipment, muscles, how-to. **Edit these.** |
 | `Exercises/Baked/` | Generated `.stk` files + `catalog.json`, bundled into the app. Don't edit by hand. |
@@ -46,15 +47,25 @@ cd StickKit && swift test
 
 ## App features
 
-- **Workout**: start empty or from a routine; log sets with weight × reps (or reps / added weight / seconds,
-  depending on the exercise); set types (warm-up, drop, failure); previous-session values in grey; tap ✓ to
-  complete; per-exercise rest timer with a lock-screen notification; minimise to the bar above the tab bar.
-- **Routines**: create, edit, duplicate; target sets per exercise; start in one tap.
-- **History**: workouts by month, full detail, repeat a workout, save it as a routine.
-- **Exercises**: 67 exercises with search and equipment/muscle filters; live 3D animation (drag to rotate,
-  pinch to zoom, double-tap to reset, full screen, 0.25–1× speed); personal records, estimated-1RM chart,
-  history and how-to steps.
-- **Profile**: totals, week streak, 12-week volume / workouts / duration chart, sets per body part, kg/lb,
-  default rest timer. Debug builds can add sample history from Settings.
+- **Workout**: start empty or from a routine; log sets as weight × reps, bodyweight reps, added weight
+  (weighted pull-ups), assistance (assisted machines), a timed hold, or distance + time; set types (warm-up,
+  drop, failure); optional RPE column; previous-session values in grey; tap ✓ to complete; minimise to the bar
+  above the tab bar.
+- **Supersets and circuits**: link any exercises from the ⋯ menu; they're colour-tagged and the rest timer only
+  runs after the last one in the group.
+- **Rest timer**: per exercise, ±15 s, with a notification and a Lock Screen / Dynamic Island countdown that
+  shows the next exercise.
+- **Calculators**: plate calculator (per-side plates in standard colours, any bar) and warm-up sets
+  (empty bar, 40/60/80 %, rounded to loadable plates), seeded from your planned or last weight.
+- **Reorder** exercises (drag) and sets; replace an exercise mid-workout.
+- **Routines**: folders, drag to reorder, move between folders, duplicate; target sets and supersets per routine.
+- **History**: workouts by month; **edit a finished workout** (sets, date, duration, notes; Cancel rolls back);
+  repeat it or save it as a routine.
+- **Exercises**: 71 built in plus your own **custom exercises**, which can borrow any built-in animation;
+  search and equipment/muscle filters; live 3D animation (drag to rotate, pinch to zoom, double-tap to reset,
+  full screen, 0.25–1× speed); personal records, estimated-1RM chart, history and how-to steps.
+- **Profile**: totals, week streak, 12-week volume / workouts / duration chart, sets per body part.
+  Settings: kg/lb, body weight (counted in bodyweight-exercise volume), default rest, RPE on/off, bar weight.
+  Debug builds can add sample history.
 
 Everything is stored on the device; there's no account or sync.

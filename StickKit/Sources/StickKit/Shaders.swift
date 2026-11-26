@@ -14,7 +14,7 @@ enum StickShaders {
     struct Instance {
         float4 c0, c1, c2;      // rotation columns
         float4 center;
-        float4 extent;
+        float4 extent;          // half sizes; w = scale of the capsule's -y end
         float4 color;
     };
 
@@ -58,8 +58,14 @@ enum StickShaders {
         float inflate = d.outline * f.outlinePixels * worldPerPixel;
 
         float3 p;
+        float3 n = float3(v.normal);
         if (d.capsule != 0) {
-            p = local * (inst.extent.x + inflate) + float3(0, v.end * inst.extent.y, 0);
+            // Rounded shape: x and z radii can differ (an oval torso), and the end at -y
+            // can be scaled by extent.w (limbs that taper). The caps use the smaller radius.
+            float s = v.end > 0 ? 1.0 : inst.extent.w;
+            float3 r = float3(inst.extent.x, min(inst.extent.x, inst.extent.z), inst.extent.z) * s;
+            p = local * (r + inflate) + float3(0, v.end * inst.extent.y, 0);
+            n = local / max(r, float3(1e-4));
         } else {
             p = local * (inst.extent.xyz + inflate);
         }
@@ -69,7 +75,7 @@ enum StickShaders {
 
         ShapeOut o;
         o.position = f.viewProj * float4(world, 1);
-        o.normal = R * float3(v.normal);
+        o.normal = R * n;
         o.world = world;
         o.color = inst.color;
         return o;

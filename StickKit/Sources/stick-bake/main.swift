@@ -25,6 +25,12 @@ for (id, result) in Generator.generateAll(in: definitions) {
         failures += 1
         print("✗ \(id): \(error)")
     case let .success(exercise):
+        if let base = exercise.reusedFrom {
+            // Variant: shares the base exercise's file, costs nothing extra.
+            catalog.append(CatalogEntry(exercise, file: "\(base).\(StickAnimation.fileExtension)", bytes: 0))
+            print("✓ \(id)  → \(base).stk (variant)")
+            continue
+        }
         let data = exercise.animation.encoded()
         let file = "\(id).\(StickAnimation.fileExtension)"
         try data.write(to: output.appendingPathComponent(file))

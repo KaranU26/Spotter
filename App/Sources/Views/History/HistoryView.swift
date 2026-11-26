@@ -35,6 +35,7 @@ struct WorkoutCard: View {
     let workout: Workout
     @Environment(ExerciseCatalog.self) private var catalog
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage("bodyweight") private var bodyweight = 0.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -46,7 +47,7 @@ struct WorkoutCard: View {
             }
             HStack(spacing: 16) {
                 Label(Durations.short(workout.duration), systemImage: "clock")
-                Label(unit.formatTotal(workout.volume), systemImage: "scalemass")
+                Label(unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)), systemImage: "scalemass")
                 Label("\(workout.completedSets.count) set\(workout.completedSets.count == 1 ? "" : "s")", systemImage: "list.bullet")
             }
             .font(.caption.monospacedDigit())
@@ -75,8 +76,10 @@ struct WorkoutDetailView: View {
     @Environment(WorkoutSession.self) private var session
     @Environment(ExerciseCatalog.self) private var catalog
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var confirmDelete = false
     @State private var savedRoutine = false
+    @State private var editing = false
     @State private var records: [PersonalRecord] = []
 
     var body: some View {
@@ -90,23 +93,29 @@ struct WorkoutDetailView: View {
                 }
                 HStack {
                     StatTile(title: "Duration", value: Durations.short(workout.duration))
-                    StatTile(title: "Volume", value: unit.formatTotal(workout.volume))
+                    StatTile(title: "Volume", value: unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)))
                     StatTile(title: "Records", value: "\(records.count)", systemImage: "trophy")
                 }
                 if !workout.notes.isEmpty {
                     Text(workout.notes).font(.subheadline)
                 }
             }
+            let letters = Superset.letters(for: workout.orderedExercises.map(\.supersetGroup))
             ForEach(workout.orderedExercises) { entry in
                 let info = catalog[entry.exerciseID]
+                let letter = entry.supersetGroup.flatMap { letters[$0] }
                 Section {
                     NavigationLink(value: info) {
                         HStack(spacing: 12) {
                             ExerciseThumbnail(info: info, size: 40)
-                            Text(catalog.name(entry.exerciseID)).font(.headline)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(catalog.name(entry.exerciseID)).font(.headline)
+                                if let letter { SupersetTag(letter: letter) }
+                            }
                         }
                     }
                     .disabled(info == nil)
+                    .listRowBackground(SupersetRowBackground(letter: letter))
                     if !entry.notes.isEmpty {
                         Text(entry.notes).font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -116,7 +125,7 @@ struct WorkoutDetailView: View {
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(set.kind == .normal ? Color.secondary : Theme.gold)
                                 .frame(width: 26, alignment: .leading)
-                            Text(SetText.describe(set, tracking: info?.tracking ?? .weightReps, unit: unit))
+                            Text(SetText.describe(set, tracking: info?.tracking ?? .weightReps, unit: unit, withRPE: true))
                                 .font(.subheadline.monospacedDigit())
                             Spacer()
                             if records.contains(where: { $0.exerciseID == entry.exerciseID }),
@@ -132,6 +141,9 @@ struct WorkoutDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { editing = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Repeat Workout", systemImage: "arrow.clockwise") {
                         session.repeatWorkout(workout)
@@ -146,10 +158,16 @@ struct WorkoutDetailView: View {
             }
         }
         .onAppear { records = Stats.newRecords(in: workout, context: context) }
-        .confirmationDialog("Delete this workout?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .sheet(isPresented: $editing, onDismiss: {
+            records = Stats.newRecords(in: workout, context: context)
+        }) {
+            EditWorkoutView(workout: workout)
+        }
+        .alert("Delete this workout?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
             Button("Delete Workout", role: .destructive) {
                 context.delete(workout)
-                try? context.save()
+                context.saveOrLog()
                 dismiss()
             }
         } message: {
@@ -165,12 +183,15 @@ struct WorkoutDetailView: View {
     private func saveAsRoutine() {
         let routine = Routine(name: workout.name)
         for entry in workout.orderedExercises {
-            let e = RoutineExercise(exerciseID: entry.exerciseID, order: entry.order, restSeconds: entry.restSeconds)
-            e.sets = entry.orderedSets.map { RoutineSet(order: $0.order, kind: $0.kind, weight: $0.weight, reps: $0.reps, seconds: $0.seconds) }
+            let e = RoutineExercise(exerciseID: entry.exerciseID, order: entry.order, restSeconds: entry.restSeconds,
+                                    supersetGroup: entry.supersetGroup)
+            e.sets = entry.orderedSets.map {
+                RoutineSet(order: $0.order, kind: $0.kind, weight: $0.weight, reps: $0.reps, seconds: $0.seconds, distance: $0.distance)
+            }
             routine.exercises.append(e)
         }
         context.insert(routine)
-        try? context.save()
+        context.saveOrLog()
         savedRoutine = true
     }
 }

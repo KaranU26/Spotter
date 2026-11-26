@@ -1,0 +1,12 @@
+// Dips with added weight. Same movement as dips.json5.
+{
+  name: "Weighted Dips",
+  reuses: "dips",
+  equipment: "plate",
+  tracking: "weightedReps",
+  instructions: [
+    "Hang the weight from a dip belt and support yourself on straight arms.",
+    "Lower until your upper arms are about parallel to the floor.",
+    "Press back up to straight arms.",
+  ],
+}

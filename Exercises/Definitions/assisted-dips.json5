@@ -1,0 +1,12 @@
+// Dips on an assisted machine or with a band.
+{
+  name: "Assisted Dips",
+  reuses: "dips",
+  equipment: "machine",
+  tracking: "assistedReps",
+  instructions: [
+    "Set the assistance weight and kneel on the pad.",
+    "Lower until your upper arms are about parallel to the floor.",
+    "Press back up to straight arms.",
+  ],
+}

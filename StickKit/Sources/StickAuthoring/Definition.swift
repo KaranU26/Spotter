@@ -23,14 +23,17 @@ public struct ExerciseDefinition: Decodable, Sendable {
     /// Starting camera angle for the app and snapshots, in degrees. Defaults to yaw 40 (front-left
     /// three-quarter), pitch 11. Lying exercises usually read better from the side (yaw ~70–90).
     public var camera: CameraSpec?
+    /// Use another exercise's animation (and camera) instead of defining poses, e.g. "pull-up" for
+    /// a weighted or assisted pull-up. Only the catalog fields are needed then.
+    public var reuses: String?
     /// Seconds for one rep, including pauses.
-    public var duration: Float
+    public var duration: Float?
     /// Evenly spaced frames stored in the file. Defaults to 24.
     public var samples: Int?
     public var props: [PropSpec]?
-    public var poses: [String: PoseSpec]
+    public var poses: [String: PoseSpec]?
     /// Which pose to be in when. Wraps from the last key back to the first.
-    public var timeline: [KeySpec]
+    public var timeline: [KeySpec]?
 
     public static func load(_ url: URL) throws -> ExerciseDefinition {
         let decoder = JSONDecoder()
@@ -242,7 +245,8 @@ public enum Catalog {
                                  "hamstrings", "lats", "lower_back", "quadriceps", "shoulders", "traps", "triceps",
                                  "upper_back", "full_body"]
     /// weightReps: kg × reps. reps: bodyweight reps. weightedReps: bodyweight + added kg × reps. duration: seconds.
-    public static let tracking = ["weightReps", "reps", "weightedReps", "duration"]
+    /// assistedReps: bodyweight − assistance kg × reps. distanceDuration: distance + time.
+    public static let tracking = ["weightReps", "reps", "weightedReps", "assistedReps", "duration", "distanceDuration"]
 }
 
 public struct DumbbellSpec: Decodable, Sendable {

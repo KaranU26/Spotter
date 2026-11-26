@@ -1,0 +1,12 @@
+// Pull-up with a dip belt or a dumbbell between the feet. Same movement as pull-up.json5.
+{
+  name: "Weighted Pull-Up",
+  reuses: "pull-up",
+  equipment: "plate",
+  tracking: "weightedReps",
+  instructions: [
+    "Hang the weight from a dip belt or hold a dumbbell between your feet.",
+    "Grip the bar a little wider than your shoulders.",
+    "Pull until your chin clears the bar, then lower all the way down.",
+  ],
+}

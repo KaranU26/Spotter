@@ -12,7 +12,8 @@ public enum ShapeKind: Int, Sendable, CaseIterable {
 ///
 /// The local meshes are unit-sized and centred on the origin with their long axis on Y,
 /// so every shape is just a centre, a rotation and half-extents:
-/// - capsule:  half = (radius, half length of the straight part, radius)
+/// - capsule:  half = (radius across X, half length of the straight part, radius across Z);
+///             `taper` scales the end at `a` (the local -Y end), so limbs can narrow
 /// - cylinder: half = (radius, half length, radius)
 /// - box:      half = half size on each local axis
 public struct Shape: Sendable {
@@ -20,13 +21,16 @@ public struct Shape: Sendable {
     public var center: SIMD3<Float>
     public var rotation: simd_float3x3
     public var half: SIMD3<Float>
+    /// Capsules only: radius at the `a` end relative to the `b` end.
+    public var taper: Float
     public var color: SIMD4<Float>
 
-    public init(kind: ShapeKind, center: SIMD3<Float>, rotation: simd_float3x3, half: SIMD3<Float>, color: SIMD4<Float>) {
+    public init(kind: ShapeKind, center: SIMD3<Float>, rotation: simd_float3x3, half: SIMD3<Float>, taper: Float = 1, color: SIMD4<Float>) {
         self.kind = kind
         self.center = center
         self.rotation = rotation
         self.half = half
+        self.taper = taper
         self.color = color
     }
 
@@ -34,6 +38,29 @@ public struct Shape: Sendable {
     public static func capsule(_ a: SIMD3<Float>, _ b: SIMD3<Float>, radius: Float, color: SIMD4<Float>) -> Shape {
         let (center, rotation, halfLength) = segment(a, b)
         return Shape(kind: .capsule, center: center, rotation: rotation, half: [radius, halfLength, radius], color: color)
+    }
+
+    /// Rounded limb that narrows from `radiusA` at `a` to `radiusB` at `b`.
+    /// Give neighbouring limbs the same radius where they meet and the joint blends smoothly.
+    public static func taperedCapsule(_ a: SIMD3<Float>, _ b: SIMD3<Float>, radiusA: Float, radiusB: Float, color: SIMD4<Float>) -> Shape {
+        let (center, rotation, halfLength) = segment(a, b)
+        return Shape(kind: .capsule, center: center, rotation: rotation, half: [radiusB, halfLength, radiusB],
+                     taper: radiusA / max(radiusB, 1e-4), color: color)
+    }
+
+    /// Oval rounded body from `a` (bottom) to `b` (top). `width` runs along `side`, `depth` across it;
+    /// both are top-end sizes, and the bottom is scaled by `taper`.
+    public static func ovalCapsule(_ a: SIMD3<Float>, _ b: SIMD3<Float>, side: SIMD3<Float>, width: Float, depth: Float,
+                                   taper: Float = 1, color: SIMD4<Float>) -> Shape {
+        let d = b - a
+        let length = simd_length(d)
+        let y = length > 1e-5 ? d / length : SIMD3<Float>(0, 1, 0)
+        var x = side - y * simd_dot(side, y)
+        if simd_length(x) < 1e-4 { x = simd_cross(y, [0, 0, 1]) }
+        x = simd_normalize(x)
+        let z = simd_cross(x, y)
+        return Shape(kind: .capsule, center: (a + b) * 0.5, rotation: simd_float3x3(columns: (x, y, z)),
+                     half: [width, length * 0.5, depth], taper: taper, color: color)
     }
 
     public static func sphere(_ p: SIMD3<Float>, radius: Float, color: SIMD4<Float>) -> Shape {

@@ -98,7 +98,7 @@ struct ExerciseRow: View {
                 Text(info.name)
                     .font(.body.weight(.medium))
                     .foregroundStyle(.primary)
-                Text(subtitle ?? "\(info.equipmentName) · \(info.muscleName)")
+                Text(subtitle ?? "\(info.isCustom ? "Custom · " : "")\(info.equipmentName) · \(info.muscleName)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

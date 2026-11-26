@@ -3,14 +3,30 @@ import SwiftData
 import SwiftUI
 
 struct ExerciseDetailView: View {
-    let info: ExerciseInfo
+    let initial: ExerciseInfo
+
+    init(info: ExerciseInfo) {
+        initial = info
+    }
 
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ExerciseCatalog.self) private var catalog
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @State private var page: Page = .summary
     @State private var sessions: [ExerciseSession] = []
     @State private var fullScreen = false
     @State private var speed: Float = 1
+    @State private var editingCustom: CustomExercise?
+    @State private var confirmDelete = false
+
+    /// Latest version, so edits to a custom exercise show straight away.
+    private var info: ExerciseInfo { catalog[initial.id] ?? initial }
+
+    private var customExercise: CustomExercise? {
+        let id = initial.id
+        return try? context.fetch(FetchDescriptor<CustomExercise>(predicate: #Predicate { $0.id == id })).first
+    }
 
     enum Page: String, CaseIterable { case summary = "Summary", history = "History", howTo = "How to" }
 
@@ -36,6 +52,32 @@ struct ExerciseDetailView: View {
         .navigationTitle(info.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { sessions = Stats.sessions(of: info.id, in: context) }
+        .toolbar {
+            if info.isCustom {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Edit Exercise", systemImage: "pencil") { editingCustom = customExercise }
+                        Button("Delete Exercise", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
+        }
+        .sheet(item: $editingCustom) { custom in
+            CustomExerciseEditor(existing: custom)
+        }
+        .alert("Delete \(info.name)?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete Exercise", role: .destructive) {
+                if let custom = customExercise { context.delete(custom) }
+                context.saveOrLog()
+                catalog.reloadCustom(from: context)
+                dismiss()
+            }
+        } message: {
+            Text("Workouts that used it keep their sets, listed as a deleted exercise.")
+        }
         .fullScreenCover(isPresented: $fullScreen) {
             ZStack(alignment: .topTrailing) {
                 ExerciseAnimationView(info: info, outline: 2, speed: speed)
@@ -118,9 +160,15 @@ struct ExerciseDetailView: View {
                             StatTile(title: "Longest hold", value: records.longestHold.map { Durations.clock($0) } ?? "–")
                             StatTile(title: "Sessions", value: "\(sessions.count)")
                         }
-                    case .reps:
+                    case .reps, .assistedReps:
                         GridRow {
                             StatTile(title: "Most reps", value: records.mostReps.map(String.init) ?? "–")
+                            StatTile(title: "Sessions", value: "\(sessions.count)")
+                        }
+                    case .distanceDuration:
+                        GridRow {
+                            StatTile(title: "Longest distance",
+                                     value: records.longestDistance.map { "\(WeightUnit.format(unit.fromMetres($0))) \(unit.distanceUnit)" } ?? "–")
                             StatTile(title: "Sessions", value: "\(sessions.count)")
                         }
                     case .weightReps, .weightedReps:
@@ -184,7 +232,7 @@ struct ExerciseDetailView: View {
                                 .font(.subheadline.monospacedDigit().weight(.semibold))
                                 .foregroundStyle(set.kind == .normal ? Color.secondary : Theme.gold)
                                 .frame(width: 24, alignment: .leading)
-                            Text(SetText.describe(set, tracking: info.tracking, unit: unit))
+                            Text(SetText.describe(set, tracking: info.tracking, unit: unit, withRPE: true))
                                 .font(.subheadline.monospacedDigit())
                             Spacer()
                             if let e1rm = set.estimatedOneRepMax, info.tracking == .weightReps {
@@ -223,17 +271,34 @@ struct ExerciseDetailView: View {
 
 /// "80 kg × 5", "12 reps", "+10 kg × 8", "1:30"
 enum SetText {
-    static func describe(_ set: WorkoutSet, tracking: Tracking, unit: WeightUnit) -> String {
+    /// `withRPE` adds " @ 8" when the set has an RPE.
+    static func describe(_ set: WorkoutSet, tracking: Tracking, unit: WeightUnit, withRPE: Bool = false) -> String {
+        let base: String
         switch tracking {
         case .weightReps:
-            return "\(unit.format(set.weight ?? 0)) × \(set.reps ?? 0)"
+            base = "\(unit.format(set.weight ?? 0)) × \(set.reps ?? 0)"
         case .reps:
-            return "\(set.reps ?? 0) reps"
+            base = "\(set.reps ?? 0) reps"
         case .weightedReps:
-            if let w = set.weight, w > 0 { return "+\(unit.format(w)) × \(set.reps ?? 0)" }
-            return "\(set.reps ?? 0) reps"
+            if let w = set.weight, w > 0 { base = "+\(unit.format(w)) × \(set.reps ?? 0)" } else { base = "\(set.reps ?? 0) reps" }
+        case .assistedReps:
+            if let w = set.weight, w > 0 { base = "−\(unit.format(w)) × \(set.reps ?? 0)" } else { base = "\(set.reps ?? 0) reps" }
         case .duration:
-            return Durations.clock(set.seconds ?? 0)
+            base = Durations.clock(set.seconds ?? 0)
+        case .distanceDuration:
+            let distance = WeightUnit.format(unit.fromMetres(set.distance ?? 0))
+            base = "\(distance) \(unit.distanceUnit) · \(Durations.clock(set.seconds ?? 0))"
+        }
+        if withRPE, let rpe = set.rpe { return "\(base) @ \(WeightUnit.format(rpe))" }
+        return base
+    }
+
+    static func color(_ kind: SetKind) -> Color {
+        switch kind {
+        case .normal: .primary
+        case .warmup: Theme.gold
+        case .drop: .purple
+        case .failure: .red
         }
     }
 }

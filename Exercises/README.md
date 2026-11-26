@@ -123,6 +123,21 @@ Colours: `body head accent steel frame pad`. Machines: `frame` for steel tubes, 
 anchored to joints. A lever that pivots: `link` from the fixed pivot to `{ joint: "ankleL", offset: … }`.
 Keep machines simple (5–10 pieces); a reader should recognise the machine, not count its bolts.
 
+## Variants
+
+An exercise that moves exactly like another (weighted or assisted versions) can borrow its animation instead of
+defining poses. It costs no extra bytes; only the catalog fields are needed:
+
+```json5
+{
+  name: "Weighted Pull-Up",
+  reuses: "pull-up",
+  equipment: "plate",
+  tracking: "weightedReps",
+  instructions: ["…"],
+}
+```
+
 ## Catalog fields
 
 ```json5
@@ -132,7 +147,7 @@ muscle: "quadriceps",              // primary
 secondary: ["glutes", "hamstrings"],
 // muscles: abdominals abductors adductors biceps calves chest forearms glutes hamstrings lats lower_back
 //          quadriceps shoulders traps triceps upper_back full_body
-tracking: "weightReps",            // weightReps (default) | reps (bodyweight) | weightedReps | duration
+tracking: "weightReps",            // weightReps (default) | reps | weightedReps | assistedReps | duration | distanceDuration
 instructions: ["Short imperative steps.", "Three or four of them."],
 thumbnail: 1.45,                   // optional: seconds into the rep for the list icon (default 45 % of duration)
 ```

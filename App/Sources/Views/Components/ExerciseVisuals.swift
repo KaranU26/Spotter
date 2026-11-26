@@ -10,7 +10,7 @@ final class ThumbnailCache {
     private var images: [String: UIImage] = [:]
 
     func image(for info: ExerciseInfo, catalog: ExerciseCatalog, points: CGFloat, scale: CGFloat) -> UIImage? {
-        let key = "\(info.id)@\(Int(points * scale))"
+        let key = "\(info.file)#\(info.thumbnail)#\(info.cameraYaw)@\(Int(points * scale))"
         if let cached = images[key] { return cached }
         guard let renderer = StickRenderer.shared, let animation = catalog.animation(for: info) else { return nil }
         let pixels = Int(points * scale)
@@ -64,7 +64,7 @@ struct ExerciseAnimationView: View {
         } else {
             ZStack {
                 Color(white: 0.15)
-                Label("Animation unavailable", systemImage: "exclamationmark.triangle")
+                Label(info.isCustom ? "No animation" : "Animation unavailable", systemImage: info.isCustom ? "figure.stand" : "exclamationmark.triangle")
                     .foregroundStyle(.secondary)
             }
         }

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(WorkoutSession.self) private var session
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab: AppTab = .workout
 
     enum AppTab: Hashable { case workout, history, exercises, profile }
@@ -30,6 +32,11 @@ struct RootView: View {
         }
         .sheet(item: $session.justFinished) { workout in
             WorkoutSummaryView(workout: workout)
+        }
+        // Typed-in weights and notes only autosave every so often; don't lose them if iOS
+        // kills the app in the background.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active, context.autosaveEnabled { context.saveOrLog() }
         }
     }
 }

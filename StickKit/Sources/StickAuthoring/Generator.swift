@@ -20,6 +20,8 @@ public struct GeneratedExercise: Sendable {
     public var animation: StickAnimation
     /// Things that look wrong but don't stop baking: limbs that can't reach, parts through the floor.
     public var warnings: [String]
+    /// Set for variants (`reuses`): the exercise whose animation file this one shares.
+    public var reusedFrom: String?
 }
 
 public enum Generator {
@@ -31,10 +33,12 @@ public enum Generator {
     }
 
     public static func generate(_ definition: ExerciseDefinition, id: String) throws -> GeneratedExercise {
+        if let base = definition.reuses {
+            throw GeneratorError.invalid("reuses \"\(base)\"; variants are generated together with their folder")
+        }
         let poses = try resolvePoses(definition)
-        let keys = definition.timeline
-        let duration = definition.duration
-        guard duration > 0 else { throw GeneratorError.invalid("duration must be above 0") }
+        let keys = definition.timeline ?? []
+        guard let duration = definition.duration, duration > 0 else { throw GeneratorError.invalid("duration must be set and above 0") }
         guard !keys.isEmpty else { throw GeneratorError.invalid("timeline is empty") }
         for (a, b) in zip(keys, keys.dropFirst()) where b.at <= a.at {
             throw GeneratorError.invalid("timeline times must increase (\(a.at) then \(b.at))")
@@ -77,27 +81,59 @@ public enum Generator {
         let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == definitionExtension }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        return files.map { url in
-            (url.deletingPathExtension().lastPathComponent, Result { try generate(contentsOf: url) })
+        let loaded = files.map { url in
+            (id: url.deletingPathExtension().lastPathComponent, definition: Result { try ExerciseDefinition.load(url) })
         }
+        // Full definitions first, then variants that borrow their animation.
+        var generated: [String: Result<GeneratedExercise, Error>] = [:]
+        for (id, definition) in loaded {
+            guard case let .success(d) = definition else {
+                if case let .failure(error) = definition { generated[id] = .failure(error) }
+                continue
+            }
+            if d.reuses == nil { generated[id] = Result { try generate(d, id: id) } }
+        }
+        for (id, definition) in loaded {
+            guard case let .success(variant) = definition, let baseID = variant.reuses else { continue }
+            generated[id] = Result {
+                guard let base = try generated[baseID]?.get() else {
+                    throw GeneratorError.invalid("reuses \"\(baseID)\", which doesn't exist or failed")
+                }
+                guard base.reusedFrom == nil else { throw GeneratorError.invalid("reuses \"\(baseID)\", which is itself a variant") }
+                try validateCatalogFields(variant)
+                // Animation, camera and thumbnail from the base; name and catalog fields from the variant.
+                var merged = base.definition
+                merged.name = variant.name
+                merged.equipment = variant.equipment ?? base.definition.equipment
+                merged.muscle = variant.muscle ?? base.definition.muscle
+                merged.secondary = variant.secondary ?? base.definition.secondary
+                merged.instructions = variant.instructions ?? base.definition.instructions
+                merged.tracking = variant.tracking
+                merged.camera = variant.camera ?? base.definition.camera
+                merged.thumbnail = variant.thumbnail ?? base.definition.thumbnail
+                return GeneratedExercise(id: id, definition: merged, animation: base.animation, warnings: [], reusedFrom: baseID)
+            }
+        }
+        return loaded.map { ($0.id, generated[$0.id]!) }
     }
 
     // MARK: Poses and timeline
 
     static func resolvePoses(_ definition: ExerciseDefinition) throws -> [String: PoseParams] {
         var resolved: [String: PoseParams] = [:]
-        for name in definition.poses.keys {
+        let poses = definition.poses ?? [:]
+        for name in poses.keys {
             var chain: [String] = []
             var current: String? = name
             while let c = current {
                 guard !chain.contains(c) else { throw GeneratorError.invalid("pose \"\(name)\" extends itself in a loop") }
-                guard let spec = definition.poses[c] else { throw GeneratorError.invalid("pose \"\(chain.last ?? name)\" extends unknown pose \"\(c)\"") }
+                guard let spec = poses[c] else { throw GeneratorError.invalid("pose \"\(chain.last ?? name)\" extends unknown pose \"\(c)\"") }
                 chain.append(c)
                 current = spec.extends
             }
             var state = PoseState()
             for c in chain.reversed() {
-                try state.apply(definition.poses[c]!, name: c)
+                try state.apply(poses[c]!, name: c)
             }
             resolved[name] = state.params
         }
@@ -252,8 +288,8 @@ public enum Generator {
     static let floorTolerance: Float = 0.015
 
     static func checkFloor(_ pose: Pose, props: [Prop], time: Float, into problems: inout Problems) {
-        for bone in Stickman.bones {
-            let low = min(pose[bone.from].y, pose[bone.to].y) - bone.radius
+        for bone in Stickman.collisionBones {
+            let low = min(pose[bone.from].y - bone.radius, pose[bone.to].y - bone.radiusTo)
             if low < -floorTolerance {
                 problems.note("\(bone.from)–\(bone.to) goes through the floor", -low, at: time)
             }

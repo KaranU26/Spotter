@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct LiftApp: App {
     let container: ModelContainer
-    @State private var catalog = ExerciseCatalog()
+    @State private var catalog: ExerciseCatalog
     @State private var session: WorkoutSession
 
     init() {
@@ -15,7 +15,10 @@ struct LiftApp: App {
             fatalError("Couldn't open the workout database: \(error)")
         }
         self.container = container
-        _session = State(initialValue: WorkoutSession(context: container.mainContext))
+        let catalog = ExerciseCatalog()
+        catalog.reloadCustom(from: container.mainContext)
+        _catalog = State(initialValue: catalog)
+        _session = State(initialValue: WorkoutSession(context: container.mainContext, catalog: catalog))
     }
 
     var body: some Scene {

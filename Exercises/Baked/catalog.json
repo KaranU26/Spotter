@@ -24,6 +24,51 @@
     "tracking" : "reps"
   },
   {
+    "bytes" : 0,
+    "cameraPitch" : 0.20071286,
+    "cameraYaw" : 0.6981316,
+    "duration" : 2.6,
+    "equipment" : "machine",
+    "file" : "dips.stk",
+    "id" : "assisted-dips",
+    "instructions" : [
+      "Set the assistance weight and kneel on the pad.",
+      "Lower until your upper arms are about parallel to the floor.",
+      "Press back up to straight arms."
+    ],
+    "muscle" : "triceps",
+    "name" : "Assisted Dips",
+    "secondary" : [
+      "chest",
+      "shoulders"
+    ],
+    "thumbnail" : 1.17,
+    "tracking" : "assistedReps"
+  },
+  {
+    "bytes" : 0,
+    "cameraPitch" : 0.20071286,
+    "cameraYaw" : 0.6981316,
+    "duration" : 2.8,
+    "equipment" : "machine",
+    "file" : "pull-up.stk",
+    "id" : "assisted-pull-up",
+    "instructions" : [
+      "Set the assistance weight and kneel or stand on the platform.",
+      "Grip the handles a little wider than your shoulders.",
+      "Pull your chin over the bar, then lower with control."
+    ],
+    "muscle" : "lats",
+    "name" : "Assisted Pull-Up",
+    "secondary" : [
+      "biceps",
+      "upper_back",
+      "forearms"
+    ],
+    "thumbnail" : 1.26,
+    "tracking" : "assistedReps"
+  },
+  {
     "bytes" : 2740,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
@@ -1520,5 +1565,50 @@
     ],
     "thumbnail" : 1.3499999,
     "tracking" : "duration"
+  },
+  {
+    "bytes" : 0,
+    "cameraPitch" : 0.20071286,
+    "cameraYaw" : 0.6981316,
+    "duration" : 2.6,
+    "equipment" : "plate",
+    "file" : "dips.stk",
+    "id" : "weighted-dips",
+    "instructions" : [
+      "Hang the weight from a dip belt and support yourself on straight arms.",
+      "Lower until your upper arms are about parallel to the floor.",
+      "Press back up to straight arms."
+    ],
+    "muscle" : "triceps",
+    "name" : "Weighted Dips",
+    "secondary" : [
+      "chest",
+      "shoulders"
+    ],
+    "thumbnail" : 1.17,
+    "tracking" : "weightedReps"
+  },
+  {
+    "bytes" : 0,
+    "cameraPitch" : 0.20071286,
+    "cameraYaw" : 0.6981316,
+    "duration" : 2.8,
+    "equipment" : "plate",
+    "file" : "pull-up.stk",
+    "id" : "weighted-pull-up",
+    "instructions" : [
+      "Hang the weight from a dip belt or hold a dumbbell between your feet.",
+      "Grip the bar a little wider than your shoulders.",
+      "Pull until your chin clears the bar, then lower all the way down."
+    ],
+    "muscle" : "lats",
+    "name" : "Weighted Pull-Up",
+    "secondary" : [
+      "biceps",
+      "upper_back",
+      "forearms"
+    ],
+    "thumbnail" : 1.26,
+    "tracking" : "weightedReps"
   }
 ]

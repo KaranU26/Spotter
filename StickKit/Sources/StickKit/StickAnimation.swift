@@ -217,8 +217,10 @@ public struct StickAnimation: Sendable {
         for time in times {
             for s in shapes(at: time) {
                 // Loose bound: the shape's rotated half-extents, plus the end caps for capsules.
-                let r = abs(s.rotation.columns.0) * s.half.x + abs(s.rotation.columns.1) * (s.half.y + (s.kind == .capsule ? s.half.x : 0))
-                    + abs(s.rotation.columns.2) * s.half.z
+                let grow = s.kind == .capsule ? max(1, s.taper) : 1
+                let r = abs(s.rotation.columns.0) * s.half.x * grow
+                    + abs(s.rotation.columns.1) * (s.half.y + (s.kind == .capsule ? s.half.x * grow : 0))
+                    + abs(s.rotation.columns.2) * s.half.z * grow
                 lo = simd_min(lo, s.center - r)
                 hi = simd_max(hi, s.center + r)
             }

@@ -17,7 +17,7 @@ private struct GPUInstance {
         c1 = SIMD4(s.rotation.columns.1, 0)
         c2 = SIMD4(s.rotation.columns.2, 0)
         center = SIMD4(s.center, 1)
-        half = SIMD4(s.half, 0)
+        half = SIMD4(s.half, s.taper)
         color = s.color
     }
 }

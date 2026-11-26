@@ -74,7 +74,21 @@ struct ExerciseLibraryView: View {
         .navigationDestination(for: ExerciseInfo.self) { info in
             ExerciseDetailView(info: info)
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    creating = true
+                } label: {
+                    Label("New Exercise", systemImage: "plus")
+                }
+            }
+        }
+        .sheet(isPresented: $creating) {
+            CustomExerciseEditor(existing: nil)
+        }
     }
+
+    @State private var creating = false
 }
 
 /// Multi-select sheet for adding exercises to a workout or routine.
@@ -88,6 +102,7 @@ struct ExercisePickerView: View {
     @State private var filter = ExerciseFilter()
     @State private var selected: [ExerciseInfo] = []
     @State private var preview: ExerciseInfo?
+    @State private var creating = false
 
     var body: some View {
         NavigationStack {
@@ -97,12 +112,27 @@ struct ExercisePickerView: View {
                     FilterBar(filter: $filter)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
+                    Button {
+                        creating = true
+                    } label: {
+                        Label("Create Custom Exercise", systemImage: "plus.circle")
+                    }
                 }
                 ForEach(sections, id: \.0) { group, exercises in
                     Section(group.title) {
                         ForEach(exercises) { info in
                             row(info)
                         }
+                    }
+                }
+            }
+            .sheet(isPresented: $creating) {
+                CustomExerciseEditor(existing: nil) { info in
+                    if allowsMultiple {
+                        selected.append(info)
+                    } else {
+                        onPick([info])
+                        dismiss()
                     }
                 }
             }

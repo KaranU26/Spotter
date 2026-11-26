@@ -18,6 +18,8 @@ struct ExerciseRecords {
     var bestSetVolume: Double?
     var mostReps: Int?
     var longestHold: Int?
+    /// Metres.
+    var longestDistance: Double?
 
     init(sets: [WorkoutSet]) {
         let working = sets.filter { $0.completed && $0.kind != .warmup }
@@ -26,6 +28,7 @@ struct ExerciseRecords {
         bestSetVolume = working.map(\.volume).filter { $0 > 0 }.max()
         mostReps = working.compactMap(\.reps).max()
         longestHold = working.compactMap(\.seconds).max()
+        longestDistance = working.compactMap(\.distance).filter { $0 > 0 }.max()
     }
 }
 
@@ -95,7 +98,8 @@ enum Stats {
     }
 
     /// The last `count` calendar weeks, oldest first, including empty ones.
-    static func weeks(_ workouts: [Workout], count: Int = 12, now: Date = .now) -> [Week] {
+    static func weeks(_ workouts: [Workout], count: Int = 12, now: Date = .now,
+                      volume: (Workout) -> Double = { _ in 0 }) -> [Week] {
         let calendar = Calendar.current
         guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return [] }
         var weeks = (0..<count).reversed().compactMap { offset in
@@ -104,7 +108,7 @@ enum Stats {
         for workout in workouts where workout.isFinished {
             guard let start = calendar.dateInterval(of: .weekOfYear, for: workout.startedAt)?.start,
                   let i = weeks.firstIndex(where: { $0.start == start }) else { continue }
-            weeks[i].volume += workout.volume
+            weeks[i].volume += volume(workout)
             weeks[i].workouts += 1
             weeks[i].duration += workout.duration
         }
