@@ -1,0 +1,312 @@
+import Charts
+import SwiftData
+import SwiftUI
+
+/// Totals for any set of workouts: a month, a year.
+struct Recap {
+    var workouts: Int = 0
+    var duration: TimeInterval = 0
+    var volume: Double = 0
+    var sets: Int = 0
+    /// Exercises with a new personal record.
+    var records: Int = 0
+    /// Exercise id → completed working sets, most first.
+    var topExercises: [(id: String, sets: Int)] = []
+    var topGroup: MuscleGroup?
+    var activeDays: Int = 0
+
+    @MainActor
+    init(_ workouts: [Workout], catalog: ExerciseCatalog, bodyweight: Double, context: ModelContext?, countRecords: Bool = true) {
+        let finished = workouts.filter(\.isFinished)
+        self.workouts = finished.count
+        duration = finished.reduce(0) { $0 + $1.duration }
+        volume = finished.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }
+        var perExercise: [String: Int] = [:]
+        var perGroup: [MuscleGroup: Int] = [:]
+        var improved: Set<String> = []
+        for workout in finished {
+            for entry in workout.exercises {
+                let n = entry.sets.filter { $0.completed && $0.kind != .warmup }.count
+                sets += n
+                perExercise[entry.exerciseID, default: 0] += n
+                if let info = catalog[entry.exerciseID] { perGroup[info.group, default: 0] += n }
+            }
+            if countRecords, let context {
+                improved.formUnion(Stats.newRecords(in: workout, context: context).map(\.exerciseID))
+            }
+        }
+        // Exercises that set a new best at least once, not every record type on every day.
+        records = improved.count
+        topExercises = perExercise.sorted { $0.value > $1.value }.prefix(3).map { ($0.key, $0.value) }
+        topGroup = perGroup.max { $0.value < $1.value }?.key
+        activeDays = Set(finished.map { Calendar.current.startOfDay(for: $0.startedAt) }).count
+    }
+}
+
+/// Month grid with a dot on every training day, the chosen day's workouts and a month recap.
+struct CalendarView: View {
+    @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt)
+    private var workouts: [Workout]
+    @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage(BodyWeight.key) private var bodyweight = 0.0
+
+    @State private var month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
+    @State private var selectedDay: Date?
+
+    private let calendar = Calendar.current
+
+    var body: some View {
+        let monthWorkouts = workouts.filter { calendar.isDate($0.startedAt, equalTo: month, toGranularity: .month) }
+        let byDay = Dictionary(grouping: monthWorkouts) { calendar.startOfDay(for: $0.startedAt) }
+        ScrollView {
+            VStack(spacing: 16) {
+                Card {
+                    header
+                    grid(byDay: byDay)
+                }
+                if let day = selectedDay, let dayWorkouts = byDay[day] {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Color.clear.frame(height: 0).frame(maxWidth: .infinity)
+                        Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .font(.headline)
+                            .padding(.horizontal, 4)
+                        ForEach(dayWorkouts) { workout in
+                            NavigationLink(value: workout) {
+                                WorkoutCard(workout: workout)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(16)
+                                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                MonthRecapCard(month: month, workouts: monthWorkouts,
+                               previous: workouts.filter {
+                                   calendar.isDate($0.startedAt, equalTo: calendar.date(byAdding: .month, value: -1, to: month) ?? month,
+                                                   toGranularity: .month)
+                               })
+            }
+            .padding(16)
+        }
+        .background(Theme.background)
+        .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    YearRecapView(year: calendar.component(.year, from: month))
+                } label: {
+                    Text("\(String(calendar.component(.year, from: month))) Recap")
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Button {
+                shift(-1)
+            } label: {
+                Image(systemName: "chevron.left").frame(width: 36, height: 36)
+            }
+            Spacer()
+            Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
+            Spacer()
+            Button {
+                shift(1)
+            } label: {
+                Image(systemName: "chevron.right").frame(width: 36, height: 36)
+            }
+            .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
+        }
+    }
+
+    private func shift(_ months: Int) {
+        if let next = calendar.date(byAdding: .month, value: months, to: month) {
+            withAnimation(.snappy) {
+                month = next
+                selectedDay = nil
+            }
+        }
+    }
+
+    private func grid(byDay: [Date: [Workout]]) -> some View {
+        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let firstWeekday = calendar.component(.weekday, from: month)
+        let leading = (firstWeekday - calendar.firstWeekday + 7) % 7
+        let symbols = Array(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1)...]
+                            + calendar.veryShortStandaloneWeekdaySymbols[..<(calendar.firstWeekday - 1)])
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        return LazyVGrid(columns: columns, spacing: 6) {
+            ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
+                Text(s).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            ForEach(0..<leading, id: \.self) { i in Color.clear.frame(height: 40).id("pad\(i)") }
+            ForEach(1...days, id: \.self) { d in
+                let date = calendar.date(byAdding: .day, value: d - 1, to: month) ?? month
+                let trained = byDay[date] != nil
+                let isToday = calendar.isDateInToday(date)
+                let isSelected = selectedDay == date
+                Button {
+                    selectedDay = trained ? date : nil
+                } label: {
+                    VStack(spacing: 3) {
+                        Text("\(d)")
+                            .font(.subheadline.weight(trained ? .bold : .regular).monospacedDigit())
+                            .foregroundStyle(trained ? Color.white : isToday ? Theme.accent : .secondary)
+                        Circle()
+                            .fill(trained ? Theme.accent : .clear)
+                            .frame(width: 5, height: 5)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .background(isSelected ? Theme.accent.opacity(0.3) : trained ? Theme.accent.opacity(0.14) : .clear,
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(isToday ? Theme.accent.opacity(0.6) : .clear, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+struct MonthRecapCard: View {
+    let month: Date
+    let workouts: [Workout]
+    let previous: [Workout]
+
+    @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(\.modelContext) private var context
+    @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage(BodyWeight.key) private var bodyweight = 0.0
+
+    var body: some View {
+        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, context: context)
+        let before = Recap(previous, catalog: catalog, bodyweight: bodyweight, context: nil, countRecords: false)
+        Card {
+            Text("\(month.formatted(.dateTime.month(.wide))) recap").font(.headline)
+            if recap.workouts == 0 {
+                Text("No workouts this month.").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
+                    GridRow {
+                        StatTile(title: "Workouts", value: "\(recap.workouts)")
+                        StatTile(title: "Time", value: Durations.short(recap.duration))
+                        StatTile(title: "PRs", value: "\(recap.records)", systemImage: "trophy")
+                    }
+                    GridRow {
+                        StatTile(title: "Volume", value: unit.formatTotal(recap.volume))
+                        StatTile(title: "Sets", value: "\(recap.sets)")
+                        StatTile(title: "Focus", value: recap.topGroup?.title ?? "–")
+                    }
+                }
+                if before.workouts > 0, before.volume > 0 {
+                    let change = (recap.volume - before.volume) / before.volume
+                    Label("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% volume vs last month",
+                          systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
+                        .font(.subheadline)
+                        .foregroundStyle(change >= 0 ? .green : .orange)
+                }
+                if !recap.topExercises.isEmpty {
+                    Divider()
+                    Text("Most trained").font(.subheadline.weight(.semibold))
+                    ForEach(recap.topExercises, id: \.id) { item in
+                        HStack(spacing: 10) {
+                            ExerciseThumbnail(info: catalog[item.id], size: 32)
+                            Text(catalog.name(item.id)).font(.subheadline)
+                            Spacer()
+                            Text("\(item.sets) sets").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A year at a glance: totals, workouts per month, favourite exercises and best lifts.
+struct YearRecapView: View {
+    let year: Int
+
+    @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt)
+    private var allWorkouts: [Workout]
+    @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @AppStorage(BodyWeight.key) private var bodyweight = 0.0
+
+    var body: some View {
+        let calendar = Calendar.current
+        let workouts = allWorkouts.filter { calendar.component(.year, from: $0.startedAt) == year }
+        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, context: context)
+        let perMonth = (1...12).map { m in
+            (month: calendar.date(from: DateComponents(year: year, month: m, day: 1)) ?? .now,
+             count: workouts.filter { calendar.component(.month, from: $0.startedAt) == m }.count)
+        }
+        ScrollView {
+            VStack(spacing: 16) {
+                Card {
+                    Text(String(year)).font(.largeTitle.bold())
+                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
+                        GridRow {
+                            StatTile(title: "Workouts", value: "\(recap.workouts)")
+                            StatTile(title: "Training days", value: "\(recap.activeDays)")
+                            StatTile(title: "PRs", value: "\(recap.records)", systemImage: "trophy")
+                        }
+                        GridRow {
+                            StatTile(title: "Volume", value: unit.formatTotal(recap.volume))
+                            StatTile(title: "Time", value: Durations.short(recap.duration))
+                            StatTile(title: "Sets", value: "\(recap.sets)")
+                        }
+                    }
+                }
+                Card {
+                    Text("Workouts per month").font(.headline)
+                    Chart(perMonth, id: \.month) { item in
+                        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Workouts", item.count))
+                            .foregroundStyle(Theme.accent.gradient)
+                            .cornerRadius(3)
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: .stride(by: .month)) { _ in
+                            AxisValueLabel(format: .dateTime.month(.narrow))
+                        }
+                    }
+                    .frame(height: 160)
+                }
+                if !recap.topExercises.isEmpty {
+                    Card {
+                        Text("Favourite exercises").font(.headline)
+                        ForEach(recap.topExercises, id: \.id) { item in
+                            let best = ExerciseRecords(sets: workouts.flatMap(\.exercises)
+                                .filter { $0.exerciseID == item.id }.flatMap(\.sets))
+                            HStack(spacing: 10) {
+                                ExerciseThumbnail(info: catalog[item.id], size: 40)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(catalog.name(item.id)).font(.subheadline.weight(.semibold))
+                                    Text("\(item.sets) sets").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if let heaviest = best.heaviest {
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(unit.format(heaviest)).font(.subheadline.monospacedDigit())
+                                        Text("heaviest").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .background(Theme.background)
+        .navigationTitle("\(String(year)) Recap")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

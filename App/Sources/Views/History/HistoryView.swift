@@ -26,6 +26,15 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    CalendarView()
+                } label: {
+                    Label("Calendar", systemImage: "calendar")
+                }
+            }
+        }
         .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
         .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
     }

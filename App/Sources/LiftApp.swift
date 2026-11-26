@@ -17,6 +17,7 @@ struct LiftApp: App {
         self.container = container
         let catalog = ExerciseCatalog()
         catalog.reloadCustom(from: container.mainContext)
+        BodyWeight.migrateSetting(container.mainContext)
         _catalog = State(initialValue: catalog)
         _session = State(initialValue: WorkoutSession(context: container.mainContext, catalog: catalog))
     }

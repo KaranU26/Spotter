@@ -235,6 +235,7 @@ enum AppSchema {
         Workout.self, WorkoutExercise.self, WorkoutSet.self,
         Routine.self, RoutineExercise.self, RoutineSet.self,
         CustomExercise.self,
+        BodyMeasurement.self, ProgressPhoto.self,
     ]
 }
 

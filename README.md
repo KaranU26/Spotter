@@ -45,6 +45,12 @@ Run the tests (format, IK, and per-exercise checks for reach, floor contact, siz
 cd StickKit && swift test
 ```
 
+Run the app's logic tests (next-weight suggestions, muscle recovery, plate and warm-up calculators):
+
+```bash
+cd App && xcodebuild test -project Lift.xcodeproj -scheme Lift -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
+```
+
 ## App features
 
 - **Workout**: start empty or from a routine; log sets as weight × reps, bodyweight reps, added weight
@@ -64,8 +70,18 @@ cd StickKit && swift test
 - **Exercises**: 71 built in plus your own **custom exercises**, which can borrow any built-in animation;
   search and equipment/muscle filters; live 3D animation (drag to rotate, pinch to zoom, double-tap to reset,
   full screen, 0.25–1× speed); personal records, estimated-1RM chart, history and how-to steps.
-- **Profile**: totals, week streak, 12-week volume / workouts / duration chart, sets per body part.
-  Settings: kg/lb, body weight (counted in bodyweight-exercise volume), default rest, RPE on/off, bar weight.
-  Debug builds can add sample history.
+- **Next-weight suggestions**: under each exercise in the logger, a plain rule from last session
+  ("You hit 92.5 kg × 6 on every set at about RPE 7.5. Add 2.5 kg.") with one-tap Apply. Holds the weight when
+  reps dropped or the last session was near max effort.
+- **Progress charts** per exercise: est. 1RM, heaviest weight, best set, session volume or reps over 1M / 3M / 1Y / All,
+  with tap-to-inspect.
+- **Muscle map**: front and back body diagram shaded by working sets this week (secondary muscles count half),
+  plus a recovery view estimated from how recently and how hard each muscle was trained.
+- **Body**: body weight, body fat and 11 tape measurements with trend charts; progress photos (stored on device,
+  dated from the photo) with a first-vs-latest comparison. The latest weigh-in feeds bodyweight-exercise volume.
+- **Calendar and recaps**: month calendar of training days, monthly recap (totals, PRs, focus, vs last month,
+  most-trained exercises) and a yearly recap.
+- **Profile**: totals, week streak, 12-week volume / workouts / duration chart, muscle map, links to Body,
+  Calendar, Recap and Settings. Settings: kg/lb, default rest, RPE on/off, bar weight. Debug builds can add sample history.
 
 Everything is stored on the device; there's no account or sync.

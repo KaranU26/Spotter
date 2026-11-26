@@ -53,43 +53,26 @@ struct ProfileView: View {
                     .frame(height: 180)
                 }
 
-                Card {
-                    Text("Sets per body part · 30 days").font(.headline)
-                    let monthAgo = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .now
-                    let groups = Stats.setsPerGroup(workouts, catalog: catalog, since: monthAgo).filter { $0.1 > 0 }
-                    if groups.isEmpty {
-                        Text("No sets in the last 30 days.").font(.subheadline).foregroundStyle(.secondary)
-                    } else {
-                        Chart(groups, id: \.0) { group, count in
-                            BarMark(x: .value("Sets", count), y: .value("Group", group.title))
-                                .foregroundStyle(Theme.accent.gradient)
-                                .cornerRadius(4)
-                                .annotation(position: .trailing) {
-                                    Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                }
-                        }
-                        .chartXAxis(.hidden)
-                        .frame(height: CGFloat(groups.count) * 32)
-                    }
-                }
+                MuscleMapCard()
 
-                NavigationLink {
-                    SettingsView()
-                } label: {
-                    HStack {
-                        Label("Settings", systemImage: "gearshape")
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                VStack(spacing: 0) {
+                    hubLink("Body", detail: latestWeight, systemImage: "figure.stand") { MeasurementsView() }
+                    Divider().padding(.leading, 52)
+                    hubLink("Calendar", detail: nil, systemImage: "calendar") { CalendarView() }
+                    Divider().padding(.leading, 52)
+                    hubLink("\(String(Calendar.current.component(.year, from: .now))) Recap", detail: nil, systemImage: "sparkles") {
+                        YearRecapView(year: Calendar.current.component(.year, from: .now))
                     }
-                    .padding(16)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    Divider().padding(.leading, 52)
+                    hubLink("Settings", detail: nil, systemImage: "gearshape") { SettingsView() }
                 }
-                .buttonStyle(.plain)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .padding(16)
         }
         .background(Theme.background)
         .navigationTitle("Profile")
+        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
@@ -99,6 +82,32 @@ struct ProfileView: View {
                 }
             }
         }
+    }
+
+    private var latestWeight: String? {
+        bodyweight > 0 ? MeasurementKind.weight.format(bodyweight, unit) : nil
+    }
+
+    private func hubLink<Destination: View>(_ title: String, detail: String?, systemImage: String,
+                                            @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: 24)
+                Text(title)
+                Spacer()
+                if let detail { Text(detail).foregroundStyle(.secondary).monospacedDigit() }
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func value(_ week: Stats.Week) -> Double {
@@ -130,17 +139,13 @@ struct SettingsView: View {
                 }
             }
             Section {
-                HStack {
-                    Text("Body weight")
-                    Spacer()
-                    NumberField(value: Binding(get: { bodyweight > 0 ? unit.fromKg(bodyweight) : nil },
-                                               set: { bodyweight = $0.map(unit.toKg) ?? 0 }),
-                                placeholder: "–", decimals: true)
-                        .frame(width: 90)
-                    Text(unit.rawValue).foregroundStyle(.secondary)
+                NavigationLink {
+                    MeasurementsView()
+                } label: {
+                    LabeledContent("Body weight", value: bodyweight > 0 ? MeasurementKind.weight.format(bodyweight, unit) : "Not set")
                 }
             } footer: {
-                Text("Counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.")
+                Text("Your latest weigh-in. It counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.")
             }
             Section {
                 Picker("Default rest timer", selection: $defaultRest) {
@@ -180,13 +185,19 @@ struct SettingsView: View {
                 Button("Done") { dismissKeyboard() }
             }
         }
-        .alert("Delete all workouts and routines?", isPresented: $confirmReset) {
+        .alert("Delete all your data?", isPresented: $confirmReset) {
             Button("Cancel", role: .cancel) {}
             Button("Delete Everything", role: .destructive) {
                 session.discard()
                 try? context.delete(model: Workout.self)
                 try? context.delete(model: Routine.self)
+                try? context.delete(model: BodyMeasurement.self)
+                try? context.delete(model: ProgressPhoto.self)
+                try? context.delete(model: CustomExercise.self)
+                UserDefaults.standard.removeObject(forKey: BodyWeight.key)
+                UserDefaults.standard.removeObject(forKey: RoutineFolders.key)
                 context.saveOrLog()
+                catalog.reloadCustom(from: context)
             }
         } message: {
             Text("This can't be undone.")
@@ -229,6 +240,7 @@ enum SampleData {
                         set.reps = reps - (s == 2 ? 1 : 0)
                     }
                     set.completed = true
+                    set.rpe = info.tracking == .weightReps ? [7, 7.5, 8.5][s] : nil
                     set.completedAt = start.addingTimeInterval(Double(order * 600 + s * 150))
                     entry.sets.append(set)
                 }
@@ -239,7 +251,17 @@ enum SampleData {
             session += 1
             day = calendar.date(byAdding: .day, value: session % 3 == 0 ? 3 : 2, to: day) ?? day
         }
+        // Weekly weigh-ins drifting down, plus waist and arm measurements.
+        for week in 0..<7 {
+            let date = calendar.date(byAdding: .day, value: -7 * (6 - week), to: .now) ?? .now
+            context.insert(BodyMeasurement(date: date, kind: .weight, value: 82.4 - Double(week) * 0.35))
+            if week % 3 == 0 {
+                context.insert(BodyMeasurement(date: date, kind: .waist, value: 86 - Double(week) * 0.4))
+                context.insert(BodyMeasurement(date: date, kind: .leftArm, value: 37 + Double(week) * 0.1))
+            }
+        }
         context.saveOrLog()
+        BodyWeight.sync(context)
     }
 }
 #endif

@@ -149,6 +149,12 @@ struct ExerciseLogSection: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
+            if editor.isLive, let suggestion = suggestion(info: info, tracking: tracking) {
+                SuggestionRow(suggestion: suggestion, applied: isApplied(suggestion)) {
+                    withAnimation { apply(suggestion) }
+                }
+            }
+
             if editor.isLive {
                 Menu {
                     Picker("Rest timer", selection: $entry.restSeconds) {
@@ -227,6 +233,32 @@ struct ExerciseLogSection: View {
         }
     }
 
+    // MARK: Next-weight suggestion
+
+    private func suggestion(info: ExerciseInfo?, tracking: Tracking) -> Suggestion? {
+        let working = previous.filter { $0.kind != .warmup }.map {
+            SetSample(weight: $0.weight ?? 0, reps: $0.reps ?? 0, rpe: $0.rpe, isFailure: $0.kind == .failure)
+        }
+        return Progression.suggest(last: working, tracking: tracking, equipment: info?.equipment ?? "other", unit: unit)
+    }
+
+    /// Unticked working sets the suggestion would fill.
+    private var openWorkingSets: [WorkoutSet] {
+        entry.orderedSets.filter { !$0.completed && $0.kind == .normal }
+    }
+
+    private func isApplied(_ s: Suggestion) -> Bool {
+        let open = openWorkingSets
+        return open.isEmpty || open.allSatisfy { $0.reps == s.reps && (s.weight == nil || abs(($0.weight ?? -1) - s.weight!) < 0.01) }
+    }
+
+    private func apply(_ s: Suggestion) {
+        for set in openWorkingSets {
+            if let weight = s.weight { set.weight = weight }
+            set.reps = s.reps
+        }
+    }
+
     /// Last session's set to compare with: the n-th warm-up against the n-th warm-up,
     /// the n-th working set against the n-th working set.
     static func matchingPrevious(for index: Int, in sets: [WorkoutSet], previous: [WorkoutSet]) -> WorkoutSet? {
@@ -240,6 +272,55 @@ struct ExerciseLogSection: View {
     private func number(of set: WorkoutSet, in sets: [WorkoutSet]) -> Int {
         sets.prefix { $0 != set }.filter { $0.kind != .warmup }.count + 1
     }
+}
+
+/// "Try 82.5 kg × 5" with the reason and an Apply button.
+struct SuggestionRow: View {
+    let suggestion: Suggestion
+    let applied: Bool
+    let onApply: () -> Void
+
+    @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 22)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(suggestion.reason).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button(applied ? "Applied" : "Apply", action: onApply)
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.bordered)
+                .tint(tint)
+                .disabled(applied)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var title: String {
+        let reps = "\(suggestion.reps) rep\(suggestion.reps == 1 ? "" : "s")"
+        switch suggestion.kind {
+        case .increase: return "Try \(unit.format(suggestion.weight ?? 0)) × \(suggestion.reps)"
+        case .repeatWeight: return suggestion.weight.map { "Repeat \(unit.format($0)) × \(suggestion.reps)" } ?? "Aim for \(reps)"
+        case .addRep: return "Aim for \(reps)"
+        }
+    }
+
+    private var icon: String {
+        switch suggestion.kind {
+        case .increase, .addRep: "arrow.up.circle.fill"
+        case .repeatWeight: "equal.circle.fill"
+        }
+    }
+
+    private var tint: Color { suggestion.kind == .repeatWeight ? .orange : .green }
 }
 
 // MARK: Supersets
@@ -540,34 +621,73 @@ struct RPEMenu: View {
 }
 
 /// Number entry that keeps what you type (so "62." survives) and writes the parsed value live.
+/// Typing into a filled field replaces the number, like Hevy and Strong.
 struct NumberField: View {
     @Binding var value: Double?
     let placeholder: String
     let decimals: Bool
 
     @State private var text = ""
-    @State private var selection: TextSelection?
+    /// What the field showed before the user started editing it.
+    @State private var committed = ""
+    /// Set while the next edit should replace `committed` rather than add to it.
+    @State private var replacing: String?
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField(placeholder, text: $text, selection: $selection)
+        TextField(placeholder, text: $text)
             .keyboardType(decimals ? .decimalPad : .numberPad)
-            // Select everything on focus so typing replaces the old number.
-            .onChange(of: focused) { _, isFocused in
-                if isFocused { selection = TextSelection(range: text.startIndex..<text.endIndex) }
-            }
             .multilineTextAlignment(.center)
             .font(.body.weight(.semibold).monospacedDigit())
             .padding(.vertical, 5)
             .background(Color.white.opacity(focused ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 8))
             .focused($focused)
-            .onAppear { text = Self.format(value) }
+            .onAppear {
+                text = Self.format(value)
+                committed = text
+            }
+            .onChange(of: focused) { _, isFocused in
+                guard isFocused else {
+                    committed = text
+                    replacing = nil
+                    return
+                }
+                if !committed.isEmpty, text.count > committed.count, text.hasPrefix(committed) {
+                    // Keystrokes arrived before the focus did: they were meant to replace the old number.
+                    replacing = nil
+                    text = String(text.dropFirst(committed.count))
+                } else if !text.isEmpty, text == committed {
+                    // Select the old number so it's clear typing will replace it.
+                    replacing = text
+                    DispatchQueue.main.async {
+                        UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                    }
+                } else {
+                    replacing = nil
+                }
+            }
             .onChange(of: text) { _, new in
+                if let old = replacing {
+                    replacing = nil
+                    // Typed before the selection took effect: keep only what was typed.
+                    if new.count > old.count, new.hasPrefix(old) {
+                        text = String(new.dropFirst(old.count))
+                        return
+                    }
+                }
                 let parsed = Double(new.replacingOccurrences(of: ",", with: "."))
                 if parsed != value { value = parsed }
             }
             .onChange(of: value) { _, new in
-                if !focused || Double(text.replacingOccurrences(of: ",", with: ".")) != new { text = Self.format(new) }
+                guard !focused else {
+                    if Double(text.replacingOccurrences(of: ",", with: ".")) != new { text = Self.format(new) }
+                    return
+                }
+                // Changed from outside (Apply, previous values): show it and treat it as the starting value.
+                // If the field already shows it, the change came from typing here, so leave `committed` alone.
+                guard Double(text.replacingOccurrences(of: ",", with: ".")) != new else { return }
+                text = Self.format(new)
+                committed = text
             }
     }
 

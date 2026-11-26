@@ -185,19 +185,8 @@ struct ExerciseDetailView: View {
             }
         }
 
-        if sessions.count >= 2, info.tracking == .weightReps || info.tracking == .weightedReps {
-            Card {
-                Text("Estimated 1RM").font(.headline)
-                Chart(sessions.reversed()) { session in
-                    if let best = session.bestOneRepMax {
-                        LineMark(x: .value("Date", session.date), y: .value(unit.rawValue, unit.fromKg(best)))
-                            .interpolationMethod(.monotone)
-                        PointMark(x: .value("Date", session.date), y: .value(unit.rawValue, unit.fromKg(best)))
-                    }
-                }
-                .foregroundStyle(Theme.accent)
-                .frame(height: 180)
-            }
+        if sessions.count >= 2 {
+            ExerciseProgressChart(sessions: sessions, tracking: info.tracking)
         }
 
         Card {
