@@ -1,0 +1,45 @@
+// Face pull. Facing the tower, rope on a pulley at head height, pulled apart towards the face.
+// The rope is drawn as two cables from the pulley, one to each hand.
+{
+  name: "Face Pull",
+  camera: { yaw: 100 },   // reads better from the side
+  equipment: "cable",
+  muscle: "shoulders",
+  secondary: ["upper_back", "traps"],
+  instructions: [
+    "Set the pulley at head height and hold the rope ends with your palms facing in.",
+    "Step back until your arms are straight in front of you.",
+    "Pull the rope towards your face, elbows high and wide, pulling the ends apart.",
+    "Pause, then let your arms extend under control."
+  ],
+  duration: 2.8,
+  props: [
+    { cableTower: { z: 1.0 } },   // set back so it doesn't hide the figure
+    { cable: { from: [0, 1.65, 0.93], to: { joint: "wristL" } } },
+    { cable: { from: [0, 1.65, 0.93], to: { joint: "wristR" } } },
+  ],
+
+  poses: {
+    reach: {
+      hips: [0, 0.92, 0],
+      torso: -5,                 // slight lean back against the pull; shoulders at about [±0.19, 1.39, -0.04]
+      ankle: [0.14, 0.08, 0],
+      knees: [0.1, 0, 1],
+      hand: { world: [0.09, 1.47, 0.46] },   // arms straight towards the pulley
+      elbows: [0.6, 0, -1],
+    },
+    pulled: {
+      extends: "reach",
+      hand: { world: [0.19, 1.60, 0.15] },   // hands either side of the face
+      elbows: [1, 0.15, -0.3],   // elbows high and out at shoulder height
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "reach" },
+    { at: 0.3, pose: "reach" },
+    { at: 1.15, pose: "pulled" },
+    { at: 1.45, pose: "pulled" },
+    { at: 2.5, pose: "reach" },
+  ],
+}

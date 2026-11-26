@@ -1,0 +1,42 @@
+// Incline dumbbell curl on a 45° bench. The figure lies back with its head towards -z;
+// the arms hang straight down (behind the line of the torso) for a long stretch on the biceps.
+{
+  name: "Incline Dumbbell Curl",
+  equipment: "dumbbell",
+  muscle: "biceps",
+  secondary: ["forearms"],
+  instructions: [
+    "Lie back on a bench set to about 45 degrees, a dumbbell in each hand.",
+    "Let your arms hang straight down, palms forward.",
+    "Curl the weights up without letting your elbows drift forward.",
+    "Lower slowly back to a full stretch."
+  ],
+  duration: 2.6,
+  props: [{ dumbbells: { axis: [1, 0, 0] } }, { inclineBench: { angle: 45, z: 0, seatHeight: 0.45 } }],
+
+  poses: {
+    down: {
+      // Torso axis 0.185 above the back pad's centre line (pad half-thickness + torso radius).
+      hips: [0, 0.536, -0.06],
+      torso: -45,
+      head: 15,
+      ankle: [0.16, 0.08, 0.45],
+      knees: [0.15, 0.3, 1],
+      // Torso pitched back 45°, so world-down is [0, -0.71, -0.71] in torso space.
+      // `toward` [0, 0, 1] (torso forward) is world up-and-forward: the curl direction.
+      arm: { dir: [0.12, -0.7, -0.7], bend: 6, toward: [0, 0, 1] },
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [0.12, -0.7, -0.7], bend: 135, toward: [0, 0, 1] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

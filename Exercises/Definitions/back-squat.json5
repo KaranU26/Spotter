@@ -1,0 +1,44 @@
+// Barbell back squat.
+// Metres: x = the figure's left, y = up, z = the way it faces. Angles in degrees.
+// Left-side values are mirrored to the right automatically.
+{
+  name: "Barbell Back Squat",
+  equipment: "barbell",
+  muscle: "quadriceps",
+  secondary: ["glutes", "hamstrings", "lower_back"],
+  instructions: [
+    "Rest the bar on your upper back, hands just outside your shoulders.",
+    "Brace, then sit down and back, knees tracking over your toes.",
+    "Go to just below parallel, keeping your chest up.",
+    "Drive up through mid-foot to standing."
+  ],
+  duration: 2.8,
+  props: [{ barbell: {} }],
+
+  poses: {
+    top: {
+      hips: [0, 0.925, -0.01],
+      torso: 2,
+      ankle: [0.16, 0.08, 0],
+      toe: [0.20, 0.04, 0.13],   // feet slightly turned out
+      knees: [0.3, 0, 1],        // knees track forward and out over the toes
+      // Bar on the upper back: hands 40 cm out, 13 cm up and 10 cm behind the chest joint.
+      hand: { chest: [0.40, 0.13, -0.10] },
+      elbows: [0.3, -1, -1],     // elbows down and back
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.40, -0.18],    // just below parallel
+      torso: 45,                 // lean keeps the bar over mid-foot
+      head: -20,                 // eyes stay forward
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.35, pose: "top" },
+    { at: 1.45, pose: "bottom" },
+    { at: 1.60, pose: "bottom" },
+    { at: 2.50, pose: "top" },
+  ],
+}

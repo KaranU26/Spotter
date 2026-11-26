@@ -1,0 +1,38 @@
+// Close-grip bench press: bench-press.json5 with the hands 18 cm apart and the elbows tucked.
+{
+  name: "Close-Grip Bench Press",
+  equipment: "barbell",
+  muscle: "triceps",
+  secondary: ["chest", "shoulders"],
+  instructions: [
+    "Lie on the bench and grip the bar with your hands just inside shoulder width.",
+    "Unrack and hold the bar over your shoulders with straight arms.",
+    "Lower it to your lower chest, elbows tucked close to your sides.",
+    "Press back up to straight arms."
+  ],
+  duration: 2.6,
+  props: [{ barbell: {} }, { flatBench: { z: -0.25 } }],
+
+  poses: {
+    lockout: {
+      hips: [0, 0.59, 0.12],
+      torso: -88,
+      ankle: [0.24, 0.08, 0.50],
+      knees: [0.3, 0.6, 1],
+      hand: { world: [0.09, 1.10, -0.33] },
+      elbows: [0.3, -0.2, -1],     // tucked: mostly towards the floor
+    },
+    chest: {
+      extends: "lockout",
+      hand: { world: [0.09, 0.78, -0.19] },   // bar touches the lower chest
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "lockout" },
+    { at: 0.3, pose: "lockout" },
+    { at: 1.3, pose: "chest" },
+    { at: 1.45, pose: "chest" },
+    { at: 2.3, pose: "lockout" },
+  ],
+}

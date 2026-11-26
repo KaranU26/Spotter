@@ -1,0 +1,58 @@
+// Seated leg curl. Legs start straight out on a roller under the ankles, a pad clamps the thighs,
+// and the knees bend past 90°, pulling the roller down and back on a lever pivoting beside the knees.
+// The roller rides on a fixed offset from the ankles ([0, -.115, -.115]): under the calves when the
+// legs are straight, behind the heels when they hang.
+{
+  name: "Seated Leg Curl (Machine)",
+  equipment: "machine",
+  muscle: "hamstrings",
+  secondary: ["calves"],
+  instructions: [
+    "Sit with the roller under your lower calves and lock the thigh pad down.",
+    "Line your knees up with the pivot and hold the handles.",
+    "Curl your heels down and back until your knees pass 90 degrees.",
+    "Let the roller rise back to straight legs under control."
+  ],
+  duration: 2.6,
+  props: [
+    { box: { center: [0, 0.025, 0.10], size: [0.60, 0.05, 1.20], color: "frame" } },   // base
+    { box: { center: [0, 0.27, 0.0], size: [0.08, 0.46, 0.08], color: "frame" } },     // seat post
+    { box: { center: [0, 0.495, 0.08], size: [0.42, 0.07, 0.44], color: "pad" } },     // seat, top at 0.53
+    // Back pad 0.185 behind the torso axis, tilted 10° back with the torso.
+    { link: { from: [0, 0.556, -0.172], to: [0, 1.198, -0.285], shape: "slab", width: 0.42, thickness: 0.07, color: "pad" } },
+    { link: { from: [0, 0.05, -0.42], to: [0, 0.95, -0.33], shape: "slab", width: 0.06, color: "frame" } },
+    // Thigh pad just above the thighs (thigh radius 0.086), on an arm from the left side.
+    { box: { center: [0, 0.75, 0.30], size: [0.44, 0.07, 0.20], color: "pad" } },
+    { link: { from: [0.25, 0.75, 0.30], to: [0.25, 0.48, 0.12], shape: "slab", width: 0.05, color: "frame" } },
+    // Pivot housing, lever down to the roller, and the roller across both legs.
+    { box: { center: [0.36, 0.33, 0.43], size: [0.06, 0.62, 0.06], color: "frame" } },
+    { link: { from: [0.31, 0.62, 0.43], to: { joint: "ankleL", offset: [0.18, -0.115, -0.115] }, shape: "slab", width: 0.04, thickness: 0.06, color: "frame" } },
+    { link: { from: { joint: "ankleL", offset: [0.17, -0.115, -0.115] }, to: { joint: "ankleR", offset: [-0.17, -0.115, -0.115] },
+              shape: "capsule", width: 0.11, color: "pad" } },
+  ],
+
+  poses: {
+    straight: {
+      hips: [0, 0.62, 0],
+      torso: -10,
+      ankle: [0.13, 0.62, 0.83],   // legs straight out, a hair short of lockout
+      toe: [0.14, 0.75, 0.88],     // feet relaxed, toes up
+      knees: [0.1, 0.5, 1],
+      hand: { world: [0.30, 0.62, 0.10] },   // handles beside the seat
+      elbows: [1, -0.3, 0],
+    },
+    curled: {
+      extends: "straight",
+      ankle: [0.13, 0.24, 0.33],   // heel tucked a little behind the knee: knee just past 90°
+      toe: [0.14, 0.20, 0.46],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "straight" },
+    { at: 0.3, pose: "straight" },
+    { at: 1.1, pose: "curled" },
+    { at: 1.4, pose: "curled" },
+    { at: 2.4, pose: "straight" },
+  ],
+}

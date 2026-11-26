@@ -1,0 +1,54 @@
+// Seated machine chest press. Two lever arms rise from pivots low beside the seat to vertical
+// handles held at chest height, pressed forward to straight arms. Low pivots keep the levers
+// well below the elbows and clear of the head in every view.
+{
+  name: "Chest Press (Machine)",
+  equipment: "machine",
+  muscle: "chest",
+  secondary: ["triceps", "shoulders"],
+  instructions: [
+    "Set the seat so the handles line up with the middle of your chest.",
+    "Sit with your back flat on the pad and grip the handles.",
+    "Press the handles forward until your arms are straight.",
+    "Bring them back slowly until you feel a stretch across your chest."
+  ],
+  duration: 2.6,
+  props: [
+    { box: { center: [0, 0.025, -0.15], size: [0.60, 0.05, 1.00], color: "frame" } },   // base
+    { box: { center: [0, 0.20, 0.05], size: [0.08, 0.35, 0.08], color: "frame" } },     // seat post
+    { box: { center: [0, 0.385, 0.05], size: [0.42, 0.07, 0.40], color: "pad" } },      // seat, top at 0.42
+    { box: { center: [0, 0.80, -0.185], size: [0.42, 0.66, 0.07], color: "pad" } },     // back pad: 0.15 behind the torso axis
+    { box: { center: [0, 0.60, -0.27], size: [0.08, 1.20, 0.08], color: "frame" } },    // upright
+    { box: { center: [0.42, 0.20, -0.12], size: [0.06, 0.40, 0.06], color: "frame" } }, // pivot posts
+    { box: { center: [-0.42, 0.20, -0.12], size: [0.06, 0.40, 0.06], color: "frame" } },
+    { box: { center: [0, 0.40, -0.45], size: [0.30, 0.55, 0.14], color: "accent" } },   // weight stack
+    // Levers from the pivots to the bottom of each handle; handles are vertical grips at the wrists.
+    { link: { from: [0.42, 0.40, -0.12], to: { joint: "wristL", offset: [0.02, -0.07, 0.03] }, shape: "slab", width: 0.05, color: "frame" } },
+    { link: { from: [-0.42, 0.40, -0.12], to: { joint: "wristR", offset: [-0.02, -0.07, 0.03] }, shape: "slab", width: 0.05, color: "frame" } },
+    { link: { from: { joint: "wristL", offset: [0, -0.07, 0.03] }, to: { joint: "wristL", offset: [0, 0.08, 0.03] }, shape: "capsule", width: 0.035, color: "steel" } },
+    { link: { from: { joint: "wristR", offset: [0, -0.07, 0.03] }, to: { joint: "wristR", offset: [0, 0.08, 0.03] }, shape: "capsule", width: 0.035, color: "steel" } },
+  ],
+
+  poses: {
+    back: {
+      hips: [0, 0.51, 0],
+      torso: 0,
+      ankle: [0.15, 0.08, 0.42],   // feet flat, knees at 90°
+      knees: [0.15, 0, 1],
+      hand: { world: [0.28, 0.90, 0.20] },   // handles beside the chest
+      elbows: [1, -0.2, -0.5],     // elbows out and back
+    },
+    pressed: {
+      extends: "back",
+      hand: { world: [0.22, 0.90, 0.52] },   // 0.53 from the shoulder: arms straight
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "back" },
+    { at: 0.3, pose: "back" },
+    { at: 1.1, pose: "pressed" },
+    { at: 1.35, pose: "pressed" },
+    { at: 2.35, pose: "back" },
+  ],
+}

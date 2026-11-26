@@ -1,0 +1,45 @@
+// Barbell hip thrust: upper back on the end of a flat bench behind the figure, feet on the floor,
+// bar across the hips. The figure faces +z, head towards -z over the bench.
+{
+  name: "Barbell Hip Thrust",
+  camera: { yaw: 80 },   // reads better from the side
+  equipment: "barbell",
+  muscle: "glutes",
+  secondary: ["hamstrings", "quadriceps"],
+  instructions: [
+    "Sit with your upper back against a bench and the bar across your hips.",
+    "Plant your feet about hip width apart, shins vertical at the top.",
+    "Drive through your heels until your hips are level with your shoulders.",
+    "Squeeze your glutes at the top, then lower under control."
+  ],
+  duration: 2.6,
+  // Bench pad (top at 0.44) runs from z -0.35 to -1.55: its end sits under the shoulder blades.
+  props: [{ barbell: { plateRadius: 0.2 } }, { flatBench: { z: -0.95 } }],
+
+  poses: {
+    top: {
+      hips: [0, 0.59, 0],            // torso axis 0.15 above the pad, flat from knees to shoulders
+      torso: -88,
+      head: 20,                      // chin tucked, eyes on the knees
+      ankle: [0.15, 0.08, 0.42],
+      knees: [0.2, 1, 0.3],
+      // Bar across the hip crease: 19 cm in front of the torso axis (radius 0.15) at hip level.
+      hand: { chest: [0.30, -0.33, 0.19] },
+      elbows: [0.6, 0, -1],
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.30, -0.12],        // hips sink towards the floor, pivoting on the bench edge
+      torso: -45,
+      head: 30,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "bottom" },
+    { at: 0.30, pose: "bottom" },
+    { at: 1.10, pose: "top" },
+    { at: 1.40, pose: "top" },
+    { at: 2.40, pose: "bottom" },
+  ],
+}

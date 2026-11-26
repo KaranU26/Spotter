@@ -1,0 +1,44 @@
+// Standing cable curl. Facing the tower, straight bar on the low pulley.
+// Arms are posed by angle (`arm`) so the forearms swing in an arc, like the dumbbell curl.
+{
+  name: "Cable Curl",
+  camera: { yaw: 100 },   // reads better from the side
+  equipment: "cable",
+  muscle: "biceps",
+  secondary: ["forearms"],
+  instructions: [
+    "Face the low pulley and hold the bar with an underhand grip at your thighs.",
+    "Keep your elbows at your sides and curl the bar up to your chest.",
+    "Squeeze at the top, then lower under control."
+  ],
+  duration: 2.6,
+  props: [
+    { cableTower: { z: 0.9 } },   // set back so it doesn't hide the figure; a floor bracket brings the pulley closer
+    { box: { center: [0, 0.04, 0.68], size: [0.08, 0.08, 0.46] } },
+    // Wrists sit at about x ±0.21 through the rep, so this offset points at the bar's middle.
+    { cable: { from: [0, 0.13, 0.45], to: { joint: "wristL", offset: [-0.21, 0, 0] } } },
+    { link: { from: { joint: "wristL", offset: [0.04, 0, 0] }, to: { joint: "wristR", offset: [-0.04, 0, 0] },
+              shape: "capsule", width: 0.03, color: "steel" } },
+  ],
+
+  poses: {
+    down: {
+      hips: [0, 0.925, -0.02],
+      torso: 1,
+      ankle: [0.13, 0.08, 0],
+      arm: { dir: [0.06, -1, 0.12], bend: 8 },    // bar resting in front of the thighs
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [0.03, -1, 0.1], bend: 140 },   // bar at the chest, elbows stay put
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

@@ -1,0 +1,45 @@
+// Bulgarian split squat: left foot forward does the work, right foot laces-down on a box behind.
+// The right leg uses ankleR/toeR overrides; everything else is mirrored as usual.
+{
+  name: "Bulgarian Split Squat",
+  camera: { yaw: 65 },   // reads better from the side
+  equipment: "dumbbell",
+  muscle: "quadriceps",
+  secondary: ["glutes", "hamstrings", "adductors"],
+  instructions: [
+    "Hold a dumbbell in each hand and rest your back foot on a bench behind you.",
+    "Stand tall with your front foot far enough forward to sink straight down.",
+    "Lower until your back knee nearly touches the floor, front knee over the toes.",
+    "Drive through the front heel to stand back up."
+  ],
+  duration: 2.8,
+  // Box 45 cm high; its front edge is at z -0.525, just in front of the rear ankle.
+  props: [{ dumbbells: { axis: [0, 0, 1] } }, { plyoBox: { height: 0.45, z: -0.75 } }],
+
+  poses: {
+    top: {
+      hips: [0, 0.86, -0.10],
+      torso: 6,
+      ankle: [0.12, 0.08, 0.22],     // front foot
+      knees: [0.1, -0.6, 1],         // forward for the front knee; mirrored it drops the rear knee down
+      // Rear foot laces-down on the box: ankle over the front edge, toes pointing back.
+      ankleR: [-0.12, 0.52, -0.55],
+      toeR: [-0.12, 0.48, -0.685],
+      arm: { dir: [0.24, -1, 0], bend: 5 },   // dumbbells hang wide enough to pass outside the front thigh
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.50, -0.12],        // rear knee drops to a few cm off the floor
+      torso: 12,
+      head: -8,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.35, pose: "top" },
+    { at: 1.40, pose: "bottom" },
+    { at: 1.55, pose: "bottom" },
+    { at: 2.50, pose: "top" },
+  ],
+}

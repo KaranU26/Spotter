@@ -1,0 +1,41 @@
+// Dumbbell bench press on a flat bench. The figure lies face up with its head towards -z.
+// Same body setup as bench-press.json5; the dumbbells sink lower and wider than a bar could.
+{
+  name: "Dumbbell Bench Press",
+  equipment: "dumbbell",
+  muscle: "chest",
+  secondary: ["triceps", "shoulders"],
+  instructions: [
+    "Lie on the bench with a dumbbell in each hand and feet planted.",
+    "Press the dumbbells up over your chest, palms facing your feet.",
+    "Lower them out and down until you feel a stretch across your chest.",
+    "Press back up, bringing the dumbbells close at the top."
+  ],
+  duration: 2.6,
+  props: [{ dumbbells: { axis: [1, 0, 0] } }, { flatBench: { z: -0.25 } }],
+
+  poses: {
+    lockout: {
+      hips: [0, 0.59, 0.12],
+      torso: -88,
+      ankle: [0.24, 0.08, 0.50],
+      knees: [0.3, 0.6, 1],
+      hand: { world: [0.21, 1.12, -0.33] },   // over the shoulders, dumbbells nearly touching
+      elbows: [0.8, -0.3, -1],
+    },
+    stretch: {
+      extends: "lockout",
+      // 3 cm below the chest surface and out beside it: a deeper stretch than the barbell.
+      hand: { world: [0.37, 0.72, -0.27] },
+      elbows: [1, -0.2, -0.8],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "lockout" },
+    { at: 0.3, pose: "lockout" },
+    { at: 1.3, pose: "stretch" },
+    { at: 1.45, pose: "stretch" },
+    { at: 2.3, pose: "lockout" },
+  ],
+}

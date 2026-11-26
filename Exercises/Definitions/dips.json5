@@ -1,0 +1,46 @@
+// Parallel bar dips. Bars at x = ±0.275; the wrists stay on them while the body moves.
+{
+  name: "Dips",
+  equipment: "bodyweight",
+  muscle: "triceps",
+  secondary: ["chest", "shoulders"],
+  tracking: "reps",
+  instructions: [
+    "Support yourself on the bars with straight arms, knees bent and feet behind you.",
+    "Lean forward slightly and bend your elbows to lower your body.",
+    "Stop when your upper arms are about parallel to the floor.",
+    "Press back up to straight arms."
+  ],
+  duration: 2.6,
+  props: [{ dipBars: { height: 1.05, width: 0.55 } }],
+
+  poses: {
+    top: {
+      hips: [0, 1.117, -0.08],
+      torso: 10,
+      // Shins point back from the knees; the ankle keeps the same offset from the hips in every pose.
+      ankle: [0.09, 0.58, -0.35],
+      toe: [0.09, 0.45, -0.40],    // toes pointed
+      knees: [0.1, 0, 1],
+      hand: { world: [0.275, 1.06, 0] },   // straight arms, shoulders over the hands
+      elbows: [0.2, 0, -1],        // elbows bend straight back
+    },
+    bottom: {
+      extends: "top",
+      // Shoulders 24 cm above the hands and 18 cm in front: upper arms about level.
+      hips: [0, 0.874, -0.02],
+      torso: 25,
+      head: 10,
+      ankle: [0.09, 0.337, -0.29],
+      toe: [0.09, 0.207, -0.34],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.3, pose: "top" },
+    { at: 1.3, pose: "bottom" },
+    { at: 1.45, pose: "bottom" },
+    { at: 2.35, pose: "top" },
+  ],
+}

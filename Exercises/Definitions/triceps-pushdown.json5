@@ -1,0 +1,45 @@
+// Triceps pushdown. Standing facing the tower, short bar on the top pulley, upper arms pinned to the sides.
+{
+  name: "Triceps Pushdown",
+  camera: { yaw: 100 },   // reads better from the side
+  equipment: "cable",
+  muscle: "triceps",
+  secondary: [],
+  instructions: [
+    "Face the high pulley and grip the bar at chest height, elbows at your sides.",
+    "Push the bar down until your arms are straight.",
+    "Keep your upper arms still; only the forearms move.",
+    "Let the bar rise back to chest height under control."
+  ],
+  duration: 2.6,
+  props: [
+    { cableTower: { z: 0.9 } },   // set back so it doesn't hide the figure; an arm brings the pulley over the bar
+    { cylinder: { a: [0, 2.2, 0.9], b: [0, 2.2, 0.42], radius: 0.035, color: "frame" } },
+    { cable: { from: [0, 2.15, 0.42], to: { joint: "wristL", offset: [-0.13, 0, 0] } } },   // to the bar's middle
+    { link: { from: { joint: "wristL", offset: [0.04, 0, 0] }, to: { joint: "wristR", offset: [-0.04, 0, 0] },
+              shape: "capsule", width: 0.03, color: "steel" } },
+  ],
+
+  poses: {
+    up: {
+      hips: [0, 0.92, -0.03],
+      torso: 8,                  // slight forward lean; shoulders at about [±0.19, 1.39, 0.04]
+      ankle: [0.13, 0.08, 0],
+      knees: [0.1, 0, 1],
+      hand: { world: [0.13, 1.25, 0.26] },   // bar at chest height, elbows bent ~90°
+      elbows: [0.1, -1, 0.05],   // upper arms straight down by the sides
+    },
+    down: {
+      extends: "up",
+      hand: { world: [0.15, 0.87, 0.13] },   // arms straight, bar in front of the thighs
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "up" },
+    { at: 0.3, pose: "up" },
+    { at: 1.05, pose: "down" },
+    { at: 1.3, pose: "down" },
+    { at: 2.3, pose: "up" },
+  ],
+}

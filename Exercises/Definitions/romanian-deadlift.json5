@@ -1,0 +1,53 @@
+// Barbell Romanian deadlift: knees stay soft and nearly fixed, the hips travel back,
+// the bar slides down the thighs to mid-shin and back up. The bar never touches the floor.
+{
+  name: "Romanian Deadlift",
+  equipment: "barbell",
+  muscle: "hamstrings",
+  secondary: ["glutes", "lower_back", "forearms"],
+  instructions: [
+    "Stand tall holding the bar at your hips, hands just outside your thighs.",
+    "Unlock your knees, then push your hips back and let the bar slide down your thighs.",
+    "Keep your back flat and stop when you feel a deep hamstring stretch, about mid-shin.",
+    "Drive your hips forward to stand back up."
+  ],
+  duration: 3.0,
+  props: [{ barbell: {} }],
+
+  poses: {
+    top: {
+      hips: [0, 0.915, -0.01],       // knees unlocked a touch
+      torso: -1,
+      ankle: [0.13, 0.08, 0],
+      knees: [0.15, 0, 1],
+      hand: { world: [0.22, 0.86, 0.08] },
+      elbows: [0.2, 0, -1],
+    },
+    // Bar at the bottom of the thighs. Needed because the shoulders travel on a curve as the torso
+    // tips and a straight blend leaves the arms short.
+    knees: {
+      extends: "top",
+      hips: [0, 0.86, -0.18],
+      torso: 42,
+      head: -15,
+      hand: { world: [0.22, 0.72, 0.12] },
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.80, -0.33],        // hips far back; knees hardly bend more than at the top
+      torso: 80,                     // back nearly flat
+      head: -35,                     // neck stays neutral
+      hand: { world: [0.22, 0.35, 0.09] },  // mid-shin; plates (r 0.225) stay ~12 cm off the floor
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.30, pose: "top" },
+    { at: 0.90, pose: "knees", ease: "in" },
+    { at: 1.45, pose: "bottom", ease: "out" },
+    { at: 1.65, pose: "bottom" },
+    { at: 2.20, pose: "knees", ease: "in" },
+    { at: 2.80, pose: "top", ease: "out" },
+  ],
+}

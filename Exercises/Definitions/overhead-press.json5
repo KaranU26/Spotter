@@ -1,0 +1,50 @@
+// Standing barbell overhead press, from the front of the shoulders to lockout.
+// The bar goes straight up over mid-foot; the head moves back to let it pass, then through at the top.
+{
+  name: "Overhead Press",
+  equipment: "barbell",
+  muscle: "shoulders",
+  secondary: ["triceps", "upper_back"],
+  instructions: [
+    "Hold the bar on the front of your shoulders, hands just outside them.",
+    "Brace and press the bar straight up, moving your head back to clear it.",
+    "Lock out overhead with the bar over mid-foot and your head through.",
+    "Lower it back to your shoulders under control."
+  ],
+  duration: 2.8,
+  props: [{ barbell: { plateRadius: 0.2 } }],
+
+  poses: {
+    rack: {
+      hips: [0, 0.925, 0],
+      torso: 2,
+      ankle: [0.13, 0.08, 0],
+      // Bar resting on the front delts, clear of the chin (head radius 12.8 cm).
+      hand: { world: [0.25, 1.43, 0.13] },
+      elbows: [0.3, -1, 0.8],      // elbows down and a little forward
+    },
+    // Bar passing the face: lean back a touch and lift the chin.
+    face: {
+      extends: "rack",
+      torso: -4,
+      head: -12,
+      hand: { world: [0.25, 1.66, 0.10] },
+    },
+    lockout: {
+      extends: "rack",
+      torso: 1,
+      head: 4,                     // head through under the bar
+      hand: { world: [0.25, 1.93, 0.04] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "rack" },
+    { at: 0.3, pose: "rack" },
+    { at: 0.75, pose: "face", ease: "in" },
+    { at: 1.2, pose: "lockout", ease: "out" },
+    { at: 1.5, pose: "lockout" },
+    { at: 2.0, pose: "face", ease: "in" },
+    { at: 2.5, pose: "rack", ease: "out" },
+  ],
+}

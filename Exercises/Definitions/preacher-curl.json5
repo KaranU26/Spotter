@@ -1,0 +1,43 @@
+// Barbell preacher curl. Seated with the armpits over the top edge of the sloped pad
+// (pad from y 1.05, z 0.28 down to y 0.80, z 0.48). The seat is raised to 0.70 so the
+// shoulders clear the pad top; elbows rest on the top of the pad and the forearms lie along it.
+{
+  name: "Preacher Curl",
+  equipment: "barbell",
+  muscle: "biceps",
+  secondary: ["forearms"],
+  instructions: [
+    "Sit at the preacher bench with your upper arms flat on the pad.",
+    "Hold the bar with an underhand grip, arms almost straight.",
+    "Curl the bar up until your forearms are vertical, elbows staying on the pad.",
+    "Lower slowly until your arms are nearly straight."
+  ],
+  duration: 2.6,
+  props: [{ barbell: { plateRadius: 0.13 } }, { preacherBench: { z: 0, height: 0.70 } }],
+
+  poses: {
+    down: {
+      hips: [0, 0.786, -0.02],      // on the seat: pad top 0.70 + thigh radius
+      torso: 15,                    // leaning in, chest just behind the pad
+      head: 10,
+      ankle: [0.15, 0.08, 0.30],
+      knees: [0.2, 0.3, 1],
+      // Upper arm down and forward over the pad top (world dir y -0.46, z 0.89), elbow on the pad.
+      // `toward` is the up-and-forward side of the upper arm (world y 0.89, z 0.46), so a small
+      // negative bend lays the forearm down along the pad.
+      arm: { dir: [0, -0.22, 0.976], bend: -24, toward: [0, 0.976, 0.215] },
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [0, -0.22, 0.976], bend: 125, toward: [0, 0.976, 0.215] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

@@ -1,0 +1,48 @@
+// Lying leg raise. Face up with the head towards -z, arms flat by the sides,
+// straight legs swing from just above the floor to vertical.
+{
+  name: "Lying Leg Raise",
+  camera: { yaw: 75 },   // reads better from the side
+  equipment: "bodyweight",
+  muscle: "abdominals",
+  tracking: "reps",
+  instructions: [
+    "Lie on your back, legs straight, arms by your sides with palms down.",
+    "Press your lower back into the floor and raise your legs until they're vertical.",
+    "Lower slowly until your heels hover just above the floor."
+  ],
+  duration: 3.0,
+
+  poses: {
+    low: {
+      hips: [0, 0.15, 0],           // torso radius 0.15: back on the floor
+      torso: -90,
+      head: 0,
+      ankle: [0.09, 0.20, 0.843],   // heels hovering; 0.845 from the hip joint: legs straight
+      toe: [0.09, 0.22, 0.983],      // toes pointed
+      knees: [0, 1, -1],            // front of the thigh: up when flat, towards the head when vertical
+      arm: { dir: [0.12, -1, 0], bend: 0 },   // flat along the floor towards the hips
+    },
+    // On the arc, so the legs stay straight through the middle of the lift.
+    mid: {
+      extends: "low",
+      ankle: [0.09, 0.748, 0.598],
+      toe: [0.09, 0.858, 0.688],
+    },
+    high: {
+      extends: "low",
+      ankle: [0.09, 0.993, 0.02],   // legs vertical
+      toe: [0.09, 1.133, 0.04],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "low" },
+    { at: 0.3, pose: "low" },
+    { at: 0.85, pose: "mid", ease: "in" },
+    { at: 1.4, pose: "high", ease: "out" },
+    { at: 1.6, pose: "high" },
+    { at: 2.2, pose: "mid", ease: "in" },
+    { at: 2.8, pose: "low", ease: "out" },
+  ],
+}

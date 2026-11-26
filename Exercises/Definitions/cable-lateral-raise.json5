@@ -1,0 +1,42 @@
+// Single-arm cable lateral raise. The tower is on the figure's right (-x); the left (far) arm works,
+// with the cable crossing in front of the body. The right hand steadies itself on the tower upright.
+{
+  name: "Cable Lateral Raise",
+  equipment: "cable",
+  muscle: "shoulders",
+  secondary: ["traps"],
+  instructions: [
+    "Stand side-on to a low pulley and take the handle in your far hand, cable across your body.",
+    "With a slight bend in your elbow, raise your arm out to the side.",
+    "Stop at shoulder height, leading with the elbow.",
+    "Lower slowly back in front of your hips."
+  ],
+  duration: 2.6,
+  props: [
+    { cableTower: { x: -0.85, z: 0 } },     // uprights at x -1.10 and -0.60
+    { cable: { from: [-0.85, 0.2, 0.1], to: { joint: "wristL" }, handle: true } },
+  ],
+
+  poses: {
+    down: {
+      hips: [0, 0.925, 0],
+      torso: 3,
+      ankle: [0.13, 0.08, 0],
+      arm: { dir: [0.05, -1, 0.3], bend: 10 },     // handle in front of the hips
+      handR: { world: [-0.57, 1.22, 0.0] },       // gripping the near upright of the tower
+      elbowsR: [-0.3, -1, 0],
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [1, 0.05, 0.15], bend: 15 },    // out to the side at shoulder height
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.35, pose: "up" },
+    { at: 2.35, pose: "down" },
+  ],
+}

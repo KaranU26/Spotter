@@ -1,0 +1,39 @@
+// Dumbbell fly on a flat bench, head towards -z. Arms are posed by angle (`arm`) so they sweep in an arc.
+// Lying face up, torso space is: out = x, up = towards the head, forward = towards the ceiling.
+{
+  name: "Dumbbell Fly",
+  equipment: "dumbbell",
+  muscle: "chest",
+  secondary: ["shoulders"],
+  instructions: [
+    "Lie on the bench holding dumbbells over your chest, palms facing each other.",
+    "With a slight bend in your elbows, open your arms wide in an arc.",
+    "Stop when your elbows reach shoulder height and you feel a stretch.",
+    "Squeeze your chest to bring the dumbbells back together."
+  ],
+  duration: 2.8,
+  props: [{ dumbbells: { axis: [0, 0, 1] } }, { flatBench: { z: -0.25 } }],   // neutral grip
+
+  poses: {
+    top: {
+      hips: [0, 0.59, 0.12],
+      torso: -88,
+      ankle: [0.24, 0.08, 0.50],
+      knees: [0.3, 0.6, 1],
+      arm: { dir: [-0.05, 0, 1], bend: 15, toward: [-1, 0, 0] },   // straight up, forearms bowed inwards
+    },
+    open: {
+      extends: "top",
+      // Out to the side, a little below the shoulder; the soft bend lifts the hands.
+      arm: { dir: [1, 0.08, -0.2], bend: 20, toward: [0, 0, 1] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.3, pose: "top" },
+    { at: 1.4, pose: "open" },
+    { at: 1.55, pose: "open" },
+    { at: 2.55, pose: "top" },
+  ],
+}

@@ -1,0 +1,53 @@
+// Dumbbell Romanian deadlift: the same hip hinge as the barbell version,
+// with a dumbbell in each hand travelling down the front of the legs.
+{
+  name: "Dumbbell Romanian Deadlift",
+  equipment: "dumbbell",
+  muscle: "hamstrings",
+  secondary: ["glutes", "lower_back", "forearms"],
+  instructions: [
+    "Stand tall with a dumbbell in each hand in front of your thighs.",
+    "Unlock your knees and push your hips back, sliding the weights down your legs.",
+    "Keep your back flat and lower to about mid-shin.",
+    "Drive your hips forward to stand back up."
+  ],
+  duration: 3.0,
+  props: [{ dumbbells: { axis: [1, 0, 0] } }],   // handles side to side, palms facing the legs
+
+  poses: {
+    top: {
+      hips: [0, 0.915, -0.01],
+      torso: -1,
+      ankle: [0.13, 0.08, 0],
+      knees: [0.15, 0, 1],
+      // 13 cm in front of the hip line so the dumbbell heads (r 0.058) clear the thighs.
+      hand: { world: [0.17, 0.87, 0.13] },
+      elbows: [0.2, 0, -1],
+    },
+    // Middle key keeps the arms hanging straight while the shoulders arc forward.
+    knees: {
+      extends: "top",
+      hips: [0, 0.86, -0.18],
+      torso: 42,
+      head: -15,
+      hand: { world: [0.17, 0.74, 0.15] },
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.80, -0.33],
+      torso: 80,
+      head: -35,
+      hand: { world: [0.17, 0.35, 0.13] },  // mid-shin, in front of the shins
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.30, pose: "top" },
+    { at: 0.90, pose: "knees", ease: "in" },
+    { at: 1.45, pose: "bottom", ease: "out" },
+    { at: 1.65, pose: "bottom" },
+    { at: 2.20, pose: "knees", ease: "in" },
+    { at: 2.80, pose: "top", ease: "out" },
+  ],
+}

@@ -1,0 +1,72 @@
+// Ab wheel rollout from the knees. The wheel (radius 0.09) is built from links between the wrists,
+// so it rolls with the hands; the wrists stay at axle height (y 0.09) the whole time.
+{
+  name: "Ab Wheel Rollout",
+  equipment: "other",
+  muscle: "abdominals",
+  secondary: ["shoulders", "lats", "lower_back"],
+  tracking: "reps",
+  instructions: [
+    "Kneel on the floor holding the ab wheel under your shoulders.",
+    "Brace your abs and roll the wheel forward, letting your hips follow.",
+    "Go as far as you can while keeping your back flat.",
+    "Pull the wheel back towards your knees using your abs."
+  ],
+  duration: 3.0,
+  props: [
+    // Handle through both hands, then the wheel in the middle (0.18 across, 0.08 wide).
+    { link: { from: { joint: "wristL", offset: [0.05, 0, 0] }, to: { joint: "wristR", offset: [-0.05, 0, 0] },
+              shape: "capsule", width: 0.035, color: "steel" } },
+    { link: { from: { joint: "wristL", offset: [-0.09, 0, 0] }, to: { joint: "wristR", offset: [0.09, 0, 0] },
+              width: 0.18, color: "accent" } },
+  ],
+
+  poses: {
+    tall: {
+      hips: [0, 0.505, -0.05],      // thighs upright: knee joint ends up 0.08 off the floor
+      torso: 75,
+      head: -15,
+      ankle: [0.1, 0.08, -0.44],    // shins flat on the floor behind the knees
+      toe: [0.1, 0.04, -0.57],      // tops of the feet down
+      knees: [0, -1, 0.3],          // knees on the floor
+      hand: { world: [0.13, 0.09, 0.41] },   // wheel under the shoulders, arms straight
+      elbows: [0.2, 0, -1],
+    },
+    // Two in-between keys a third and two thirds of the way: the hips swing on an arc around the
+    // knees (thigh 20° and 43° from vertical), so the knees stay on the floor instead of dipping.
+    third: {
+      extends: "tall",
+      hips: [0, 0.495, 0.128],
+      torso: 76,
+      head: -18,
+      hand: { world: [0.13, 0.09, 0.71] },
+    },
+    twoThirds: {
+      extends: "tall",
+      hips: [0, 0.401, 0.281],
+      torso: 77,
+      head: -22,
+      hand: { world: [0.13, 0.09, 1.02] },
+    },
+    long: {
+      extends: "tall",
+      // Body nearly flat: hips 0.22 up and forward of the knees, arms reaching overhead.
+      hips: [0, 0.25, 0.375],
+      torso: 78,
+      head: -25,
+      hand: { world: [0.13, 0.09, 1.32] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "tall" },
+    { at: 0.3, pose: "tall" },
+    { at: 0.65, pose: "third", ease: "in" },
+    { at: 1.0, pose: "twoThirds", ease: "linear" },
+    { at: 1.35, pose: "long", ease: "out" },
+    { at: 1.6, pose: "long" },
+    { at: 1.95, pose: "twoThirds", ease: "in" },
+    { at: 2.3, pose: "third", ease: "linear" },
+    { at: 2.65, pose: "tall", ease: "out" },
+  ],
+}

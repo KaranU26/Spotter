@@ -1,0 +1,46 @@
+// Glute bridge: lying face up on the floor (head towards -z), knees bent, hips lift.
+// The shoulders stay on the floor, so the torso pitches past -90 at the top (hips above shoulders).
+{
+  name: "Glute Bridge",
+  camera: { yaw: 80 },   // reads better from the side
+  equipment: "bodyweight",
+  muscle: "glutes",
+  secondary: ["hamstrings", "lower_back"],
+  tracking: "reps",
+  instructions: [
+    "Lie on your back with knees bent and feet flat, hip width apart.",
+    "Rest your arms on the floor at your sides.",
+    "Drive through your heels and lift your hips until your body is straight from knees to shoulders.",
+    "Squeeze your glutes, then lower slowly."
+  ],
+  duration: 2.6,
+
+  poses: {
+    down: {
+      hips: [0, 0.15, 0],            // torso axis 0.15 up = back on the floor
+      torso: -90,
+      head: 0,
+      ankle: [0.15, 0.08, 0.38],
+      knees: [0.2, 1, 0.2],
+      // Arms flat on the floor alongside the body.
+      hand: { world: [0.27, 0.055, 0.05] },
+      elbows: [1, 0, 0.3],          // elbows out to the sides, never into the floor
+    },
+    up: {
+      extends: "down",
+      // Shoulders stay put at z -0.47 with the upper back on the floor (chest joint at y 0.15):
+      // the hips rise 21 cm and slide 8 cm towards the head.
+      hips: [0, 0.36, -0.085],
+      torso: -125,
+      head: 55,                      // chin tucks so the head stays on the floor
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.30, pose: "down" },
+    { at: 1.10, pose: "up" },
+    { at: 1.45, pose: "up" },
+    { at: 2.40, pose: "down" },
+  ],
+}

@@ -1,0 +1,36 @@
+// Standing dumbbell biceps curl, both arms together.
+// Arms are posed by angle (`arm`) rather than hand target, so the forearm swings in an arc.
+{
+  name: "Dumbbell Curl",
+  equipment: "dumbbell",
+  muscle: "biceps",
+  secondary: ["forearms"],
+  instructions: [
+    "Stand tall with a dumbbell in each hand, palms forward.",
+    "Keep your elbows at your sides and curl the weights up.",
+    "Squeeze at the top, then lower under control."
+  ],
+  duration: 2.6,
+  props: [{ dumbbells: { axis: [1, 0, 0] } }],   // handles run side to side, palms forward
+
+  poses: {
+    down: {
+      hips: [0, 0.925, 0],
+      torso: 1,
+      ankle: [0.12, 0.08, 0],
+      arm: { dir: [0.3, -1, 0], bend: 8 },     // slightly out so the dumbbells clear the thighs
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [0.12, -1, 0.06], bend: 140 },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

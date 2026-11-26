@@ -1,0 +1,54 @@
+// Hanging leg raise: dead hang from the bar, straight legs swing up to hip height.
+// The hands are world targets on the bar (y 2.25, z 0).
+{
+  name: "Hanging Leg Raise",
+  equipment: "bodyweight",
+  muscle: "abdominals",
+  secondary: ["forearms"],
+  tracking: "reps",
+  instructions: [
+    "Hang from the bar with straight arms and legs together.",
+    "Brace your abs and raise your straight legs to hip height or higher.",
+    "Pause, then lower slowly without swinging."
+  ],
+  duration: 3.0,
+  props: [{ pullupBar: { height: 2.25 } }],
+
+  poses: {
+    hang: {
+      hips: [0, 1.255, 0.02],
+      torso: -3,
+      ankle: [0.1, 0.43, 0.04],     // legs straight down (0.83 from the hips)
+      toe: [0.1, 0.32, 0.12],       // toes pointed
+      knees: [0, 1, 1],
+      hand: { world: [0.35, 2.25, 0] },
+      elbows: [1, -1, 0],
+    },
+    // Halfway, so the ankles travel on an arc instead of a straight line (which would fold the knees).
+    half: {
+      extends: "hang",
+      hips: [0, 1.26, 0.05],
+      torso: -8,
+      ankle: [0.1, 0.68, 0.64],
+      toe: [0.1, 0.62, 0.77],
+    },
+    top: {
+      extends: "hang",
+      // Pelvis tucks: hips forward, torso leans back, shoulders stay under the bar.
+      hips: [0, 1.27, 0.08],
+      torso: -12,
+      ankle: [0.1, 1.33, 0.91],     // slightly above hip height
+      toe: [0.1, 1.40, 1.03],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "hang" },
+    { at: 0.3, pose: "hang" },
+    { at: 0.8, pose: "half", ease: "in" },
+    { at: 1.3, pose: "top", ease: "out" },
+    { at: 1.6, pose: "top" },
+    { at: 2.2, pose: "half", ease: "in" },
+    { at: 2.8, pose: "hang", ease: "out" },
+  ],
+}

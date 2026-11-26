@@ -1,0 +1,42 @@
+// Push-up. The figure faces down with its head towards +z (as plank.json5).
+// The body pivots about the ankles: hips = ankle + 0.84 · torso up, so it stays one straight line.
+{
+  name: "Push-Up",
+  equipment: "bodyweight",
+  muscle: "chest",
+  secondary: ["triceps", "shoulders", "abdominals"],
+  tracking: "reps",
+  instructions: [
+    "Start in a high plank, hands just wider than your shoulders.",
+    "Keep your body in one straight line from head to heels.",
+    "Bend your elbows to lower your chest to just above the floor.",
+    "Push the floor away to straighten your arms."
+  ],
+  duration: 2.4,
+
+  poses: {
+    top: {
+      hips: [0, 0.425, -0.451],
+      torso: 72,                   // shoulders 57 cm up, right over the hands
+      head: -10,                   // eyes just ahead of the hands
+      ankle: [0.10, 0.165, -1.25],
+      toe: [0.10, 0.045, -1.21],   // on the balls of the feet
+      knees: [0.1, -1, 0],
+      hand: { world: [0.23, 0.05, 0] },
+      elbows: [0.6, -1, -0.5],     // out to the sides and back towards the feet
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.209, -0.411],
+      torso: 87,                   // chest axis 23 cm up: torso 8 cm off the floor
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.25, pose: "top" },
+    { at: 1.15, pose: "bottom" },
+    { at: 1.3, pose: "bottom" },
+    { at: 2.15, pose: "top" },
+  ],
+}

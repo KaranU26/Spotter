@@ -1,0 +1,52 @@
+// Seated cable row. Low bench along z, feet on a foot plate, facing the pulley (+z).
+{
+  name: "Seated Cable Row",
+  camera: { yaw: 80 },   // reads better from the side
+  equipment: "cable",
+  muscle: "upper_back",
+  secondary: ["lats", "biceps"],
+  instructions: [
+    "Sit with your feet on the plate, knees slightly bent, and grab the handle.",
+    "Sit tall with your arms extended in front of you.",
+    "Pull the handle to your belly, driving your elbows back.",
+    "Squeeze your shoulder blades, then let your arms extend under control."
+  ],
+  duration: 2.8,
+  props: [
+    { cableTower: { z: 1.25 } },
+    // Pulley at foot-plate height; the cable runs between the feet to the handle.
+    { cable: { from: [0, 0.42, 1.18], to: { joint: "wristL", offset: [-0.08, 0, 0] }, handle: true } },
+    { box: { center: [0, 0.38, -0.12], size: [0.32, 0.06, 0.80], color: "pad" } },   // seat, top at 0.41
+    { box: { center: [0, 0.20, -0.12], size: [0.08, 0.30, 0.08] } },                  // seat post
+    { box: { center: [0, 0.04, 0.45], size: [0.12, 0.08, 1.60] } },                   // floor rail to the tower
+    // Two foot plates (the cable passes between them), soles pressed against their front faces.
+    { box: { center: [0.17, 0.36, 0.85], size: [0.16, 0.36, 0.04] } },
+    { box: { center: [-0.17, 0.36, 0.85], size: [0.16, 0.36, 0.04] } },
+  ],
+
+  poses: {
+    reach: {
+      hips: [0, 0.50, 0],        // seat top 0.41 + thigh radius
+      torso: 8,                  // small lean forward at the stretch
+      ankle: [0.17, 0.32, 0.74],
+      toe: [0.17, 0.46, 0.76],   // feet upright against the plates
+      knees: [0.1, 1, 0.3],      // legs nearly straight, knees up
+      hand: { world: [0.08, 0.80, 0.56] },   // arms extended, hands together on the V-handle
+      elbows: [0.2, -1, 0],
+    },
+    pulled: {
+      extends: "reach",
+      torso: -3,                 // upright, a touch back
+      hand: { world: [0.08, 0.80, 0.22] },   // handle at the belly
+      elbows: [0.3, -0.3, -1],   // elbows driven back
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "reach" },
+    { at: 0.3, pose: "reach" },
+    { at: 1.2, pose: "pulled" },
+    { at: 1.45, pose: "pulled" },
+    { at: 2.5, pose: "reach" },
+  ],
+}

@@ -1,0 +1,44 @@
+// Barbell shrug. The figure's shoulders are fixed to the torso, so the shrug is shown as the whole
+// upper body rising 4.5 cm: knees unlock slightly at the bottom and straighten at the top, the
+// hands ride along (chest-relative targets) and the feet stay planted.
+{
+  name: "Barbell Shrug",
+  equipment: "barbell",
+  muscle: "traps",
+  secondary: ["forearms", "upper_back"],
+  instructions: [
+    "Stand tall holding the bar at arm's length in front of your thighs.",
+    "Keep your arms straight and lift your shoulders up towards your ears.",
+    "Hold the squeeze for a moment, then lower slowly."
+  ],
+  duration: 2.4,
+  props: [{ barbell: {} }],
+
+  poses: {
+    down: {
+      hips: [0, 0.88, 0],           // knees just unlocked, shoulders sagging
+      torso: 3,
+      head: 4,
+      ankle: [0.125, 0.08, 0],
+      knees: [0.15, 0, 1],
+      // Arms hang straight: 0.22 out, 0.43 below and 0.11 in front of the chest joint,
+      // so the bar sits just in front of the thighs.
+      hand: { chest: [0.22, -0.43, 0.11] },
+      elbows: [0.3, -1, -0.4],
+    },
+    up: {
+      extends: "down",
+      hips: [0, 0.925, 0],          // legs straight: the highest the hips go with the feet down
+      torso: -1,
+      head: 0,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 0.95, pose: "up" },
+    { at: 1.45, pose: "up" },
+    { at: 2.15, pose: "down" },
+  ],
+}

@@ -1,0 +1,56 @@
+// 45° back extension (hyperextension bench). Legs straight and pinned at 45°, rising from the
+// foot plate (back, low) to the hips (front, high). The hip pad sits on the upper thighs, low
+// enough that the torso can fold over it. Along the legs: U = [0, 0.71, 0.71] (ankle → hip),
+// F = [0, -0.71, 0.71] (the way the front of the body faces).
+{
+  name: "Back Extension",
+  equipment: "bodyweight",
+  muscle: "lower_back",
+  secondary: ["glutes", "hamstrings"],
+  tracking: "reps",
+  instructions: [
+    "Set the pad just below your hips and hook your heels under the roller.",
+    "Cross your arms on your chest and lower your torso by bending at the hips.",
+    "Raise your torso until your body is a straight line from head to heels.",
+    "Don't arch past straight; lower under control."
+  ],
+  duration: 3.0,
+  props: [
+    // Hip pad: centre line 0.20 … 0.42 down the legs from the hips, 0.12 in front of them.
+    { link: { from: [0, 0.777, -0.059], to: [0, 0.621, -0.215], shape: "slab", width: 0.40, thickness: 0.06, color: "pad" } },
+    // Foot plate under the soles, and the ankle roller behind the lower calves.
+    { link: { from: [0, 0.383, -0.673], to: [0, 0.235, -0.525], shape: "slab", width: 0.40, thickness: 0.04, color: "frame" } },
+    { cylinder: { a: [-0.18, 0.557, -0.603], b: [0.18, 0.557, -0.603], radius: 0.045, color: "pad" } },
+    // Frame: a beam parallel to the legs behind the pad, two posts and a base.
+    { link: { from: [0, 0.18, -0.50], to: [0, 0.63, -0.05], shape: "slab", width: 0.06, color: "frame" } },
+    { link: { from: [0, 0.05, -0.10], to: [0, 0.63, -0.05], shape: "slab", width: 0.06, color: "frame" } },
+    { link: { from: [0, 0.05, -0.72], to: [0, 0.30, -0.62], shape: "slab", width: 0.06, color: "frame" } },
+    { box: { center: [0, 0.025, -0.40], size: [0.50, 0.05, 0.80] } },
+  ],
+
+  poses: {
+    top: {
+      hips: [0, 1.0, 0],
+      torso: 45,                    // in line with the legs
+      head: 0,
+      ankle: [0.1, 0.406, -0.594],  // 0.84 down the leg line: legs straight
+      toe: [0.1, 0.307, -0.495],    // foot square to the shin, flat on the plate
+      knees: [0, -1, 1],
+      hand: { chest: [-0.08, 0.06, 0.20] },   // arms crossed on the chest
+      elbows: [0.6, -1, 0.3],
+    },
+    bottom: {
+      extends: "top",
+      torso: 135,                   // folded 90° over the pad, head towards the floor
+      head: -10,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.35, pose: "top" },
+    { at: 1.4, pose: "bottom" },
+    { at: 1.6, pose: "bottom" },
+    { at: 2.7, pose: "top" },
+  ],
+}

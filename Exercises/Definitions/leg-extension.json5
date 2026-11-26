@@ -1,0 +1,58 @@
+// Seated leg extension. Shins hook under a roller on a lever that pivots beside the knees.
+// The roller rides on a fixed offset from the ankles ([0, .115, .115]): in front of the shin when it
+// hangs, on top of it when it is straight, so the toes are pointed at the top to keep the foot clear.
+{
+  name: "Leg Extension (Machine)",
+  equipment: "machine",
+  muscle: "quadriceps",
+  secondary: [],
+  instructions: [
+    "Sit with your back on the pad and the roller on your lower shins.",
+    "Line your knees up with the machine's pivot and hold the side handles.",
+    "Straighten your legs until your knees are fully extended.",
+    "Lower back to 90 degrees under control."
+  ],
+  duration: 2.6,
+  props: [
+    { box: { center: [0, 0.025, 0.05], size: [0.60, 0.05, 1.10], color: "frame" } },   // base
+    { box: { center: [0, 0.27, 0.0], size: [0.08, 0.46, 0.08], color: "frame" } },     // seat post
+    { box: { center: [0, 0.495, 0.08], size: [0.42, 0.07, 0.44], color: "pad" } },     // seat, top at 0.53
+    // Back pad 0.185 behind the torso axis, tilted 8° back with the torso.
+    { link: { from: [0, 0.554, -0.177], to: [0, 1.198, -0.268], shape: "slab", width: 0.42, thickness: 0.07, color: "pad" } },
+    { link: { from: [0, 0.05, -0.40], to: [0, 0.95, -0.31], shape: "slab", width: 0.06, color: "frame" } },
+    // Pivot housing beside the left knee.
+    { box: { center: [0.36, 0.33, 0.43], size: [0.06, 0.62, 0.06], color: "frame" } },
+    // Lever from the pivot (knee height) down to the roller, and the roller across both shins.
+    { link: { from: [0.31, 0.62, 0.43], to: { joint: "ankleL", offset: [0.18, 0.115, 0.115] }, shape: "slab", width: 0.04, thickness: 0.06, color: "frame" } },
+    { link: { from: { joint: "ankleL", offset: [0.17, 0.115, 0.115] }, to: { joint: "ankleR", offset: [-0.17, 0.115, 0.115] },
+              shape: "capsule", width: 0.11, color: "pad" } },
+    // Weight stack behind the seat.
+    { box: { center: [0.42, 0.70, -0.40], size: [0.06, 1.40, 0.06], color: "frame" } },
+    { box: { center: [0.42, 0.40, -0.48], size: [0.24, 0.55, 0.12], color: "accent" } },
+  ],
+
+  poses: {
+    down: {
+      hips: [0, 0.62, 0],
+      torso: -8,
+      ankle: [0.13, 0.20, 0.45],   // shin hanging, knee at ~90°
+      toe: [0.14, 0.15, 0.58],
+      knees: [0.1, 0.5, 1],
+      hand: { world: [0.30, 0.60, 0.06] },   // side handles
+      elbows: [1, -0.3, 0],
+    },
+    up: {
+      extends: "down",
+      ankle: [0.13, 0.60, 0.83],   // legs straight out, knees just short of lockout
+      toe: [0.14, 0.60, 0.97],     // toes pointed so the foot stays clear of the roller
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.45, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

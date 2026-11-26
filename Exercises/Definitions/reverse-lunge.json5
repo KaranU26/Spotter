@@ -1,0 +1,53 @@
+// Dumbbell reverse lunge: the right leg steps back, the left leg does the work.
+// The right foot uses ankleR/toeR overrides; a middle key lifts it so it doesn't slide along the floor.
+{
+  name: "Dumbbell Reverse Lunge",
+  camera: { yaw: 65 },   // reads better from the side
+  equipment: "dumbbell",
+  muscle: "quadriceps",
+  secondary: ["glutes", "hamstrings", "adductors"],
+  instructions: [
+    "Stand tall with a dumbbell in each hand at your sides.",
+    "Step one foot back and lower until both knees are bent about 90 degrees.",
+    "Keep your torso upright and front knee over your toes.",
+    "Push through the front heel to bring the back foot in and stand."
+  ],
+  duration: 2.9,
+  props: [{ dumbbells: { axis: [0, 0, 1] } }],
+
+  poses: {
+    stand: {
+      hips: [0, 0.925, 0],
+      torso: 1,
+      ankle: [0.12, 0.08, 0],
+      arm: { dir: [0.12, -1, 0], bend: 5 },   // dumbbells hang at the sides
+    },
+    // Right foot in the air halfway back, hips starting to drop.
+    step: {
+      extends: "stand",
+      hips: [0, 0.80, -0.06],
+      torso: 4,
+      ankleR: [-0.12, 0.20, -0.40],
+      toeR: [-0.12, 0.13, -0.29],
+    },
+    bottom: {
+      extends: "stand",
+      hips: [0, 0.52, -0.16],
+      torso: 6,
+      head: -5,
+      // Back foot on the ball of the foot, heel up, 75 cm behind the front ankle.
+      ankleR: [-0.12, 0.14, -0.75],
+      toeR: [-0.12, 0.05, -0.64],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "stand" },
+    { at: 0.30, pose: "stand" },
+    { at: 0.75, pose: "step", ease: "in" },
+    { at: 1.25, pose: "bottom", ease: "out" },
+    { at: 1.45, pose: "bottom" },
+    { at: 1.95, pose: "step", ease: "in" },
+    { at: 2.45, pose: "stand", ease: "out" },
+  ],
+}

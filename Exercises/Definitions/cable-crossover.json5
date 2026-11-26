@@ -1,0 +1,51 @@
+// Cable crossover. Standing between two towers with high pulleys; hands sweep down and in on an arc.
+{
+  name: "Cable Crossover",
+  equipment: "cable",
+  muscle: "chest",
+  secondary: ["shoulders"],
+  instructions: [
+    "Stand between two high pulleys with a handle in each hand and lean forward slightly.",
+    "With a soft bend in your elbows, sweep your hands down and together.",
+    "Squeeze your chest with your hands in front of your hips.",
+    "Let your arms open back up under control."
+  ],
+  duration: 2.8,
+  props: [
+    { cableTower: { x: 1.0, z: -0.1 } },
+    { cableTower: { x: -1.0, z: -0.1 } },
+    { cable: { from: [0.9, 2.1, -0.05], to: { joint: "wristL" }, handle: true } },
+    { cable: { from: [-0.9, 2.1, -0.05], to: { joint: "wristR" }, handle: true } },
+  ],
+
+  poses: {
+    open: {
+      hips: [0, 0.92, -0.03],
+      torso: 12,                 // slight forward lean; shoulders at about [±0.19, 1.38, 0.07]
+      ankle: [0.14, 0.08, 0],
+      hand: { world: [0.64, 1.62, 0.12] },   // arms wide and above the shoulders
+      elbows: [0.3, -0.3, -1],   // soft bend, elbows back
+    },
+    // Halfway round the arc. Without it the hands would cut straight through instead of sweeping.
+    mid: {
+      extends: "open",
+      hand: { world: [0.50, 1.22, 0.42] },
+      elbows: [1, 0, -0.3],
+    },
+    closed: {
+      extends: "open",
+      hand: { world: [0.08, 1.00, 0.38] },   // hands meet in front of the hips
+      elbows: [1, 0, 0],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "open" },
+    { at: 0.3, pose: "open" },
+    { at: 0.75, pose: "mid", ease: "in" },
+    { at: 1.2, pose: "closed", ease: "out" },
+    { at: 1.45, pose: "closed" },
+    { at: 1.95, pose: "mid", ease: "in" },
+    { at: 2.45, pose: "open", ease: "out" },
+  ],
+}

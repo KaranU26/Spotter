@@ -1,0 +1,32 @@
+// Wall sit: a static hold with the back flat on a wall and thighs parallel to the floor.
+// One key, so the generator stores a single frame.
+{
+  name: "Wall Sit",
+  camera: { yaw: 70 },   // reads better from the side
+  equipment: "bodyweight",
+  muscle: "quadriceps",
+  secondary: ["glutes", "calves"],
+  tracking: "duration",
+  instructions: [
+    "Stand with your back against a wall, feet about two feet out in front.",
+    "Slide down until your thighs are parallel to the floor, knees over ankles.",
+    "Keep your back flat on the wall and hold."
+  ],
+  duration: 3,
+  // Wall face at z -0.40 = hips z minus the torso radius (0.15), so the back rests on it.
+  props: [{ box: { center: [0, 0.95, -0.46], size: [1.6, 1.9, 0.12], yaw: 0, color: "frame" } }],
+
+  poses: {
+    hold: {
+      hips: [0, 0.50, -0.25],        // hip height = knee height (ankle 0.08 + shin 0.42): thighs level
+      torso: 0,
+      head: 0,
+      ankle: [0.14, 0.08, 0.17],     // shins vertical under the knees
+      knees: [0.1, 0, 1],
+      hand: { world: [0.17, 0.64, 0.08] },   // hands resting on the thighs
+      elbows: [0.4, -1, 0],
+    },
+  },
+
+  timeline: [{ at: 0, pose: "hold" }],
+}

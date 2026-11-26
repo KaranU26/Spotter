@@ -1,0 +1,49 @@
+// Seated concentration curl, right arm. Sitting on the end of a flat bench (bench along z,
+// behind the figure), legs wide, leaning forward with the back of the right upper arm
+// braced against the inside of the right thigh.
+{
+  name: "Concentration Curl",
+  equipment: "dumbbell",
+  muscle: "biceps",
+  secondary: ["forearms"],
+  instructions: [
+    "Sit on the end of a bench, feet wide, and lean forward.",
+    "Brace the back of your working arm against the inside of your thigh.",
+    "Curl the dumbbell up towards your shoulder without moving your upper arm.",
+    "Lower until your arm is straight, then switch arms after the set."
+  ],
+  duration: 2.6,
+  props: [
+    { dumbbell: { hand: "right", axis: [1, 0, 0] } },
+    { flatBench: { z: -0.48, length: 1.2 } },   // pad spans z -1.08 … 0.12, top 0.44
+  ],
+
+  poses: {
+    down: {
+      hips: [0, 0.53, -0.02],       // on the pad: 0.44 + thigh radius
+      torso: 42,
+      head: 15,                     // eyes on the dumbbell
+      ankle: [0.34, 0.08, 0.40],    // feet wide
+      knees: [0.5, 0.3, 1],
+      // Left forearm resting on the left thigh near the knee.
+      hand: { world: [0.27, 0.62, 0.32] },
+      elbows: [0.6, -1, 0],
+      // Right upper arm: from the shoulder down and slightly in (world [0.28, -0.96, 0.06]) so the
+      // elbow rests against the inside of the right thigh near the knee. `toward` curls the
+      // forearm up and in, towards the chest.
+      armR: { dir: [0.276, -0.678, 0.685], bend: 8, toward: [0.29, 0.731, 0.617] },
+    },
+    up: {
+      extends: "down",
+      armR: { dir: [0.276, -0.678, 0.685], bend: 135, toward: [0.29, 0.731, 0.617] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

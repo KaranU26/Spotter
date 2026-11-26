@@ -1,0 +1,42 @@
+// Crunch. The figure lies face up with its head towards -z, knees bent, feet flat,
+// hands behind the head. The torso pivots ~25° up from the floor at the hips.
+{
+  name: "Crunch",
+  camera: { yaw: 80 },   // reads better from the side
+  equipment: "bodyweight",
+  muscle: "abdominals",
+  tracking: "reps",
+  instructions: [
+    "Lie on your back with knees bent and feet flat on the floor.",
+    "Rest your hands lightly behind your head, elbows wide.",
+    "Curl your shoulders off the floor by tightening your abs.",
+    "Pause at the top, then lower slowly."
+  ],
+  duration: 2.4,
+
+  poses: {
+    down: {
+      hips: [0, 0.15, 0],           // torso radius 0.15: back resting on the floor
+      torso: -90,
+      head: 0,
+      ankle: [0.13, 0.08, 0.52],    // feet flat, about a thigh's length ahead of the hips
+      knees: [0.1, 1, 0.3],         // knees point up
+      // Hands beside the back of the head (head centre is 0.32 up the torso from the chest joint).
+      hand: { chest: [0.12, 0.31, -0.05] },
+      elbows: [1, 0, 0.2],          // elbows out wide
+    },
+    up: {
+      extends: "down",
+      torso: -64,                   // shoulders ~25° off the floor
+      head: 15,                     // chin tucks
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.0, pose: "up" },
+    { at: 1.3, pose: "up" },
+    { at: 2.1, pose: "down" },
+  ],
+}

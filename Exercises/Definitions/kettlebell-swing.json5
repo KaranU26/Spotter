@@ -1,0 +1,52 @@
+// Two-handed kettlebell swing. Arms are posed by angle so the bell swings on an arc;
+// each arm angles 0.33 inward so both wrists meet on the midline (one bell, on the left hand).
+{
+  name: "Kettlebell Swing",
+  equipment: "kettlebell",
+  muscle: "glutes",
+  secondary: ["hamstrings", "lower_back", "abdominals", "forearms"],
+  instructions: [
+    "Stand with feet wider than hips, kettlebell gripped in both hands.",
+    "Hinge and hike the bell back between your legs, back flat.",
+    "Snap your hips forward to swing the bell to chest height, arms straight.",
+    "Let it fall back between your legs and go straight into the next rep."
+  ],
+  duration: 2.3,
+  props: [{ kettlebell: { hand: "left" } }],
+
+  poses: {
+    // Bell hiked back between the knees.
+    back: {
+      hips: [0, 0.80, -0.24],
+      torso: 62,
+      head: -30,
+      ankle: [0.20, 0.08, 0],
+      toe: [0.24, 0.04, 0.13],
+      knees: [0.4, 0, 1],
+      arm: { dir: [-0.33, -0.75, 0.55], bend: 0 },  // straight down and back between the thighs
+    },
+    // Hips just snapped through; the bell is passing the thighs.
+    snap: {
+      extends: "back",
+      hips: [0, 0.92, -0.02],
+      torso: 0,
+      head: 0,
+      arm: { dir: [-0.33, -0.88, 0.35], bend: 0 },
+    },
+    top: {
+      extends: "snap",
+      torso: -4,                     // slight lean back to balance the bell
+      arm: { dir: [-0.33, -0.08, 0.94], bend: 0 },  // arms straight out at chest height
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "back" },
+    { at: 0.10, pose: "back" },
+    { at: 0.50, pose: "snap", ease: "in" },
+    { at: 1.00, pose: "top", ease: "out" },
+    { at: 1.15, pose: "top" },
+    { at: 1.65, pose: "snap", ease: "in" },
+    { at: 2.10, pose: "back", ease: "out" },
+  ],
+}

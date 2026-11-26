@@ -1,0 +1,39 @@
+// Standing overhead triceps extension with one dumbbell held in both hands.
+// Hand targets at x = 0 mirror onto the same spot, so both wrists meet on the handle.
+{
+  name: "Overhead Triceps Extension",
+  camera: { yaw: 65 },   // reads better from the side
+  equipment: "dumbbell",
+  muscle: "triceps",
+  instructions: [
+    "Stand tall holding one dumbbell overhead with both hands.",
+    "Keep your upper arms close to your head and pointing up.",
+    "Bend your elbows to lower the dumbbell behind your head.",
+    "Straighten your arms to raise it back overhead."
+  ],
+  duration: 2.6,
+  props: [{ dumbbell: { hand: "left", axis: [0, 1, 0] } }],   // handle vertical
+
+  poses: {
+    top: {
+      hips: [0, 0.925, 0],
+      torso: 1,
+      ankle: [0.13, 0.08, 0],
+      hand: { world: [0, 1.90, 0.03] },
+      elbows: [0.15, 1, 0.4],      // elbows up and forward, close to the head
+    },
+    bottom: {
+      extends: "top",
+      // Behind the head: the plates (r 5.8 cm) clear the back of the skull by ~3 cm.
+      hand: { world: [0, 1.55, -0.19] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.3, pose: "top" },
+    { at: 1.25, pose: "bottom" },
+    { at: 1.4, pose: "bottom" },
+    { at: 2.35, pose: "top" },
+  ],
+}

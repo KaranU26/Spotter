@@ -1,0 +1,45 @@
+// Goblet squat: one kettlebell held in front of the chest with both hands.
+// Both wrists share one spot so a single bell (on the left hand) reads as held by both.
+{
+  name: "Goblet Squat",
+  equipment: "kettlebell",
+  muscle: "quadriceps",
+  secondary: ["glutes", "adductors", "abdominals"],
+  instructions: [
+    "Hold a kettlebell by the horns against your chest, elbows down.",
+    "Stand with feet a little wider than hips, toes slightly out.",
+    "Sit down between your heels, elbows brushing the inside of your knees.",
+    "Drive up through mid-foot to standing, chest tall."
+  ],
+  duration: 2.8,
+  props: [{ kettlebell: { hand: "left" } }],
+
+  poses: {
+    top: {
+      hips: [0, 0.925, -0.01],
+      torso: 2,
+      ankle: [0.18, 0.08, 0],
+      toe: [0.23, 0.04, 0.13],   // wider stance, toes out
+      knees: [0.4, 0, 1],
+      // The bell hangs off the left wrist along the forearm. Both wrists sit 5 cm left of the
+      // midline so that, with the left forearm angled in, the bell lands on the midline at the chest.
+      hand: { chest: [0.05, -0.05, 0.24] },
+      handR: { chest: [0.05, -0.05, 0.24] },   // R values are not mirrored: same spot as the left
+      elbows: [0, -1, -0.3],     // elbows tucked down
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.42, -0.17],
+      torso: 28,                 // the counterweight in front lets the torso stay fairly upright
+      head: -15,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.35, pose: "top" },
+    { at: 1.45, pose: "bottom" },
+    { at: 1.60, pose: "bottom" },
+    { at: 2.50, pose: "top" },
+  ],
+}

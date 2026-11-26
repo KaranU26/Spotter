@@ -1,0 +1,48 @@
+// One-arm dumbbell row. Left knee and left hand on a flat bench, right foot on the floor,
+// right hand rows. The hips sit 8 cm to the right of the bench centre (x = 0) so the left knee lands on the pad.
+{
+  name: "One-Arm Dumbbell Row",
+  equipment: "dumbbell",
+  muscle: "lats",
+  secondary: ["upper_back", "biceps"],
+  instructions: [
+    "Put your left knee and left hand on a bench, right foot on the floor.",
+    "Hold the dumbbell with a straight arm, back flat and parallel to the floor.",
+    "Row the dumbbell to your hip, elbow close to your side.",
+    "Lower to a full stretch, then switch sides after the set."
+  ],
+  duration: 2.6,
+  props: [
+    { dumbbell: { hand: "right", axis: [0, 0, 1] } },   // neutral grip: handle runs front to back
+    { flatBench: { z: -0.08, length: 1.3 } },           // pad top 0.44, spans z -0.73 … 0.57
+  ],
+
+  poses: {
+    down: {
+      hips: [-0.08, 0.90, 0],
+      torso: 74,                    // back nearly flat, shoulders a little above the hips
+      head: -30,
+      // Left shin lies along the pad: knee and ankle 0.53 up (pad top 0.44 + thigh radius).
+      ankle: [0.02, 0.53, -0.64], 
+      toe: [0.02, 0.515, -0.78],
+      ankleR: [-0.32, 0.08, 0.12],  // right foot planted beside the bench
+      toeR: [-0.36, 0.04, 0.25],
+      knees: [0, -1, 1],            // left knee down onto the pad, right knee forward
+      hand: { world: [0.08, 0.495, 0.47] },   // left hand flat on the pad under the shoulder
+      handR: { world: [-0.30, 0.49, 0.47] },  // right arm hanging straight
+      elbows: [0.15, -0.3, -1],     // elbows travel back towards the hips
+    },
+    up: {
+      extends: "down",
+      handR: { world: [-0.32, 0.84, 0.20] },  // dumbbell beside the lower ribs, outside the torso
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.05, pose: "up" },
+    { at: 1.35, pose: "up" },
+    { at: 2.3, pose: "down" },
+  ],
+}

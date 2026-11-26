@@ -1,0 +1,35 @@
+// Standing dumbbell lateral raise. Arms by angle so the hands sweep out in an arc.
+{
+  name: "Lateral Raise",
+  equipment: "dumbbell",
+  muscle: "shoulders",
+  instructions: [
+    "Stand tall with a dumbbell in each hand at your sides.",
+    "With a slight bend in your elbows, raise your arms out to the sides.",
+    "Stop at shoulder height, leading with your elbows.",
+    "Lower slowly back to your sides."
+  ],
+  duration: 2.6,
+  props: [{ dumbbells: { axis: [0, 0, 1] } }],   // handles point forward, palms in then down
+
+  poses: {
+    down: {
+      hips: [0, 0.92, -0.01],
+      torso: 3,
+      ankle: [0.13, 0.08, 0],
+      arm: { dir: [0.25, -1, 0.08], bend: 12, toward: [0, 0, 1] },   // just clear of the thighs
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [1, 0.02, 0.12], bend: 15, toward: [0, 0, 1] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.15, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

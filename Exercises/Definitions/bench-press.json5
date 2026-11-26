@@ -1,0 +1,38 @@
+// Barbell bench press on a flat bench. The figure lies face up with its head towards -z.
+{
+  name: "Bench Press",
+  equipment: "barbell",
+  muscle: "chest",
+  secondary: ["triceps", "shoulders"],
+  instructions: [
+    "Lie on the bench with your eyes under the bar and feet planted.",
+    "Grip slightly wider than shoulders and unrack with straight arms.",
+    "Lower the bar to your lower chest, elbows about 45 degrees out.",
+    "Press back up to straight arms."
+  ],
+  duration: 2.6,
+  props: [{ barbell: {} }, { flatBench: { z: -0.25 } }],
+
+  poses: {
+    lockout: {
+      hips: [0, 0.59, 0.12],
+      torso: -88,                // lying back, a little arch
+      ankle: [0.24, 0.08, 0.50], // feet planted on the floor
+      knees: [0.3, 0.6, 1],      // knees up and forward
+      hand: { world: [0.30, 1.11, -0.33] },
+      elbows: [0.8, -0.3, -1],   // elbows out and towards the floor
+    },
+    chest: {
+      extends: "lockout",
+      hand: { world: [0.30, 0.78, -0.22] },   // bar touches the lower chest
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "lockout" },
+    { at: 0.3, pose: "lockout" },
+    { at: 1.3, pose: "chest" },
+    { at: 1.45, pose: "chest" },
+    { at: 2.3, pose: "lockout" },
+  ],
+}

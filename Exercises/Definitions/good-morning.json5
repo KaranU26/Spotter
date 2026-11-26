@@ -1,0 +1,42 @@
+// Barbell good morning: bar on the upper back as in the back squat, hinge forward to about
+// horizontal with soft knees, then stand back up.
+{
+  name: "Good Morning",
+  equipment: "barbell",
+  muscle: "hamstrings",
+  secondary: ["glutes", "lower_back"],
+  instructions: [
+    "Rest the bar on your upper back, feet hip width apart.",
+    "Unlock your knees and push your hips back, keeping your back flat.",
+    "Lower your chest until your torso is nearly parallel to the floor.",
+    "Drive your hips forward to stand back up."
+  ],
+  duration: 2.8,
+  props: [{ barbell: {} }],
+
+  poses: {
+    top: {
+      hips: [0, 0.92, -0.01],
+      torso: 2,
+      ankle: [0.13, 0.08, 0],
+      knees: [0.15, 0, 1],
+      // Bar on the upper back, same grip as back-squat.json5.
+      hand: { chest: [0.40, 0.13, -0.10] },
+      elbows: [0.3, -1, -1],
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.86, -0.22],        // hips back, knees bend only a little more
+      torso: 78,
+      head: -35,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.35, pose: "top" },
+    { at: 1.40, pose: "bottom" },
+    { at: 1.55, pose: "bottom" },
+    { at: 2.55, pose: "top" },
+  ],
+}

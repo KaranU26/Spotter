@@ -1,0 +1,53 @@
+// Lat pulldown. Seated facing the tower (+z), thighs locked under a pad, wide bar from overhead to the upper chest.
+{
+  name: "Lat Pulldown",
+  camera: { yaw: 100 },   // reads better from the side
+  equipment: "cable",
+  muscle: "lats",
+  secondary: ["biceps", "upper_back"],
+  instructions: [
+    "Sit with your thighs under the pad and take a wide overhand grip.",
+    "Lean back slightly and pull the bar down to your upper chest.",
+    "Drive your elbows down and back, squeezing your shoulder blades.",
+    "Let the bar rise under control until your arms are straight."
+  ],
+  duration: 2.8,
+  props: [
+    { cableTower: { z: 0.95 } },   // far enough forward not to hide the figure in the 3/4 view
+    { cylinder: { a: [0, 2.2, 0.95], b: [0, 2.2, 0.05], radius: 0.035, color: "frame" } },  // overhead arm out to the pulley
+    { cable: { from: [0, 2.15, 0.05], to: { joint: "wristL", offset: [-0.42, 0, 0] } } },  // to the middle of the bar
+    { link: { from: { joint: "wristL", offset: [0.12, 0, 0] }, to: { joint: "wristR", offset: [-0.12, 0, 0] },
+              shape: "capsule", width: 0.03, color: "steel" } },   // bar overhangs the hands by 12 cm
+    { box: { center: [0, 0.43, -0.02], size: [0.40, 0.06, 0.38], color: "pad" } },     // seat, top at 0.46
+    { box: { center: [0, 0.20, -0.02], size: [0.06, 0.40, 0.06] } },                   // seat post
+    { box: { center: [0, 0.025, 0.46], size: [0.06, 0.05, 1.00] } },                    // base rail to the tower
+    { box: { center: [0, 0.70, 0.36], size: [0.46, 0.08, 0.11], color: "pad" } },      // thigh pad, just above the knees
+    { box: { center: [0, 0.38, 0.47], size: [0.05, 0.70, 0.05] } },                    // thigh-pad post, between the shins
+  ],
+
+  poses: {
+    top: {
+      hips: [0, 0.55, 0],        // seat top 0.46 + thigh radius
+      torso: -8,                 // slight lean back
+      ankle: [0.15, 0.08, 0.44],
+      knees: [0.1, 0.3, 1],
+      // Wide grip, arms almost straight (shoulders at y ≈ 1.02).
+      hand: { world: [0.42, 1.47, 0.02] },
+      elbows: [1, 0, 0.2],
+    },
+    bottom: {
+      extends: "top",
+      torso: -15,                // lean back a little more as the bar comes in
+      hand: { world: [0.42, 1.00, 0.15] },   // bar at the upper chest, below the chin
+      elbows: [0.6, -1, -0.3],   // elbows down and slightly back
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.3, pose: "top" },
+    { at: 1.2, pose: "bottom" },
+    { at: 1.45, pose: "bottom" },
+    { at: 2.5, pose: "top" },
+  ],
+}

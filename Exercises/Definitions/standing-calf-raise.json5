@@ -1,0 +1,40 @@
+// Standing dumbbell calf raise: the toes stay planted, the heels lift about 8 cm.
+// The foot is a fixed 14 cm long, so as the heel rises the ankle also moves forward over the toes.
+{
+  name: "Standing Calf Raise",
+  camera: { yaw: 75 },   // reads better from the side
+  equipment: "dumbbell",
+  muscle: "calves",
+  secondary: [],
+  instructions: [
+    "Stand tall with a dumbbell in each hand at your sides.",
+    "Rise onto the balls of your feet as high as you can.",
+    "Pause at the top, then lower your heels slowly."
+  ],
+  duration: 2.4,
+  props: [{ dumbbells: { axis: [0, 0, 1] } }],
+
+  poses: {
+    down: {
+      hips: [0, 0.925, 0],
+      torso: 1,
+      ankle: [0.12, 0.08, 0],
+      toe: [0.13, 0.045, 0.133],
+      arm: { dir: [0.12, -1, 0], bend: 5 },
+    },
+    up: {
+      extends: "down",
+      hips: [0, 1.005, 0.07],
+      ankle: [0.12, 0.16, 0.07],     // 8 cm up; 14 cm from the toe
+      toe: [0.13, 0.045, 0.133],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.30, pose: "down" },
+    { at: 0.90, pose: "up" },
+    { at: 1.30, pose: "up" },
+    { at: 2.10, pose: "down" },
+  ],
+}

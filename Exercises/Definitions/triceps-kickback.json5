@@ -1,0 +1,40 @@
+// Bent-over dumbbell triceps kickback, both arms. Torso at 60°; upper arms stay along the torso
+// (dir ≈ -up in torso space, elbows a touch above the back) while the forearms swing back to straight.
+{
+  name: "Triceps Kickback",
+  camera: { yaw: 75 },   // reads better from the side
+  equipment: "dumbbell",
+  muscle: "triceps",
+  instructions: [
+    "Hinge forward with a flat back, a dumbbell in each hand.",
+    "Pull your upper arms up alongside your body and keep them still.",
+    "Straighten your elbows to push the dumbbells back.",
+    "Bend your elbows to lower them under control."
+  ],
+  duration: 2.6,
+  // Neutral grip; the handle is tilted to sit across the forearm mid-swing (the axis can't rotate).
+  props: [{ dumbbells: { axis: [0, 0.5, -0.87] } }],
+
+  poses: {
+    bent: {
+      hips: [0, 0.88, -0.14],
+      torso: 60,
+      head: -25,
+      ankle: [0.13, 0.08, 0],
+      knees: [0.15, 0, 1],
+      arm: { dir: [0.12, -1, -0.2], bend: 80, toward: [0, 0, 1] },   // forearm hangs about vertical
+    },
+    straight: {
+      extends: "bent",
+      arm: { dir: [0.12, -1, -0.2], bend: 4, toward: [0, 0, 1] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "bent" },
+    { at: 0.3, pose: "bent" },
+    { at: 1.1, pose: "straight" },
+    { at: 1.35, pose: "straight" },
+    { at: 2.3, pose: "bent" },
+  ],
+}

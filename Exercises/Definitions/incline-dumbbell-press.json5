@@ -1,0 +1,39 @@
+// Incline dumbbell press on a 30° incline bench, head towards -z (setup as incline-bench-press.json5).
+{
+  name: "Incline Dumbbell Press",
+  equipment: "dumbbell",
+  muscle: "chest",
+  secondary: ["shoulders", "triceps"],
+  instructions: [
+    "Set the bench to about 30 degrees and sit back with a dumbbell in each hand.",
+    "Press the dumbbells up over your shoulders, palms facing forward.",
+    "Lower them to the sides of your upper chest, elbows slightly tucked.",
+    "Press back up, bringing the dumbbells together at the top."
+  ],
+  duration: 2.6,
+  props: [{ dumbbells: { axis: [1, 0, 0] } }, { inclineBench: { angle: 30, z: 0.1, seatHeight: 0.45 } }],
+
+  poses: {
+    lockout: {
+      hips: [0, 0.565, 0],
+      torso: -60,                  // parallel to the 30° back pad
+      ankle: [0.22, 0.08, 0.45],
+      knees: [0.3, 0.6, 1],
+      hand: { world: [0.21, 1.31, -0.38] },
+      elbows: [0.8, -0.3, -1],
+    },
+    stretch: {
+      extends: "lockout",
+      hand: { world: [0.37, 0.90, -0.30] },   // beside the upper chest
+      elbows: [1, -0.2, -0.8],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "lockout" },
+    { at: 0.3, pose: "lockout" },
+    { at: 1.3, pose: "stretch" },
+    { at: 1.45, pose: "stretch" },
+    { at: 2.3, pose: "lockout" },
+  ],
+}

@@ -1,0 +1,41 @@
+# Generate the Xcode project with: cd App && xcodegen
+name: Lift
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "26.1"
+  createIntermediateGroups: true
+packages:
+  StickKit:
+    path: ../StickKit
+targets:
+  Lift:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      # Baked exercise animations + catalog.json, copied into the app as a "Baked" folder.
+      - path: ../Exercises/Baked
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: StickKit
+        product: StickKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.lift
+        PRODUCT_NAME: Lift
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Lift
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic

@@ -1,0 +1,42 @@
+// Bodyweight (air) squat: arms reach forward as a counterbalance on the way down.
+{
+  name: "Bodyweight Squat",
+  equipment: "bodyweight",
+  muscle: "quadriceps",
+  secondary: ["glutes", "hamstrings"],
+  tracking: "reps",
+  instructions: [
+    "Stand with feet shoulder width apart, toes slightly out.",
+    "Sit down and back, raising your arms in front of you for balance.",
+    "Go to just below parallel, chest up and knees over your toes.",
+    "Drive up through your heels to standing, arms back down."
+  ],
+  duration: 2.6,
+
+  poses: {
+    top: {
+      hips: [0, 0.925, -0.01],
+      torso: 2,
+      ankle: [0.16, 0.08, 0],
+      toe: [0.20, 0.04, 0.13],
+      knees: [0.3, 0, 1],
+      arm: { dir: [0.1, -1, 0], bend: 5 },
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.40, -0.18],
+      torso: 40,
+      head: -20,
+      // In torso space; with the torso at 40° this points the arms level and straight ahead.
+      arm: { dir: [0.03, 0.64, 0.77], bend: 0 },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.30, pose: "top" },
+    { at: 1.30, pose: "bottom" },
+    { at: 1.45, pose: "bottom" },
+    { at: 2.35, pose: "top" },
+  ],
+}

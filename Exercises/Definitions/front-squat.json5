@@ -1,0 +1,46 @@
+// Barbell front squat: bar racked on the front of the shoulders, elbows high.
+// Compared with the back squat the torso stays more upright and the knees travel further forward.
+{
+  name: "Barbell Front Squat",
+  equipment: "barbell",
+  muscle: "quadriceps",
+  secondary: ["glutes", "upper_back", "abdominals"],
+  instructions: [
+    "Rack the bar on the front of your shoulders, fingertips under it and elbows high.",
+    "Brace and sit straight down between your heels, chest tall.",
+    "Keep your elbows up as you reach just below parallel.",
+    "Drive up through mid-foot to standing."
+  ],
+  duration: 2.8,
+  props: [{ barbell: {} }],
+
+  poses: {
+    top: {
+      hips: [0, 0.925, -0.01],
+      torso: 2,
+      ankle: [0.16, 0.08, 0],
+      toe: [0.20, 0.04, 0.13],   // feet slightly turned out
+      knees: [0.3, 0, 1],
+      // Front rack: bar 8 cm above the shoulder joints and 16 cm in front of the chest axis (torso
+      // radius 15 cm), resting on the front delts. Keeping the hands this close to the shoulders is
+      // what lets the IK lift the elbows forward (upper arms ~35° below level).
+      hand: { chest: [0.22, 0.18, 0.16] },
+      elbows: [0.1, 0, 1],       // elbows point forward
+    },
+    bottom: {
+      extends: "top",
+      // Hips sit down between the heels rather than back; a 22° lean keeps the bar over mid-foot.
+      hips: [0, 0.44, -0.22],
+      torso: 22,
+      head: -10,
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.35, pose: "top" },
+    { at: 1.45, pose: "bottom" },
+    { at: 1.60, pose: "bottom" },
+    { at: 2.50, pose: "top" },
+  ],
+}

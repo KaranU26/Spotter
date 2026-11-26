@@ -1,0 +1,41 @@
+// Bent-over barbell row: hinge to about 45°, pull the bar from straight arms to the upper belly.
+{
+  name: "Barbell Row",
+  equipment: "barbell",
+  muscle: "upper_back",
+  secondary: ["lats", "biceps", "lower_back"],
+  instructions: [
+    "Hold the bar with an overhand grip just outside your legs.",
+    "Hinge at the hips until your torso is about 45 degrees, knees soft, back flat.",
+    "Pull the bar to your upper belly, driving your elbows back.",
+    "Lower to straight arms without standing up."
+  ],
+  duration: 2.6,
+  props: [{ barbell: { plateRadius: 0.2 } }],
+
+  poses: {
+    hang: {
+      hips: [0, 0.84, -0.22],
+      torso: 48,
+      head: -25,                    // eyes a little ahead of the feet
+      ankle: [0.14, 0.08, 0],
+      knees: [0.2, 0, 1],
+      // Straight down from the shoulders (y 1.15, z 0.13): bar just below the knees, plates 0.41 off the floor.
+      hand: { world: [0.24, 0.615, 0.14] },
+      elbows: [0.4, -0.5, -1],      // elbows travel back past the torso
+    },
+    top: {
+      extends: "hang",
+      // Bar 0.17 in front of the torso axis, about 0.27 up from the hips: the upper belly.
+      hand: { world: [0.24, 0.90, 0.10] },
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "hang" },
+    { at: 0.3, pose: "hang" },
+    { at: 1.05, pose: "top" },
+    { at: 1.35, pose: "top" },
+    { at: 2.3, pose: "hang" },
+  ],
+}

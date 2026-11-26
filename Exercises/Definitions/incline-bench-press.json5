@@ -1,0 +1,40 @@
+// Barbell incline bench press. The figure leans back on a 30° incline bench, head towards -z.
+// The back pad rises along (0, sin30, -cos30), so torso -60 lies parallel to it.
+{
+  name: "Incline Bench Press",
+  equipment: "barbell",
+  muscle: "chest",
+  secondary: ["shoulders", "triceps"],
+  instructions: [
+    "Set the bench to about 30 degrees and lie back with your feet planted.",
+    "Grip slightly wider than shoulders and unrack over your shoulders.",
+    "Lower the bar to your upper chest, elbows about 45 degrees out.",
+    "Press back up to straight arms."
+  ],
+  duration: 2.6,
+  props: [{ barbell: {} }, { inclineBench: { angle: 30, z: 0.1, seatHeight: 0.45 } }],
+
+  poses: {
+    lockout: {
+      // Seated at the hinge; torso axis 18.5 cm off the pad line (pad half-thickness + torso radius).
+      hips: [0, 0.565, 0],
+      torso: -60,
+      ankle: [0.22, 0.08, 0.45],   // feet planted in front of the seat
+      knees: [0.3, 0.6, 1],
+      hand: { world: [0.30, 1.30, -0.37] },   // straight arms, bar over the shoulders
+      elbows: [0.8, -0.3, -1],
+    },
+    chest: {
+      extends: "lockout",
+      hand: { world: [0.30, 0.96, -0.28] },   // bar just above the upper chest
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "lockout" },
+    { at: 0.3, pose: "lockout" },
+    { at: 1.3, pose: "chest" },
+    { at: 1.45, pose: "chest" },
+    { at: 2.3, pose: "lockout" },
+  ],
+}

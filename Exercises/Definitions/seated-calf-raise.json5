@@ -1,0 +1,57 @@
+// Seated calf raise (plate loaded). Knees sit under a padded lever that pivots behind the seat;
+// the balls of the feet stay on a block while the heels drop and rise, lifting knees and lever.
+// The ankle swings about the fixed toe: ankle = toe + 0.14·[sin β up, cos β back].
+{
+  name: "Seated Calf Raise (Machine)",
+  camera: { yaw: 75 },   // reads better from the side
+  equipment: "machine",
+  muscle: "calves",
+  secondary: [],
+  instructions: [
+    "Sit with the balls of your feet on the block and the pad snug on your lower thighs.",
+    "Release the safety and let your heels drop as low as they go.",
+    "Push up onto your toes as high as you can.",
+    "Pause, then lower your heels slowly."
+  ],
+  duration: 2.4,
+  props: [
+    { box: { center: [0, 0.025, 0.20], size: [0.60, 0.05, 1.00], color: "frame" } },   // base
+    { box: { center: [0, 0.22, 0.0], size: [0.08, 0.44, 0.08], color: "frame" } },     // seat post
+    { box: { center: [0, 0.475, 0.02], size: [0.42, 0.07, 0.40], color: "pad" } },     // seat, top at 0.51
+    { box: { center: [0, 0.06, 0.57], size: [0.50, 0.12, 0.18], color: "frame" } },    // foot block, heels hang off the back
+    { box: { center: [0.30, 0.33, -0.15], size: [0.06, 0.66, 0.06], color: "frame" } }, // pivot post
+    // Lever from the pivot to the knee pad, the pad across both lower thighs (0.13 above the knee
+    // joints: thigh radius + half the pad), and a weight horn through the pad with a small plate
+    // each end, out past the lever (x ≈ ±0.38) so the knees stay visible.
+    { link: { from: [0.30, 0.66, -0.15], to: { joint: "kneeL", offset: [0.18, 0.13, -0.05] }, shape: "slab", width: 0.04, thickness: 0.06, color: "frame" } },
+    { link: { from: { joint: "kneeL", offset: [0.10, 0.13, -0.05] }, to: { joint: "kneeR", offset: [-0.10, 0.13, -0.05] },
+              shape: "slab", width: 0.16, thickness: 0.08, color: "pad" } },
+    { link: { from: { joint: "kneeL", offset: [0.34, 0.13, -0.05] }, to: { joint: "kneeR", offset: [-0.34, 0.13, -0.05] }, width: 0.05, color: "steel" } },
+    { link: { from: { joint: "kneeL", offset: [0.25, 0.13, -0.05] }, to: { joint: "kneeL", offset: [0.30, 0.13, -0.05] }, width: 0.24, color: "accent" } },
+    { link: { from: { joint: "kneeR", offset: [-0.25, 0.13, -0.05] }, to: { joint: "kneeR", offset: [-0.30, 0.13, -0.05] }, width: 0.24, color: "accent" } },
+  ],
+
+  poses: {
+    down: {
+      hips: [0, 0.60, 0],
+      torso: 8,                    // leaning slightly over the knees
+      ankle: [0.13, 0.146, 0.412], // β = -10°: heels below the toes
+      toe: [0.15, 0.17, 0.55],     // ball of the foot on the block (top 0.12 + foot radius)
+      knees: [0.1, 0.3, 1],
+      hand: { world: [0.26, 0.56, 0.12] },   // hands on the seat edge
+      elbows: [1, -0.3, 0],
+    },
+    up: {
+      extends: "down",
+      ankle: [0.13, 0.218, 0.418], // β = 20°: heels up 7 cm
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.0, pose: "up" },
+    { at: 1.35, pose: "up" },
+    { at: 2.15, pose: "down" },
+  ],
+}

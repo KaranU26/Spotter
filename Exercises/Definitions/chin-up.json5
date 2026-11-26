@@ -1,0 +1,47 @@
+// Chin-up: underhand grip at shoulder width, elbows travel in front of the body.
+// The hands are world targets on the bar (y 2.25, z 0).
+{
+  name: "Chin-Up",
+  equipment: "bodyweight",
+  muscle: "lats",
+  secondary: ["biceps", "upper_back"],
+  tracking: "reps",
+  instructions: [
+    "Hang from the bar with an underhand grip, hands shoulder-width apart.",
+    "Pull your elbows down in front of you and lift your chest to the bar.",
+    "Pull until your chin is over the bar.",
+    "Lower under control to a full hang."
+  ],
+  duration: 2.8,
+  props: [{ pullupBar: { height: 2.25 } }],
+
+  poses: {
+    hang: {
+      // Hands straight above the shoulders, 0.54 up: arms just short of locked.
+      hips: [0, 1.24, 0.01],
+      torso: -2,
+      ankle: [0.07, 0.44, -0.12],
+      toe: [0.07, 0.35, -0.02],
+      knees: [0, -0.2, 1],
+      hand: { world: [0.20, 2.25, 0] },
+      elbows: [0.25, -1, 1.2],      // elbows forward, under the bar
+    },
+    top: {
+      extends: "hang",
+      // Body further behind the bar than a pull-up so the elbows can come in front.
+      hips: [0, 1.63, -0.07],
+      torso: -10,
+      head: -8,
+      ankle: [0.07, 0.83, -0.22],
+      toe: [0.07, 0.74, -0.12],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "hang" },
+    { at: 0.3, pose: "hang" },
+    { at: 1.2, pose: "top" },
+    { at: 1.45, pose: "top" },
+    { at: 2.5, pose: "hang" },
+  ],
+}

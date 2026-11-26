@@ -1,0 +1,50 @@
+// Dumbbell step-up onto a 45 cm box. The left foot stays on the box the whole rep;
+// the right foot (ankleR override) follows it up and steps back down.
+{
+  name: "Dumbbell Step-Up",
+  equipment: "dumbbell",
+  muscle: "quadriceps",
+  secondary: ["glutes", "hamstrings", "calves"],
+  instructions: [
+    "Hold a dumbbell in each hand and place one foot flat on a box.",
+    "Lean slightly forward and drive through the top foot to stand up on the box.",
+    "Bring the other foot up beside it and stand tall.",
+    "Step back down with the same foot and repeat."
+  ],
+  duration: 3.0,
+  props: [{ dumbbells: { axis: [0, 0, 1] } }, { plyoBox: { height: 0.45, z: 0.40 } }],  // box top 0.45, z 0.175–0.625
+
+  poses: {
+    start: {
+      hips: [0, 0.88, -0.10],
+      torso: 12,
+      ankle: [0.12, 0.53, 0.36],     // left foot flat on the box
+      knees: [0.1, 0, 1],
+      ankleR: [-0.12, 0.08, -0.05],  // right foot on the floor
+      arm: { dir: [0.12, -1, 0], bend: 5 },
+    },
+    // Halfway up: right foot lifted high enough (y 0.58) to clear the box edge on its way over.
+    drive: {
+      extends: "start",
+      hips: [0, 1.20, 0.18],
+      torso: 16,
+      ankleR: [-0.12, 0.58, 0.02],
+    },
+    top: {
+      extends: "start",
+      hips: [0, 1.365, 0.36],        // standing on the box
+      torso: 2,
+      ankleR: [-0.12, 0.53, 0.36],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "start" },
+    { at: 0.30, pose: "start" },
+    { at: 0.85, pose: "drive", ease: "in" },
+    { at: 1.30, pose: "top", ease: "out" },
+    { at: 1.55, pose: "top" },
+    { at: 2.05, pose: "drive", ease: "in" },
+    { at: 2.65, pose: "start", ease: "out" },
+  ],
+}

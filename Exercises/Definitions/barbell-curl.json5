@@ -1,0 +1,37 @@
+// Standing barbell curl. Arms are posed by angle so the forearms swing in an arc;
+// both arms are mirror images, so the bar stays level between the wrists.
+{
+  name: "Barbell Curl",
+  equipment: "barbell",
+  muscle: "biceps",
+  secondary: ["forearms"],
+  instructions: [
+    "Stand tall holding the bar with an underhand grip, hands shoulder-width apart.",
+    "Keep your elbows at your sides and curl the bar up to your shoulders.",
+    "Squeeze at the top, then lower under control to straight arms."
+  ],
+  duration: 2.6,
+  props: [{ barbell: { plateRadius: 0.15 } }],
+
+  poses: {
+    down: {
+      hips: [0, 0.925, 0],
+      torso: 1,
+      ankle: [0.13, 0.08, 0],
+      // Upper arm tipped slightly forward so the bar hangs in front of the thighs (z ≈ 0.12).
+      arm: { dir: [0.08, -1, 0.12], bend: 14 },
+    },
+    up: {
+      extends: "down",
+      arm: { dir: [0.08, -1, 0.2], bend: 140 },   // elbows drift forward a little at the top
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "down" },
+    { at: 0.3, pose: "down" },
+    { at: 1.1, pose: "up" },
+    { at: 1.4, pose: "up" },
+    { at: 2.4, pose: "down" },
+  ],
+}

@@ -1,0 +1,102 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import StickAuthoring
+import StickKit
+import UniformTypeIdentifiers
+
+// `swift run stick-snapshot [output-dir] [--baked dir] [--frames]`
+//
+// Writes contact-sheet.png: one row per baked exercise (default Exercises/Baked/*.stk), six moments of the
+// rep from a three-quarter view plus one side view. With --frames, also writes every frame of one loop
+// at 30 fps per exercise (three-quarter and side), for turning into video with ffmpeg.
+
+var arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.contains(where: { $0.hasPrefix("-") && !["--frames", "--baked", "--only"].contains($0) }) {
+    print("usage: stick-snapshot [output-dir] [--baked dir] [--only id1,id2] [--frames]")
+    exit(arguments.contains { $0 == "-h" || $0 == "--help" } ? 0 : 2)
+}
+let wantFrames = arguments.contains("--frames")
+arguments.removeAll { $0 == "--frames" }
+// --only id1,id2 renders just those exercises.
+var only: Set<String>?
+if let i = arguments.firstIndex(of: "--only"), i + 1 < arguments.count {
+    only = Set(arguments[i + 1].split(separator: ",").map(String.init))
+    arguments.removeSubrange(i...(i + 1))
+}
+var baked = RepoPaths.baked(from: #filePath)
+if let i = arguments.firstIndex(of: "--baked"), i + 1 < arguments.count {
+    baked = URL(fileURLWithPath: arguments[i + 1], isDirectory: true)
+    arguments.removeSubrange(i...(i + 1))
+}
+let output = URL(fileURLWithPath: arguments.first ?? RepoPaths.root(from: #filePath).appendingPathComponent("snapshots").path,
+                 isDirectory: true)
+try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+func write(_ image: CGImage, to url: URL) throws {
+    guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+        throw CocoaError(.fileWriteUnknown)
+    }
+    CGImageDestinationAddImage(destination, image, nil)
+    guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+}
+
+let renderer = try StickRenderer()
+// Per-exercise starting camera from catalog.json, when the baked folder has one.
+let views: [String: (yaw: Float, pitch: Float)] = {
+    guard let data = try? Data(contentsOf: baked.appendingPathComponent("catalog.json")),
+          let entries = try? JSONDecoder().decode([CatalogEntry].self, from: data) else { return [:] }
+    return Dictionary(uniqueKeysWithValues: entries.map { ($0.id, ($0.cameraYaw, $0.cameraPitch)) })
+}()
+
+let files = ((try? FileManager.default.contentsOfDirectory(at: baked, includingPropertiesForKeys: nil)) ?? [])
+    .filter { $0.pathExtension == StickAnimation.fileExtension }
+    .filter { only == nil || only!.contains($0.deletingPathExtension().lastPathComponent) }
+    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+guard !files.isEmpty else {
+    print("No .stk files in \(baked.path). Run `swift run stick-bake` first.")
+    exit(1)
+}
+
+let cell = 300
+let moments = 6
+let columns = moments + 1
+let start = Date()
+guard let sheet = CGContext(data: nil, width: cell * columns, height: cell * files.count, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+else { throw CocoaError(.fileWriteUnknown) }
+
+for (row, file) in files.enumerated() {
+    let name = file.deletingPathExtension().lastPathComponent
+    let animation = try StickAnimation(contentsOf: file)
+    let view = views[name] ?? (0.7, 0.2)
+    let threeQuarter = animation.camera(yaw: view.yaw, pitch: view.pitch)
+    let side = animation.camera(yaw: 1.35, pitch: 0.12)
+    let y = cell * (files.count - 1 - row)   // CoreGraphics counts rows from the bottom
+
+    for column in 0..<columns {
+        let isSide = column == moments
+        let time = isSide ? 0 : Double(animation.duration) * Double(column) / Double(moments)
+        let image = try renderer.snapshot(animation.scene(named: name, at: time), camera: isSide ? side : threeQuarter,
+                                          width: cell, height: cell, outlinePixels: 2)
+        sheet.draw(image, in: CGRect(x: cell * column, y: y, width: cell, height: cell))
+    }
+    print("row \(row + 1): \(name)")
+
+    if wantFrames {
+        let folder = output.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let frameCount = Int((animation.duration * 30).rounded())
+        for (label, camera) in [("three-quarter", threeQuarter), ("side", side)] {
+            for i in 0..<frameCount {
+                let image = try renderer.snapshot(animation.scene(named: name, at: Double(i) / 30), camera: camera,
+                                                  width: 480, height: 480, outlinePixels: 2.5)
+                try write(image, to: folder.appendingPathComponent("\(label)-\(String(format: "%03d", i)).png"))
+            }
+        }
+    }
+}
+
+try write(sheet.makeImage()!, to: output.appendingPathComponent("contact-sheet.png"))
+print("contact-sheet.png: \(files.count) exercises in \(String(format: "%.2f", Date().timeIntervalSince(start))) s → \(output.path)")
