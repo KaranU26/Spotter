@@ -1,4 +1,7 @@
-# Lift
+# Spotter
+
+The app is called Spotter. The Xcode project, targets and Swift types still use the working name `Lift`.
+The app icon is a layered Icon Composer file (`App/Sources/AppIcon.icon`); `App/Icon/make-icon.py` regenerates it.
 
 A strength-training logger for iPhone, in the spirit of Hevy, where every exercise has a small rotatable 3D animation.
 Animations aren't videos or models: each is a 1–3 KB `.stk` file of joint positions, drawn on the phone in real time
@@ -10,6 +13,7 @@ their base exercise's file).
 | Folder | What's in it |
 |---|---|
 | `App/` | The iPhone app (SwiftUI + SwiftData, iOS 26.1+) and its widget extension (`Widgets/`: Live Activity, Home and Lock Screen widgets). `Shared/` is compiled into both. `project.yml` generates the Xcode project, Info.plist and entitlements. |
+| `App/DESIGN.md` | The visual system ("Plate & Chalk"): colour tokens, type, layout, motion, and why. Tokens live in `App/Sources/Design/DesignSystem.swift`. |
 | `StickKit/` | Swift package: the Metal renderer, `.stk` format and player, `StickView` (ships in the app), plus Mac-only authoring tools. |
 | `Exercises/Definitions/` | One JSON5 file per exercise: key poses, timing, equipment, muscles, how-to. **Edit these.** |
 | `Exercises/Baked/` | Generated `.stk` files + `catalog.json`, bundled into the app. Don't edit by hand. |
@@ -88,13 +92,13 @@ cd App && xcodebuild test -project Lift.xcodeproj -scheme Lift -destination 'pla
   the routine you're due) and Lock Screen (circular weekly goal, rectangular, inline). They read a small JSON snapshot
   the app writes to the shared App Group whenever data changes.
 - **Apple Health** (Settings, off by default): saves finished workouts as Traditional Strength Training, including
-  edits and deletions; offers to add past workouts when first turned on; saves weigh-ins logged in Lift and imports
+  edits and deletions; offers to add past workouts when first turned on; saves weigh-ins logged in Spotter and imports
   body weight from scales and other apps.
-- **Siri and Shortcuts**: "Start a workout in Lift", "Start Push Day in Lift", "Log my weight in Lift",
-  "How's my training week in Lift". Routines show up as Shortcuts parameters.
+- **Siri and Shortcuts**: "Start a workout in Spotter", "Start Push Day in Spotter", "Log my weight in Spotter",
+  "How's my training week in Spotter". Routines show up as Shortcuts parameters.
 - **Import and export** (Settings › Your data): export every set as CSV in Hevy's column layout; import CSV
   exports from Strong (kg or lb, comma or semicolon files) or Hevy. The preview matches exercise names to the
-  library, lets you fix matches, creates custom exercises for the rest and skips workouts already in Lift.
+  library, lets you fix matches, creates custom exercises for the rest and skips workouts already in Spotter.
 - **Deep links**: `lift://open`, `lift://start` and `lift://start?routine=<id>` (used by the widgets).
 
 Everything is stored on the device; there's no account or cloud sync. An Apple Watch app and iCloud sync are

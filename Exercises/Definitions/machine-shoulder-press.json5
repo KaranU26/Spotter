@@ -7,11 +7,12 @@
   secondary: ["triceps", "upper_back"],
   instructions: [
     "Set the seat so the handles start at shoulder height.",
-    "Sit with your back on the pad and grip the handles, elbows under your wrists.",
-    "Press the handles overhead until your arms are almost straight.",
-    "Lower them back to shoulder height under control."
+    "Sit with your back against the pad and grip the handles, elbows under your wrists.",
+    "Press overhead until your arms are almost straight, without slamming into lockout.",
+    "Lower slowly back to shoulder height."
   ],
-  duration: 2.6,
+  duration: 3.2,
+  thumbnail: 1.35,
   props: [
     { box: { center: [0, 0.025, -0.15], size: [0.60, 0.05, 1.00], color: "frame" } },   // base
     { box: { center: [0, 0.20, 0.05], size: [0.08, 0.35, 0.08], color: "frame" } },     // seat post
@@ -33,20 +34,22 @@
       torso: 0,
       ankle: [0.15, 0.08, 0.42],
       knees: [0.15, 0, 1],
+      scapula: [0, 0],             // neutral at the bottom
       hand: { world: [0.38, 1.04, 0.06] },   // handles at shoulder height, forearms vertical
       elbows: [1, -0.5, 0.1],
     },
     up: {
       extends: "down",
-      hand: { world: [0.26, 1.50, 0.06] },   // 0.53 above the shoulder: arms nearly straight
+      scapula: [0.025, 0],         // blades rotate up and rise at the top
+      hand: { world: [0.26, 1.54, 0.06] },   // 0.543 from the (raised) shoulder: arms nearly straight
     },
   },
 
   timeline: [
     { at: 0, pose: "down" },
     { at: 0.3, pose: "down" },
-    { at: 1.1, pose: "up" },
-    { at: 1.35, pose: "up" },
-    { at: 2.35, pose: "down" },
+    { at: 1.2, pose: "up" },
+    { at: 1.45, pose: "up" },
+    { at: 3.0, pose: "down" },      // slow, controlled return
   ],
 }

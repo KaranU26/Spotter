@@ -1,6 +1,8 @@
 // Barbell back squat.
 // Metres: x = the figure's left, y = up, z = the way it faces. Angles in degrees.
 // Left-side values are mirrored to the right automatically.
+// The bar (at the wrists) stays over mid-foot (z ≈ 0.03–0.07) from top to bottom: a slight forward
+// lean at the top, ~40° at the bottom with the hips back.
 {
   name: "Barbell Back Squat",
   equipment: "barbell",
@@ -8,37 +10,38 @@
   secondary: ["glutes", "hamstrings", "lower_back"],
   instructions: [
     "Rest the bar on your upper back, hands just outside your shoulders.",
-    "Brace, then sit down and back, knees tracking over your toes.",
-    "Go to just below parallel, keeping your chest up.",
-    "Drive up through mid-foot to standing."
+    "Brace, then bend hips and knees together, knees tracking over your toes.",
+    "Lower under control until your thighs are at least parallel, chest up and back flat.",
+    "Drive up through your whole foot, keeping the bar over mid-foot."
   ],
-  duration: 2.8,
+  duration: 3.0,
+  thumbnail: 1.7,
   props: [{ barbell: {} }],
 
   poses: {
     top: {
-      hips: [0, 0.925, -0.01],
-      torso: 2,
+      hips: [0, 0.925, 0.03],
+      torso: 9,                  // slight lean puts the bar over mid-foot
       ankle: [0.16, 0.08, 0],
       toe: [0.20, 0.04, 0.13],   // feet slightly turned out
       knees: [0.3, 0, 1],        // knees track forward and out over the toes
-      // Bar on the upper back: hands 40 cm out, 13 cm up and 10 cm behind the chest joint.
+      // Bar on the upper traps: hands 40 cm out, 13 cm up and 10 cm behind the chest joint.
       hand: { chest: [0.40, 0.13, -0.10] },
       elbows: [0.3, -1, -1],     // elbows down and back
     },
     bottom: {
       extends: "top",
-      hips: [0, 0.40, -0.18],    // just below parallel
-      torso: 45,                 // lean keeps the bar over mid-foot
-      head: -20,                 // eyes stay forward
+      hips: [0, 0.40, -0.18],    // hip joints just below the knees
+      torso: 40,                 // chest up; the lean keeps the bar over mid-foot
+      head: -12,                 // neck neutral, eyes a couple of metres ahead
     },
   },
 
   timeline: [
     { at: 0, pose: "top" },
-    { at: 0.35, pose: "top" },
-    { at: 1.45, pose: "bottom" },
+    { at: 0.30, pose: "top" },
     { at: 1.60, pose: "bottom" },
-    { at: 2.50, pose: "top" },
+    { at: 1.80, pose: "bottom" },
+    { at: 2.75, pose: "top" },
   ],
 }

@@ -81,6 +81,7 @@ struct MeasurementsView: View {
             .padding(16)
         }
         .background(Theme.background)
+        .inkList()
         .navigationTitle("Body")
         .task { await HealthSync.shared.importBodyWeights(context: context) }
         .toolbar {
@@ -93,10 +94,10 @@ struct MeasurementsView: View {
             }
         }
         .sheet(isPresented: $logging) {
-            LogMeasurementsView()
+            LogMeasurementsView().overlayHost()
         }
         .fullScreenCover(item: $viewing) { photo in
-            PhotoViewer(photos: photos, selection: photo)
+            PhotoViewer(photos: photos, selection: photo).overlayHost()
         }
         .fullScreenCover(isPresented: $comparing) {
             if let first = photos.last, let latest = photos.first {
@@ -141,10 +142,7 @@ struct MeasurementsView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Picker("Range", selection: $range) {
-                ForEach(ChartRange.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            SegmentedTabs(options: ChartRange.allCases.map { ($0, $0.rawValue) }, selection: $range, compact: true)
             if !entries.isEmpty {
                 NavigationLink("All weigh-ins") { MeasurementDetailView(kind: .weight) }
                     .font(.subheadline)
@@ -232,7 +230,7 @@ struct ChangeLabel: View {
         let good: Bool? = kind.lowerIsBetter.map { $0 ? change < 0 : change > 0 }
         Text(text)
             .font(.subheadline.weight(.semibold).monospacedDigit())
-            .foregroundStyle(abs(change) < 0.0001 || good == nil ? .secondary : good! ? Color.green : Color.orange)
+            .foregroundStyle(abs(change) < 0.0001 || good == nil ? .secondary : good! ? Theme.positiveText : Theme.ash)
     }
 }
 
@@ -288,10 +286,7 @@ struct MeasurementDetailView: View {
                     .foregroundStyle(Theme.accent)
                     .frame(height: 200)
                 }
-                Picker("Range", selection: $range) {
-                    ForEach(ChartRange.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                SegmentedTabs(options: ChartRange.allCases.map { ($0, $0.rawValue) }, selection: $range, compact: true)
             }
             Section("Entries") {
                 ForEach(entries) { m in
@@ -315,6 +310,7 @@ struct MeasurementDetailView: View {
                 }
             }
         }
+        .inkList()
         .navigationTitle(kind.title)
     }
 }
@@ -331,7 +327,8 @@ struct LogMeasurementsView: View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                    DateRow(title: "Date", date: $date)
+                        .listRowInsets(EdgeInsets())
                 }
                 Section {
                     row(.weight)
@@ -341,6 +338,7 @@ struct LogMeasurementsView: View {
                     ForEach(MeasurementKind.allCases.filter(\.isLength)) { row($0) }
                 }
             }
+            .inkList()
             .navigationTitle("Log Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -412,7 +410,7 @@ struct PhotoViewer: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @State private var confirmDelete = false
+    @Environment(\.overlay) private var overlay
 
     var body: some View {
         NavigationStack {
@@ -428,20 +426,20 @@ struct PhotoViewer: View {
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .background(Color.black)
+            .inkList()
             .navigationTitle(selection.date.formatted(date: .abbreviated, time: .omitted))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .destructiveAction) {
-                    Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
-                }
-            }
-            .alert("Delete this photo?", isPresented: $confirmDelete) {
-                Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) {
-                    context.delete(selection)
-                    context.saveOrLog()
-                    dismiss()
+                    Button(role: .destructive) {
+                        overlay.confirm("Delete this photo?", message: "It's removed from Spotter. Your photo library isn't touched.",
+                                        confirm: "Delete photo", destructive: true) {
+                            context.delete(selection)
+                            context.saveOrLog()
+                            dismiss()
+                        }
+                    } label: { Image(systemName: "trash") }
                 }
             }
         }
@@ -470,6 +468,7 @@ struct PhotoCompareView: View {
             }
             .frame(maxHeight: .infinity)
             .background(Color.black)
+            .inkList()
             .navigationTitle(Self.span(before.date, after.date))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -1,51 +1,48 @@
-// Cable crossover. Standing between two towers with high pulleys; hands sweep down and in on an arc.
+// Cable crossover. Standing a stride in front of two towers with high pulleys, so the cables come from
+// above and behind and pass outside the shoulders; hands sweep down and in on an arc.
 {
   name: "Cable Crossover",
   equipment: "cable",
   muscle: "chest",
   secondary: ["shoulders"],
   instructions: [
-    "Stand between two high pulleys with a handle in each hand and lean forward slightly.",
-    "With a soft bend in your elbows, sweep your hands down and together.",
-    "Squeeze your chest with your hands in front of your hips.",
-    "Let your arms open back up under control."
+    "Stand between two high pulleys, one foot forward, and lean forward slightly.",
+    "Keep a slight bend in your elbows and lock it in for the whole rep.",
+    "Sweep your hands down and together in front of your lower chest and squeeze.",
+    "Let your arms open back out slowly until you feel a stretch across your chest."
   ],
-  duration: 2.8,
+  duration: 3.2,
+  thumbnail: 1.35,
   props: [
-    { cableTower: { x: 1.0, z: -0.1 } },
-    { cableTower: { x: -1.0, z: -0.1 } },
-    { cable: { from: [0.9, 2.1, -0.05], to: { joint: "wristL" }, handle: true } },
-    { cable: { from: [-0.9, 2.1, -0.05], to: { joint: "wristR" }, handle: true } },
+    { cableTower: { x: 1.3, z: -0.6 } },
+    { cableTower: { x: -1.3, z: -0.6 } },
+    // D-handles held upright: neutral grip, palms facing each other as the hands meet.
+    { cable: { from: [1.3, 2.1, -0.56], to: { joint: "wristL" }, handle: true, handleAxis: [0, 1, 0] } },
+    { cable: { from: [-1.3, 2.1, -0.56], to: { joint: "wristR" }, handle: true, handleAxis: [0, 1, 0] } },
   ],
 
   poses: {
+    // Arms by angle so the hands sweep in an arc with the same soft elbow bend throughout.
     open: {
-      hips: [0, 0.92, -0.03],
-      torso: 12,                 // slight forward lean; shoulders at about [±0.19, 1.38, 0.07]
-      ankle: [0.14, 0.08, 0],
-      hand: { world: [0.64, 1.62, 0.12] },   // arms wide and above the shoulders
-      elbows: [0.3, -0.3, -1],   // soft bend, elbows back
-    },
-    // Halfway round the arc. Without it the hands would cut straight through instead of sweeping.
-    mid: {
-      extends: "open",
-      hand: { world: [0.50, 1.22, 0.42] },
-      elbows: [1, 0, -0.3],
+      hips: [0, 0.88, -0.03],
+      torso: 15,                 // slight forward lean; shoulders (set back) at about [±0.19, 1.33, 0.06]
+      ankle: [0.14, 0.08, 0.17],     // staggered stance: left foot forward…
+      ankleR: [-0.14, 0.08, -0.25],  // …right foot back, knees soft
+      scapula: [-0.01, -0.03],       // chest up, blades back and down, held the whole rep
+      // Arms wide, elbows a little above the shoulders: a stretch, hands still in front of the chest line.
+      arm: { dir: [1, 0.2, -0.15], bend: 25, toward: [0, 0, 1] },
     },
     closed: {
       extends: "open",
-      hand: { world: [0.08, 1.00, 0.38] },   // hands meet in front of the hips
-      elbows: [1, 0, 0],
+      arm: { dir: [-0.08, -0.5, 1], bend: 25, toward: [-1, 0, 0] },   // high-to-low: hands meet in front of the waist
     },
   },
 
   timeline: [
     { at: 0, pose: "open" },
     { at: 0.3, pose: "open" },
-    { at: 0.75, pose: "mid", ease: "in" },
-    { at: 1.2, pose: "closed", ease: "out" },
-    { at: 1.45, pose: "closed" },
-    { at: 1.95, pose: "mid", ease: "in" },
-    { at: 2.45, pose: "open", ease: "out" },
+    { at: 1.2, pose: "closed" },
+    { at: 1.5, pose: "closed" },    // squeeze
+    { at: 3.0, pose: "open" },      // slow return to the stretch
   ],
 }

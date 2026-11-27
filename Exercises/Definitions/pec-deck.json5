@@ -1,4 +1,4 @@
-// Pec deck (butterfly). Upper arms level with the shoulders, elbows bent 90° with the forearms
+// Pec deck (butterfly). Upper arms level with or just below the shoulders, elbows bent 90° with the forearms
 // upright against pads. The arms sweep in an arc from out to the sides to together in front.
 // Each pad hangs from a pivot above the shoulder.
 {
@@ -8,11 +8,12 @@
   secondary: ["shoulders"],
   instructions: [
     "Sit with your back on the pad and your forearms against the arm pads.",
-    "Keep your upper arms level with your shoulders.",
+    "Keep your elbows about level with or just below your shoulders.",
     "Squeeze your elbows together in front of your chest.",
-    "Open back out slowly until you feel a stretch."
+    "Open back out slowly until you feel a stretch, not past your shoulders."
   ],
-  duration: 2.8,
+  duration: 3.2,
+  thumbnail: 1.35,
   props: [
     { box: { center: [0, 0.025, -0.15], size: [0.60, 0.05, 1.00], color: "frame" } },   // base
     { box: { center: [0, 0.20, 0.05], size: [0.08, 0.35, 0.08], color: "frame" } },     // seat post
@@ -36,11 +37,12 @@
       torso: 0,
       ankle: [0.15, 0.08, 0.42],
       knees: [0.15, 0, 1],
-      arm: { dir: [1, 0, -0.15], bend: 90, toward: [0, 1, 0] },   // out to the side, a little back
+      scapula: [-0.01, -0.03],     // blades set back and down against the pad, held the whole rep
+      arm: { dir: [1, -0.12, -0.1], bend: 90, toward: [0, 1, 0] },   // out to the side, just behind the shoulder line: a comfortable stretch
     },
     // Halfway round the arc; passing through it keeps the elbows on a circle.
-    mid: { extends: "open", arm: { dir: [0.7, 0, 0.7], bend: 90, toward: [0, 1, 0] } },
-    closed: { extends: "open", arm: { dir: [-0.35, 0, 1], bend: 90, toward: [0, 1, 0] } },   // elbows meet in front
+    mid: { extends: "open", arm: { dir: [0.7, -0.12, 0.7], bend: 90, toward: [0, 1, 0] } },
+    closed: { extends: "open", arm: { dir: [-0.35, -0.12, 1], bend: 90, toward: [0, 1, 0] } },   // elbows meet in front
   },
 
   timeline: [
@@ -48,8 +50,8 @@
     { at: 0.3, pose: "open" },
     { at: 0.75, pose: "mid", ease: "in" },
     { at: 1.2, pose: "closed", ease: "out" },
-    { at: 1.5, pose: "closed" },
-    { at: 2.05, pose: "mid", ease: "in" },
-    { at: 2.6, pose: "open", ease: "out" },
+    { at: 1.5, pose: "closed" },               // squeeze
+    { at: 2.25, pose: "mid", ease: "in" },     // slow, controlled return
+    { at: 3.0, pose: "open", ease: "out" },
   ],
 }

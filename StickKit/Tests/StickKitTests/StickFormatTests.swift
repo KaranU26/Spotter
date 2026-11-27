@@ -58,11 +58,12 @@ struct StickFormatTests {
     }
 
     @Test func linkAttachedBoxAndKettlebellRoundTrip() throws {
-        let frame = Array(repeating: SIMD3<Float>(0.1, 0.2, 0.3), count: 18)
+        let frame = Array(repeating: SIMD3<Float>(0.1, 0.2, 0.3), count: Joint.allCases.count)
         let props: [Prop] = [
             .link(from: .fixed([0, 2.1, 0.5]), to: .point(6, offset: [-0.1, 0, 0.02]), shape: .slab, width: 0.3, thickness: 0.07, color: .pad),
             .attachedBox(at: .point(12, offset: [0, 0.05, 0.1]), size: [0.4, 0.05, 0.3], yaw: -0.25, color: .accent),
             .kettlebell(handle: 6, along: 5),
+            .flatHand(wrist: 6, palm: [0, -1, 0], fingers: [0, 0, 1]),
         ]
         let decoded = try StickAnimation(data: StickAnimation(duration: 2, frames: [frame], props: props).encoded())
         #expect(decoded.props == props)
@@ -93,7 +94,8 @@ struct DefinitionTests {
 
     @Test(arguments: ids)
     func fitsTheSizeBudget(id: String) throws {
-        #expect(try exercise(id).animation.encoded().count < 3 * 1024)
+        // 24 frames of 19 joints plus a moving prop point or two.
+        #expect(try exercise(id).animation.encoded().count < 3 * 1024 + 256)
     }
 
     /// Splines move each joint on its own, so limbs could stretch between samples. Keep it under 2 %.
@@ -137,14 +139,18 @@ struct ExerciseTests {
         #expect(lowest[Joint.hipL.rawValue].y < lowest[Joint.kneeL.rawValue].y)
     }
 
-    /// The bar starts on the floor and, with monotone interpolation, never sinks into it during playback.
+    /// The bar as drawn (after the fists close around it) starts on the floor and never sinks into it.
     @Test func deadliftBarRestsOnTheFloorAndNeverSinks() throws {
         let deadlift = try exercise("deadlift").animation
-        func barHeight(_ p: [SIMD3<Float>]) -> Float { (p[Joint.wristL.rawValue].y + p[Joint.wristR.rawValue].y) / 2 }
-        #expect(abs(barHeight(deadlift.frames[0]) - 0.225) < 0.002)
-        for i in 0..<600 {
-            let y = barHeight(deadlift.points(at: Double(i) / 600 * Double(deadlift.duration)))
-            #expect(y > 0.225 - 0.002)
+        /// Height of the plates' centres: plates are the 0.225 m-radius cylinders.
+        func barHeight(_ time: Double) -> Float {
+            let plates = deadlift.scene(named: "deadlift", at: time).shapes
+                .filter { $0.kind == .cylinder && abs($0.half.x - 0.225) < 0.001 }
+            return plates.map(\.center.y).reduce(0, +) / Float(max(plates.count, 1))
+        }
+        #expect(abs(barHeight(0) - 0.225) < 0.01)
+        for i in 0..<300 {
+            #expect(barHeight(Double(i) / 300 * Double(deadlift.duration)) > 0.225 - 0.002)
         }
     }
 

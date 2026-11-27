@@ -1,6 +1,5 @@
-// Barbell shrug. The figure's shoulders are fixed to the torso, so the shrug is shown as the whole
-// upper body rising 4.5 cm: knees unlock slightly at the bottom and straighten at the top, the
-// hands ride along (chest-relative targets) and the feet stay planted.
+// Barbell shrug. Only the shoulder blades move: they lift straight up towards the ears (about 5.5 cm)
+// and lower again; the arms stay straight, so the hands rise with them. Legs and torso stay still.
 {
   name: "Barbell Shrug",
   equipment: "barbell",
@@ -16,21 +15,20 @@
 
   poses: {
     down: {
-      hips: [0, 0.88, 0],           // knees just unlocked, shoulders sagging
-      torso: 3,
-      head: 4,
+      hips: [0, 0.925, 0],
+      torso: 3,                     // standing tall, a slight lean so the bar clears the thighs
+      head: 0,
       ankle: [0.125, 0.08, 0],
       knees: [0.15, 0, 1],
-      // Arms hang straight: 0.22 out, 0.43 below and 0.11 in front of the chest joint,
-      // so the bar sits just in front of the thighs.
-      hand: { chest: [0.22, -0.43, 0.11] },
+      scapula: [-0.01, 0],          // shoulders pulled down by the bar's weight
+      // Arms hang straight (0.54 of 0.55): the bar sits just in front of the thighs.
+      hand: { chest: [0.22, -0.44, 0.11] },
       elbows: [0.3, -1, -0.4],
     },
     up: {
       extends: "down",
-      hips: [0, 0.925, 0],          // legs straight: the highest the hips go with the feet down
-      torso: -1,
-      head: 0,
+      scapula: [0.055, -0.005],     // straight up towards the ears; no rolling
+      hand: { chest: [0.22, -0.375, 0.108] },
     },
   },
 

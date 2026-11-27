@@ -2,24 +2,30 @@
 // The figure lies face down with its head towards +z.
 {
   name: "Plank",
+  camera: { yaw: 65 },   // reads better from the side
   equipment: "bodyweight",
   muscle: "abdominals",
   secondary: ["shoulders", "lower_back"],
   tracking: "duration",
   instructions: [
     "Rest on your forearms, elbows under your shoulders.",
-    "Lift your hips so your body is one straight line from head to heels.",
-    "Brace your abs and glutes and hold without letting your hips sag."
+    "Lift your hips so your body is one straight line from head to heels, legs straight.",
+    "Brace your abs and squeeze your glutes; don't let your hips sag or pike up.",
+    "Keep your neck neutral, looking at the floor, and breathe steadily."
+
   ],
   duration: 3,
+  props: [{ flatHands: { fingers: [0.1, 0, 1] } }],   // palms flat, fingers continuing the forearms
 
   poses: {
     hold: {
-      hips: [0, 0.263, -0.063],
-      torso: 80,                 // nearly flat, shoulders a little above the hips
-      head: 0,
-      ankle: [0.10, 0.165, -0.89],
-      toe: [0.10, 0.045, -0.85], // on the balls of the feet
+      // Shoulders at [±0.19, 0.345, 0.40] over the elbows; shoulders, hips and ankles on one 8° line
+      // (hip→ankle 0.848 of 0.85: legs straight, knees not sagging).
+      hips: [0, 0.28, -0.065],
+      torso: 82,
+      head: 0,                   // neutral neck, eyes on the floor
+      ankle: [0.10, 0.165, -0.905],
+      toe: [0.10, 0.045, -0.865], // on the balls of the feet
       knees: [0.1, -1, 0],
       // Upper arm straight down from the shoulder, forearm flat along the floor.
       arm: { dir: [0.05, -0.17, 1], bend: 90, toward: [0, 1, 0] },

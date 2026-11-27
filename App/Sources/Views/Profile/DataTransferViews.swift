@@ -10,9 +10,9 @@ struct DataTransferSection: View {
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }) private var finished: [Workout]
 
+    @Environment(\.overlay) private var overlay
     @State private var importing = false
     @State private var preview: ImportPreview?
-    @State private var error: String?
 
     struct ImportPreview: Identifiable {
         let id = UUID()
@@ -20,48 +20,41 @@ struct DataTransferSection: View {
     }
 
     var body: some View {
-        Section {
-            Button {
+        RowGroup(title: "Your data", footer: "The export has one row per set, in the same columns as Hevy's export. To move from Strong or Hevy, export a CSV from that app's settings and import it here.") {
+            ValueRow(title: "Export workouts", icon: "square.and.arrow.up", value: "CSV", showsChevron: false) {
                 do {
                     ShareSheet.present(try WorkoutExporter.file(finished, catalog: catalog))
                 } catch {
-                    self.error = error.localizedDescription
+                    overlay.toast("Couldn't export: \(error.localizedDescription)", icon: "exclamationmark")
                 }
-            } label: {
-                Label("Export Workouts (CSV)", systemImage: "square.and.arrow.up")
             }
             .disabled(finished.isEmpty)
-            // Presenters live on this one row: modifiers on a Form Section are copied onto every row.
-            Button {
+            ValueRow(title: "Import from Strong or Hevy", icon: "square.and.arrow.down", value: "", showsChevron: false) {
                 importing = true
-            } label: {
-                Label("Import from Strong or Hevy", systemImage: "square.and.arrow.down")
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
-                switch result {
-                case let .success(url):
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    if let data = try? Data(contentsOf: url),
-                       let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) {
-                        afterPickerCloses { preview = ImportPreview(text: text) }
-                    } else {
-                        afterPickerCloses { error = "Couldn't read that file." }
-                    }
-                case let .failure(failure):
-                    afterPickerCloses { error = failure.localizedDescription }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
+            switch result {
+            case let .success(url):
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url),
+                   let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) {
+                    afterPickerCloses { preview = ImportPreview(text: text) }
+                } else {
+                    afterPickerCloses { overlay.toast("Couldn't read that file", icon: "exclamationmark") }
                 }
+            case let .failure(failure):
+                afterPickerCloses { overlay.toast(failure.localizedDescription, icon: "exclamationmark") }
             }
-            .sheet(item: $preview) { preview in
-                ImportPreviewView(text: preview.text)
+        }
+        .sheet(item: $preview) { preview in
+            ImportPreviewView(text: preview.text) { o in
+                self.preview = nil
+                overlay.toast("Imported \(o.workouts) workout\(o.workouts == 1 ? "" : "s"), \(o.sets) sets"
+                              + (o.duplicates > 0 ? ", skipped \(o.duplicates)" : ""), icon: "square.and.arrow.down")
             }
-            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            }
-        } header: {
-            Text("Your data")
-        } footer: {
-            Text("The export has one row per set, in the same columns as Hevy's export. To move from Strong or Hevy, export a CSV from that app's settings and import it here.")
+            .overlayHost()
         }
     }
 
@@ -93,6 +86,7 @@ enum ShareSheet {
 /// Shows what's in the file, lets you fix exercise matches, then imports.
 struct ImportPreviewView: View {
     let text: String
+    var onImported: (ImportCommit.Outcome) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -105,7 +99,6 @@ struct ImportPreviewView: View {
     @State private var mapping: ImportCommit.Mapping = [:]
     @State private var duplicates: Set<Int> = []
     @State private var choosing: String?
-    @State private var outcome: ImportCommit.Outcome?
 
     var body: some View {
         NavigationStack {
@@ -118,6 +111,7 @@ struct ImportPreviewView: View {
                     ProgressView()
                 }
             }
+            .inkList()
             .navigationTitle("Import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -125,7 +119,7 @@ struct ImportPreviewView: View {
                 if let result, parseError == nil {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Import \(result.workouts.count - duplicates.count)") {
-                            outcome = ImportCommit.save(result, mapping: mapping, context: context, catalog: catalog)
+                            onImported(ImportCommit.save(result, mapping: mapping, context: context, catalog: catalog))
                         }
                         .bold()
                         .disabled(result.workouts.count == duplicates.count)
@@ -136,15 +130,7 @@ struct ImportPreviewView: View {
                 ExercisePickerView(title: "Match \"\(choice.name)\"", allowsMultiple: false) { picked in
                     if let info = picked.first { mapping[choice.name] = .some(info.id) }
                 }
-            }
-            .alert("Import complete", isPresented: Binding(get: { outcome != nil }, set: { if !$0 { dismiss() } })) {
-                Button("Done") { dismiss() }
-            } message: {
-                if let o = outcome {
-                    Text("Added \(o.workouts) workout\(o.workouts == 1 ? "" : "s") with \(o.sets) sets."
-                         + (o.newExercises > 0 ? " Created \(o.newExercises) custom exercise\(o.newExercises == 1 ? "" : "s")." : "")
-                         + (o.duplicates > 0 ? " Skipped \(o.duplicates) already in Lift." : ""))
-                }
+                .overlayHost()
             }
             .onAppear {
                 unit = appUnit
@@ -185,12 +171,14 @@ struct ImportPreviewView: View {
                     LabeledContent("Dates", value: "\(first.formatted(date: .abbreviated, time: .omitted)) – \(last.formatted(date: .abbreviated, time: .omitted))")
                 }
                 if !duplicates.isEmpty {
-                    LabeledContent("Already in Lift", value: "\(duplicates.count), will be skipped")
+                    LabeledContent("Already in Spotter", value: "\(duplicates.count), will be skipped")
                 }
                 if result.source == .strong {
-                    Picker("Weights in the file are in", selection: $unit) {
-                        Text("kg").tag(WeightUnit.kg)
-                        Text("lb").tag(WeightUnit.lb)
+                    HStack {
+                        Text("Weights in the file are in")
+                        Spacer()
+                        SegmentedTabs(options: [(WeightUnit.kg, "kg"), (WeightUnit.lb, "lb")], selection: $unit, compact: true)
+                            .frame(width: 110)
                     }
                 }
             } footer: {
@@ -225,7 +213,7 @@ struct ImportPreviewView: View {
                     }
                 }
             } header: {
-                Text("Exercises · \(matched) of \(names.count) matched")
+                Text("\(matched) of \(names.count) exercises matched")
             } footer: {
                 Text("Tap one to match it to a different exercise. Unmatched ones become custom exercises you can edit later.")
             }

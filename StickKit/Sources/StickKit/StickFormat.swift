@@ -1,12 +1,12 @@
 import Foundation
 import simd
 
-/// `.stk` file layout, version 1. All numbers little-endian; positions are signed 16-bit millimetres
+/// `.stk` file layout, version 2. All numbers little-endian; positions are signed 16-bit millimetres
 /// (±32 m at 1 mm), which is far finer than the eye can see on a phone.
 ///
 ///     "STK1"                      4 bytes  magic
-///     version         u8          1
-///     pointCount      u8          18 skeleton joints + extra prop points
+///     version         u8          2
+///     pointCount      u8          19 skeleton joints + extra prop points
 ///     frameCount      u16
 ///     durationMs      u16
 ///     propCount       u8
@@ -21,6 +21,7 @@ import simd
 ///     5 link      from anchor, to anchor, shape u8, width u16 mm, thickness u16 mm, color u8
 ///     6 attachedBox  at anchor, size u16×3 mm, yaw i16, color u8
 ///     7 kettlebell   handle u8, along u8
+///     8 flat hand    wrist u8, palm faces i8×3, fingers point i8×3 (unit vectors × 127)
 ///
 /// Anchor: kind u8, then 0 = fixed (i16×3 mm) or 1 = point (index u8, offset i16×3 mm).
 public enum StickFormatError: Error, Equatable {
@@ -36,7 +37,7 @@ public enum StickFormatError: Error, Equatable {
 extension StickAnimation {
     public static let fileExtension = "stk"
     static let magic = Array("STK1".utf8)
-    static let version: UInt8 = 1
+    static let version: UInt8 = 2
 
     public func encoded() -> Data {
         var w = ByteWriter()
@@ -69,6 +70,12 @@ extension StickAnimation {
                 w.i16(Int16(clamping: Int((yaw * 10_000).rounded()))); w.u8(color.rawValue)
             case let .kettlebell(handle, along):
                 w.u8(7); w.u8(UInt8(handle)); w.u8(UInt8(along))
+            case let .flatHand(wrist, palm, fingers):
+                w.u8(8); w.u8(UInt8(wrist))
+                for v in [palm, fingers] {
+                    let n = simd_normalize(v)
+                    for c in [n.x, n.y, n.z] { w.i8(Int8((c * 127).rounded())) }
+                }
             }
         }
         for frame in frames {
@@ -138,6 +145,11 @@ extension StickAnimation {
                 props.append(.attachedBox(at: at, size: size, yaw: yaw, color: try color(r.u8())))
             case 7:
                 props.append(.kettlebell(handle: try index(r.u8()), along: try index(r.u8())))
+            case 8:
+                let wrist = try index(r.u8())
+                let palm = SIMD3<Float>(Float(try r.i8()), Float(try r.i8()), Float(try r.i8())) / 127
+                let fingers = SIMD3<Float>(Float(try r.i8()), Float(try r.i8()), Float(try r.i8())) / 127
+                props.append(.flatHand(wrist: wrist, palm: palm, fingers: fingers))
             default:
                 throw StickFormatError.unknownProp(tag)
             }

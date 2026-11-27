@@ -81,13 +81,13 @@ struct ProgressWidgetView: View {
     private func summary(_ s: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
-                Image(systemName: "flame.fill").foregroundStyle(.orange)
+                Image(systemName: "flame.fill").foregroundStyle(accent)
                 Text("\(s.streak) week\(s.streak == 1 ? "" : "s")").font(.subheadline.weight(.semibold))
             }
             .foregroundStyle(.white)
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(s.workoutsThisWeek)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .heavy).width(.expanded))
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
                 Text(s.workoutsThisWeek == 1 ? "workout this week" : "workouts this week")
@@ -135,7 +135,7 @@ struct ProgressWidgetView: View {
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity)
             .background(accent, in: Capsule())
-            .foregroundStyle(.white)
+            .foregroundStyle(.black)
     }
 }
 

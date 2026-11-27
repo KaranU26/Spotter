@@ -40,7 +40,7 @@ nonisolated struct RoutineQuery: EntityQuery, EntityStringQuery {
     }
 }
 
-/// "Start a workout in Lift", "Start Push Day in Lift"
+/// "Start a workout in Spotter", "Start Push Day in Spotter"
 struct StartWorkoutIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Workout"
     static let description = IntentDescription("Starts an empty workout, or one of your routines, in Lift.")
@@ -69,7 +69,7 @@ struct StartWorkoutIntent: AppIntent {
     }
 }
 
-/// "Log my weight in Lift"
+/// "Log my weight in Spotter"
 struct LogBodyWeightIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Body Weight"
     static let description = IntentDescription("Adds a weigh-in to Lift (and Apple Health, if syncing is on).")
@@ -98,7 +98,7 @@ struct LogBodyWeightIntent: AppIntent {
     }
 }
 
-/// "How's my week in Lift"
+/// "How's my week in Spotter"
 nonisolated struct WeeklySummaryIntent: AppIntent {
     static let title: LocalizedStringResource = "Training This Week"
     static let description = IntentDescription("Tells you how many workouts you've done this week, your volume and your streak.")

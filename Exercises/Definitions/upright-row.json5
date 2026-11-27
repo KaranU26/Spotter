@@ -1,13 +1,14 @@
-// Barbell upright row: bar from hanging to chest height, elbows leading high and out.
+// Barbell upright row: bar from hanging to the lower chest, elbows leading out to the sides but
+// staying below shoulder height (pulling higher pinches the shoulder).
 {
   name: "Upright Row",
   equipment: "barbell",
   muscle: "shoulders",
   secondary: ["traps"],
   instructions: [
-    "Stand tall holding the bar in front of your thighs, hands about shoulder width.",
+    "Stand tall holding the bar in front of your thighs, hands shoulder-width apart.",
     "Pull the bar up close to your body, leading with your elbows.",
-    "Stop at chest height with your elbows above your wrists.",
+    "Stop at your lower chest, elbows no higher than your shoulders.",
     "Lower under control."
   ],
   duration: 2.6,
@@ -18,13 +19,14 @@
       hips: [0, 0.925, 0],
       torso: 2,
       ankle: [0.13, 0.08, 0],
-      hand: { world: [0.14, 0.88, 0.10] },   // bar resting against the thighs
+      hand: { world: [0.19, 0.88, 0.10] },   // shoulder-width grip, bar resting against the thighs
       elbows: [1, 0.3, -0.3],
     },
     up: {
       extends: "down",
-      hand: { world: [0.14, 1.30, 0.18] },   // just in front of the chest
-      elbows: [1, 1, -0.3],                  // elbows high and out
+      scapula: [0.025, 0],                   // blades rise a little with the elbows; not a full shrug
+      hand: { world: [0.19, 1.20, 0.16] },   // lower chest, 22 cm below the shoulders
+      elbows: [1, 0.3, -0.3],                // elbows out, above the wrists, below the shoulders
     },
   },
 

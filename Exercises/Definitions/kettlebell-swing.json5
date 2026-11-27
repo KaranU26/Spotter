@@ -17,13 +17,13 @@
   poses: {
     // Bell hiked back between the knees.
     back: {
-      hips: [0, 0.80, -0.24],
-      torso: 62,
+      hips: [0, 0.84, -0.28],        // hips back, knees soft, shins near vertical: a hinge, not a squat
+      torso: 64,
       head: -30,
       ankle: [0.20, 0.08, 0],
       toe: [0.24, 0.04, 0.13],
       knees: [0.4, 0, 1],
-      arm: { dir: [-0.33, -0.75, 0.55], bend: 0 },  // straight down and back between the thighs
+      arm: { dir: [-0.33, -0.80, 0.50], bend: 0 },  // forearms high between the thighs, bell behind the knees
     },
     // Hips just snapped through; the bell is passing the thighs.
     snap: {
@@ -35,18 +35,18 @@
     },
     top: {
       extends: "snap",
-      torso: -4,                     // slight lean back to balance the bell
-      arm: { dir: [-0.33, -0.08, 0.94], bend: 0 },  // arms straight out at chest height
+      torso: 0,                      // standing plank: hips and knees locked, no lean back
+      arm: { dir: [-0.33, -0.12, 0.94], bend: 0 },  // arms straight, bell floats to chest height
     },
   },
 
   timeline: [
     { at: 0, pose: "back" },
-    { at: 0.10, pose: "back" },
-    { at: 0.50, pose: "snap", ease: "in" },
-    { at: 1.00, pose: "top", ease: "out" },
-    { at: 1.15, pose: "top" },
-    { at: 1.65, pose: "snap", ease: "in" },
-    { at: 2.10, pose: "back", ease: "out" },
+    { at: 0.05, pose: "back" },            // brief turnaround at the back of the swing
+    { at: 0.45, pose: "snap", ease: "in" },
+    { at: 0.95, pose: "top", ease: "out" },
+    { at: 1.10, pose: "top" },             // bell floats
+    { at: 1.60, pose: "snap", ease: "in" },
+    { at: 2.15, pose: "back", ease: "out" },
   ],
 }

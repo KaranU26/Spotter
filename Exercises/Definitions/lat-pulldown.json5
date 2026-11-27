@@ -31,13 +31,15 @@
       torso: -8,                 // slight lean back
       ankle: [0.15, 0.08, 0.44],
       knees: [0.1, 0.3, 1],
-      // Wide grip, arms almost straight (shoulders at y ≈ 1.02).
-      hand: { world: [0.42, 1.47, 0.02] },
+      scapula: [0.03, 0],        // bar lets the blades rise and rotate up at the stretch
+      // Wide grip, arms almost straight (shoulders at y ≈ 1.05).
+      hand: { world: [0.42, 1.52, 0.02] },
       elbows: [1, 0, 0.2],
     },
     bottom: {
       extends: "top",
       torso: -15,                // lean back a little more as the bar comes in
+      scapula: [-0.02, -0.03],   // blades pulled down and back
       hand: { world: [0.42, 1.00, 0.15] },   // bar at the upper chest, below the chin
       elbows: [0.6, -1, -0.3],   // elbows down and slightly back
     },

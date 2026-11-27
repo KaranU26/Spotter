@@ -12,11 +12,26 @@ import UniformTypeIdentifiers
 // at 30 fps per exercise (three-quarter and side), for turning into video with ffmpeg.
 
 var arguments = Array(CommandLine.arguments.dropFirst())
-if arguments.contains(where: { $0.hasPrefix("-") && !["--frames", "--baked", "--only", "--cell"].contains($0) }) {
+if arguments.contains(where: { $0.hasPrefix("-") && !["--frames", "--baked", "--only", "--cell", "--light", "--highlight", "--hands", "--hips", "--torso", "--head"].contains($0) }) {
     print("usage: stick-snapshot [output-dir] [--baked dir] [--only id1,id2] [--cell px] [--frames]")
     exit(arguments.contains { $0 == "-h" || $0 == "--help" } ? 0 : 2)
 }
 let wantFrames = arguments.contains("--frames")
+let backdrop: Backdrop = arguments.contains("--light") ? .studio : .stage
+arguments.removeAll { $0 == "--light" }
+let wantHighlight = arguments.contains("--highlight")
+// --hands: every column zooms on the left hand, to check grips.
+let wantHands = arguments.contains("--hands")
+// --hips: every column zooms on the hips, to check the shorts.
+let wantHips = arguments.contains("--hips")
+let wantTorso = arguments.contains("--torso")
+// --head: every column circles the head close up, to check the hair and face.
+let wantHead = arguments.contains("--head")
+arguments.removeAll { $0 == "--head" }
+arguments.removeAll { $0 == "--torso" }
+arguments.removeAll { $0 == "--hips" }
+arguments.removeAll { $0 == "--hands" }
+arguments.removeAll { $0 == "--highlight" }
 arguments.removeAll { $0 == "--frames" }
 var cellArgument: Int?
 // --only id1,id2 renders just those exercises.
@@ -54,6 +69,15 @@ let views: [String: (yaw: Float, pitch: Float)] = {
     return Dictionary(uniqueKeysWithValues: entries.map { ($0.id, ($0.cameraYaw, $0.cameraPitch)) })
 }()
 
+// The muscles each exercise works, for --highlight.
+let highlights: [String: MuscleHighlight] = {
+    guard wantHighlight, let data = try? Data(contentsOf: baked.appendingPathComponent("catalog.json")),
+          let entries = try? JSONDecoder().decode([CatalogEntry].self, from: data) else { return [:] }
+    return Dictionary(uniqueKeysWithValues: entries.map {
+        ($0.id, MuscleHighlight(primary: Set(MuscleTag.from($0.muscle)), secondary: Set($0.secondary.flatMap(MuscleTag.from))))
+    })
+}()
+
 let files = ((try? FileManager.default.contentsOfDirectory(at: baked, includingPropertiesForKeys: nil)) ?? [])
     .filter { $0.pathExtension == StickAnimation.fileExtension }
     .filter { only == nil || only!.contains($0.deletingPathExtension().lastPathComponent) }
@@ -83,8 +107,28 @@ for (row, file) in files.enumerated() {
     for column in 0..<columns {
         let isSide = column == moments
         let time = isSide ? 0 : Double(animation.duration) * Double(column) / Double(moments)
-        let image = try renderer.snapshot(animation.scene(named: name, at: time), camera: isSide ? side : threeQuarter,
-                                          width: cell, height: cell, outlinePixels: 2)
+        let frameScene = animation.scene(named: name, at: time)
+        var camera = isSide ? side : threeQuarter
+        if wantHead {
+            camera.target = frameScene.pose?[.head] ?? camera.target
+            camera.distance = 0.6
+            camera.yaw = view.yaw + Float(column) * 0.9
+        } else if wantTorso {
+            // Shoulders and back close up, circling the figure: for checking shrugs, rows and curls.
+            camera.target = frameScene.pose?[.chest] ?? camera.target
+            camera.distance = 1.25
+            camera.yaw = view.yaw + Float(column) * 0.9
+        } else if wantHips {
+            camera.target = frameScene.pose?[.pelvis] ?? camera.target
+            camera.distance = 1.3
+            camera.yaw = view.yaw + Float(column) * 0.9
+        } else if wantHands {
+            camera.target = frameScene.pose?[.wristL] ?? camera.target
+            camera.distance = 0.75
+            camera.yaw = view.yaw + (isSide ? 1.4 : Float(column) * 0.5 - 1.2)
+        }
+        let image = try renderer.snapshot(frameScene, camera: camera,
+                                          width: cell, height: cell, outlinePixels: 2, backdrop: backdrop, highlight: highlights[name] ?? .none)
         sheet.draw(image, in: CGRect(x: cell * column, y: y, width: cell, height: cell))
     }
     print("row \(row + 1): \(name)")
@@ -96,7 +140,7 @@ for (row, file) in files.enumerated() {
         for (label, camera) in [("three-quarter", threeQuarter), ("side", side)] {
             for i in 0..<frameCount {
                 let image = try renderer.snapshot(animation.scene(named: name, at: Double(i) / 30), camera: camera,
-                                                  width: 480, height: 480, outlinePixels: 2.5)
+                                                  width: 480, height: 480, outlinePixels: 2.5, backdrop: backdrop, highlight: highlights[name] ?? .none)
                 try write(image, to: folder.appendingPathComponent("\(label)-\(String(format: "%03d", i)).png"))
             }
         }

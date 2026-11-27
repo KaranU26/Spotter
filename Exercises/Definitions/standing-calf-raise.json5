@@ -8,10 +8,11 @@
   secondary: [],
   instructions: [
     "Stand tall with a dumbbell in each hand at your sides.",
-    "Rise onto the balls of your feet as high as you can.",
-    "Pause at the top, then lower your heels slowly."
+    "Rise onto the balls of your feet as high as you can, knees straight but not locked.",
+    "Pause at the top, then lower your heels slowly all the way down."
   ],
-  duration: 2.4,
+  duration: 2.6,
+  thumbnail: 1.1,
   props: [{ dumbbells: { axis: [0, 0, 1] } }],
 
   poses: {
@@ -35,6 +36,6 @@
     { at: 0.30, pose: "down" },
     { at: 0.90, pose: "up" },
     { at: 1.30, pose: "up" },
-    { at: 2.10, pose: "down" },
+    { at: 2.30, pose: "down" },
   ],
 }

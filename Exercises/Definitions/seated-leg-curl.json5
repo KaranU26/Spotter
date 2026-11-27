@@ -10,12 +10,13 @@
   instructions: [
     "Sit with the roller under your lower calves and lock the thigh pad down.",
     "Line your knees up with the pivot and hold the handles.",
-    "Curl your heels down and back until your knees pass 90 degrees.",
-    "Let the roller rise back to straight legs under control."
+    "Curl your heels down and back until your knees pass 90 degrees, and squeeze.",
+    "Let the roller rise slowly back to almost straight legs."
   ],
-  duration: 2.6,
+  duration: 3.0,
+  thumbnail: 1.25,
   props: [
-    { box: { center: [0, 0.025, 0.10], size: [0.60, 0.05, 1.20], color: "frame" } },   // base
+    { box: { center: [0, 0.015, 0.10], size: [0.60, 0.03, 1.20], color: "frame" } },   // base (thin: the roller passes close at the bottom)
     { box: { center: [0, 0.27, 0.0], size: [0.08, 0.46, 0.08], color: "frame" } },     // seat post
     { box: { center: [0, 0.495, 0.08], size: [0.42, 0.07, 0.44], color: "pad" } },     // seat, top at 0.53
     // Back pad 0.185 behind the torso axis, tilted 10° back with the torso.
@@ -32,27 +33,39 @@
   ],
 
   poses: {
+    // The knee stays on the pivot (y 0.62, z 0.43) under the thigh pad, so the ankle moves on a 0.42 m
+    // arc around it: ankle = knee + 0.42·[cos φ forward, -sin φ up], φ = shin angle below level.
+    // Two middle keys keep the ankle on that arc; a straight blend would cut inside it and push the
+    // knees up into the thigh pad. The foot keeps the same angle to the shin throughout.
     straight: {
       hips: [0, 0.62, 0],
       torso: -10,
-      ankle: [0.13, 0.62, 0.83],   // legs straight out, a hair short of lockout
-      toe: [0.14, 0.75, 0.88],     // feet relaxed, toes up
+      ankle: [0.13, 0.511, 0.836], // φ 15°: legs out, knees ~165°, a little short of lockout
+      toe: [0.14, 0.642, 0.886],   // feet relaxed, toes up
       knees: [0.1, 0.5, 1],
       hand: { world: [0.30, 0.62, 0.10] },   // handles beside the seat
       elbows: [1, -0.3, 0],
     },
+    high: { extends: "straight", ankle: [0.13, 0.339, 0.742], toe: [0.14, 0.433, 0.846] },  // φ 42°
+    low: { extends: "straight", ankle: [0.13, 0.231, 0.587], toe: [0.14, 0.270, 0.722] },   // φ 68°
     curled: {
       extends: "straight",
-      ankle: [0.13, 0.24, 0.33],   // heel tucked a little behind the knee: knee just past 90°
-      toe: [0.14, 0.20, 0.46],
+      ankle: [0.13, 0.202, 0.393], // φ 95°: heel tucked just behind the knee, knee a little past 90°
+      toe: [0.14, 0.175, 0.530],
     },
   },
 
+  // Middle keys are passed through without stopping: "in" to the first, linear between, "out" of the
+  // last, with the end segments twice as long as the middle one so the speed is continuous.
   timeline: [
     { at: 0, pose: "straight" },
-    { at: 0.3, pose: "straight" },
-    { at: 1.1, pose: "curled" },
-    { at: 1.4, pose: "curled" },
-    { at: 2.4, pose: "straight" },
+    { at: 0.30, pose: "straight" },
+    { at: 0.62, pose: "high", ease: "in" },
+    { at: 0.78, pose: "low", ease: "linear" },
+    { at: 1.10, pose: "curled", ease: "out" },
+    { at: 1.40, pose: "curled" },
+    { at: 1.92, pose: "low", ease: "in" },
+    { at: 2.18, pose: "high", ease: "linear" },
+    { at: 2.70, pose: "straight", ease: "out" },
   ],
 }

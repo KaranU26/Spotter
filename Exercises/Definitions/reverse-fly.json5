@@ -21,10 +21,12 @@
       head: -25,                   // eyes on the floor ahead
       ankle: [0.13, 0.08, 0],
       knees: [0.15, 0, 1],         // soft knees
+      scapula: [0, 0.02],          // blades let apart under the hanging weights
       arm: { dir: [0.15, -0.34, 0.94], bend: 20, toward: [-1, 0, 0] },
     },
     up: {
       extends: "down",
+      scapula: [0, -0.035],        // blades squeezed together, no shrug
       arm: { dir: [1, -0.05, 0.12], bend: 20, toward: [0, 0, 1] },   // out level with the back
     },
   },

@@ -2,41 +2,48 @@
 // The body pivots about the ankles: hips = ankle + 0.84 · torso up, so it stays one straight line.
 {
   name: "Push-Up",
+  camera: { yaw: 65 },   // reads better from the side
   equipment: "bodyweight",
   muscle: "chest",
   secondary: ["triceps", "shoulders", "abdominals"],
   tracking: "reps",
   instructions: [
-    "Start in a high plank, hands just wider than your shoulders.",
-    "Keep your body in one straight line from head to heels.",
-    "Bend your elbows to lower your chest to just above the floor.",
-    "Push the floor away to straighten your arms."
+    "Start in a high plank, hands just wider than your shoulders and under them.",
+    "Brace your abs and glutes so your body is one straight line from head to heels.",
+    "Lower slowly, elbows about 45 degrees from your sides, until your chest is just above the floor.",
+    "Push the floor away until your arms are straight."
   ],
-  duration: 2.4,
+  duration: 3.0,
+  thumbnail: 1.85,
+  props: [{ flatHands: {} }],   // palms flat on the floor, fingers forward and turned out a little
 
   poses: {
     top: {
-      hips: [0, 0.425, -0.451],
-      torso: 72,                   // shoulders 57 cm up, right over the hands
-      head: -10,                   // eyes just ahead of the hands
+      // Pushed all the way up: shoulder blades spread around the rib cage ("push the floor away"),
+      // which lifts the body about 3 cm more on locked arms. Still one straight line on the ankle pivot.
+      hips: [0, 0.459, -0.463],
+      torso: 69.5,                 // arms straight, shoulders just ahead of the hands
+      scapula: [0, 0.03],
+      head: 0,                     // neutral neck, eyes on the floor ahead of the hands
       ankle: [0.10, 0.165, -1.25],
       toe: [0.10, 0.045, -1.21],   // on the balls of the feet
       knees: [0.1, -1, 0],
-      hand: { world: [0.23, 0.05, 0] },
-      elbows: [0.6, -1, -0.5],     // out to the sides and back towards the feet
+      hand: { world: [0.24, 0.05, -0.05] },
+      elbows: [1, -0.8, -0.6],     // out about 45° and back towards the feet, not flared
     },
     bottom: {
       extends: "top",
-      hips: [0, 0.209, -0.411],
-      torso: 87,                   // chest axis 23 cm up: torso 8 cm off the floor
+      hips: [0, 0.200, -0.411],
+      torso: 87.6,                 // chest axis 22 cm up: chest just above the floor, hands beside the lower chest
+      scapula: [0, -0.03],         // shoulder blades drawn together as the chest lowers
     },
   },
 
   timeline: [
     { at: 0, pose: "top" },
-    { at: 0.25, pose: "top" },
-    { at: 1.15, pose: "bottom" },
-    { at: 1.3, pose: "bottom" },
-    { at: 2.15, pose: "top" },
+    { at: 0.3, pose: "top" },
+    { at: 1.8, pose: "bottom" },    // slow, controlled lowering
+    { at: 1.95, pose: "bottom" },
+    { at: 2.8, pose: "top" },
   ],
 }

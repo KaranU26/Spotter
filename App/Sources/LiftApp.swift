@@ -27,22 +27,20 @@ enum AppServices {
 struct LiftApp: App {
     @State private var catalog = AppServices.catalog
     @State private var session = AppServices.session
+    @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = .light
+
+    init() {
+        Appearance.apply()
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(catalog)
                 .environment(session)
-                .tint(Theme.accent)
-                .preferredColorScheme(.dark)
+                .tint(Theme.chalk)
+                .preferredColorScheme(appearance.scheme)
         }
         .modelContainer(AppServices.container)
     }
-}
-
-enum Theme {
-    static let accent = Color(red: 0.18, green: 0.49, blue: 0.98)
-    static let gold = Color(red: 1.0, green: 0.76, blue: 0.2)
-    static let card = Color(.secondarySystemGroupedBackground)
-    static let background = Color(.systemGroupedBackground)
 }

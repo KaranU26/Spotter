@@ -1,5 +1,7 @@
 // Crunch. The figure lies face up with its head towards -z, knees bent, feet flat,
-// hands behind the head. The torso pivots ~25° up from the floor at the hips.
+// hands behind the head. The spine curls at the mid-back: the lower back and pelvis stay flat on the
+// floor while the upper back rounds up about 32°, lifting the shoulder blades ~13 cm. A crunch, not
+// the start of a sit-up.
 {
   name: "Crunch",
   camera: { yaw: 80 },   // reads better from the side
@@ -8,11 +10,12 @@
   tracking: "reps",
   instructions: [
     "Lie on your back with knees bent and feet flat on the floor.",
-    "Rest your hands lightly behind your head, elbows wide.",
-    "Curl your shoulders off the floor by tightening your abs.",
-    "Pause at the top, then lower slowly."
+    "Rest your fingertips lightly behind your head, elbows wide; don't pull on your neck.",
+    "Tighten your abs to curl your shoulder blades off the floor, keeping your lower back down.",
+    "Keep a fist's space between chin and chest; pause at the top, then lower slowly."
   ],
-  duration: 2.4,
+  duration: 2.6,
+  thumbnail: 1.1,
 
   poses: {
     down: {
@@ -27,8 +30,9 @@
     },
     up: {
       extends: "down",
-      torso: -64,                   // shoulders ~25° off the floor
-      head: 15,                     // chin tucks
+      torso: -88,                   // pelvis tilts back a touch, pressing the lower back into the floor
+      spine: 32,                    // upper back curls up off the floor
+      head: 12,                     // chin tucks a little, a fist's space from the chest
     },
   },
 
@@ -37,6 +41,7 @@
     { at: 0.3, pose: "down" },
     { at: 1.0, pose: "up" },
     { at: 1.3, pose: "up" },
-    { at: 2.1, pose: "down" },
+    { at: 2.3, pose: "down" },      // lower under control
+
   ],
 }

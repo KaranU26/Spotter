@@ -82,6 +82,83 @@ final class WorkoutEditor {
         renumberSets(entry)
     }
 
+    /// What a deleted set held, so it can be put back.
+    struct SetSnapshot {
+        let index: Int
+        let kind: SetKind
+        let weight: Double?
+        let reps: Int?
+        let seconds: Int?
+        let distance: Double?
+        let rpe: Double?
+        let completed: Bool
+        let completedAt: Date?
+
+        init(_ set: WorkoutSet, index: Int) {
+            self.index = index
+            kind = set.kind
+            weight = set.weight
+            reps = set.reps
+            seconds = set.seconds
+            distance = set.distance
+            rpe = set.rpe
+            completed = set.completed
+            completedAt = set.completedAt
+        }
+
+        func make(order: Int) -> WorkoutSet {
+            let set = WorkoutSet(order: order, kind: kind, weight: weight, reps: reps, seconds: seconds, distance: distance, rpe: rpe)
+            set.completed = completed
+            set.completedAt = completedAt
+            return set
+        }
+    }
+
+    /// Deletes a set and returns what's needed to undo it.
+    func removeForUndo(_ set: WorkoutSet, from entry: WorkoutExercise) -> SetSnapshot {
+        let snapshot = SetSnapshot(set, index: entry.orderedSets.firstIndex(of: set) ?? entry.sets.count)
+        remove(set, from: entry)
+        return snapshot
+    }
+
+    func restore(_ snapshot: SetSnapshot, in entry: WorkoutExercise) {
+        var sets = entry.orderedSets
+        let set = snapshot.make(order: 0)
+        sets.insert(set, at: min(snapshot.index, sets.count))
+        entry.sets.append(set)
+        for (i, s) in sets.enumerated() { s.order = i }
+    }
+
+    /// What a removed exercise held.
+    struct ExerciseSnapshot {
+        let exerciseID: String
+        let order: Int
+        let notes: String
+        let restSeconds: Int
+        let supersetGroup: Int?
+        let sets: [SetSnapshot]
+    }
+
+    /// Removes an exercise and returns what's needed to undo it.
+    func removeForUndo(_ entry: WorkoutExercise) -> ExerciseSnapshot {
+        let snapshot = ExerciseSnapshot(exerciseID: entry.exerciseID, order: entry.order, notes: entry.notes,
+                                        restSeconds: entry.restSeconds, supersetGroup: entry.supersetGroup,
+                                        sets: entry.orderedSets.enumerated().map { SetSnapshot($1, index: $0) })
+        remove(entry)
+        return snapshot
+    }
+
+    func restore(_ snapshot: ExerciseSnapshot) {
+        var list = workout.orderedExercises
+        let entry = WorkoutExercise(exerciseID: snapshot.exerciseID, order: 0, restSeconds: snapshot.restSeconds,
+                                    supersetGroup: snapshot.supersetGroup)
+        entry.notes = snapshot.notes
+        entry.sets = snapshot.sets.enumerated().map { $1.make(order: $0) }
+        list.insert(entry, at: min(snapshot.order, list.count))
+        workout.exercises.append(entry)
+        reorder(list)
+    }
+
     func moveSets(in entry: WorkoutExercise, from source: IndexSet, to destination: Int) {
         var sets = entry.orderedSets
         sets.move(fromOffsets: source, toOffset: destination)
@@ -104,7 +181,7 @@ final class WorkoutEditor {
         if set.distance == nil { set.distance = previous?.distance ?? above?.distance }
         set.completed = true
         set.completedAt = .now
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Haptics.setDone()
         return true
     }
 

@@ -18,32 +18,42 @@ struct ProfileView: View {
         let thisWeek = weeks.last
         ScrollView {
             VStack(spacing: 16) {
-                Card {
-                    HStack {
-                        StatTile(title: "Workouts", value: "\(workouts.count)")
-                        StatTile(title: "This week", value: "\(thisWeek?.workouts ?? 0)")
-                        StatTile(title: "Week streak", value: "\(Stats.streak(workouts))", systemImage: "flame.fill")
+                let streak = Stats.streak(workouts)
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(alignment: .lastTextBaseline, spacing: 12) {
+                        Text("\(streak)")
+                            .font(.number(76, .heavy))
+                            .foregroundStyle(streak > 0 ? Theme.signal : Theme.ash)
+                            .contentTransition(.numericText())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(streak == 1 ? "week in a row" : "weeks in a row")
+                                .font(.display(17, .bold))
+                                .foregroundStyle(Theme.chalk)
+                            Text("\(thisWeek?.workouts ?? 0) workout\(thisWeek?.workouts == 1 ? "" : "s") this week")
+                                .font(.system(size: TypeScale.size(15)))
+                                .foregroundStyle(Theme.ash)
+                        }
                     }
-                    Divider()
-                    HStack {
-                        StatTile(title: "Total volume", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }))
-                        StatTile(title: "Time trained", value: Durations.short(workouts.reduce(0) { $0 + $1.duration }))
+                    HStack(alignment: .top) {
+                        StatTile(title: "Workouts", value: "\(workouts.count)")
+                        StatTile(title: "Lifted", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }))
+                        StatTile(title: "Time", value: Durations.short(workouts.reduce(0) { $0 + $1.duration }))
                     }
                 }
+                .padding(.horizontal, 4)
+                .padding(.bottom, 4)
 
                 Card {
                     HStack {
-                        Text("Last 12 weeks").font(.headline)
+                        Text("Last 12 weeks").font(.display(17, .bold))
                         Spacer()
-                        Picker("Metric", selection: $metric) {
-                            ForEach(Metric.allCases, id: \.self) { Text($0.rawValue) }
-                        }
-                        .pickerStyle(.menu)
                     }
+                    SegmentedTabs(options: Metric.allCases.map { ($0, $0.rawValue) }, selection: $metric, compact: true)
                     Chart(weeks) { week in
-                        BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value(metric.rawValue, value(week)))
-                            .foregroundStyle(Theme.accent.gradient)
-                            .cornerRadius(4)
+                        BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value(metric.rawValue, value(week)),
+                                width: .ratio(0.62))
+                            .foregroundStyle(week.start == thisWeek?.start ? Theme.signal : Theme.chalk)
+                            .clipShape(Capsule())
                     }
                     .chartXAxis {
                         AxisMarks(values: .stride(by: .weekOfYear, count: 3)) { _ in
@@ -66,11 +76,11 @@ struct ProfileView: View {
                     Divider().padding(.leading, 52)
                     hubLink("Settings", detail: nil, systemImage: "gearshape") { SettingsView() }
                 }
-                .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Theme.iron, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             }
             .padding(16)
         }
-        .background(Theme.background)
+        .background(Theme.ink)
         .navigationTitle("Profile")
         .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
         .toolbar {
@@ -95,10 +105,10 @@ struct ProfileView: View {
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: systemImage)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Theme.accent)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.chalk)
                     .frame(width: 24)
-                Text(title)
+                Text(title).font(.system(size: TypeScale.size(16), weight: .medium)).foregroundStyle(Theme.chalk)
                 Spacer()
                 if let detail { Text(detail).foregroundStyle(.secondary).monospacedDigit() }
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
@@ -123,112 +133,161 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(WorkoutSession.self) private var session
+    @Environment(\.overlay) private var overlay
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("defaultRest") private var defaultRest = 90
     @AppStorage("bodyweight") private var bodyweight = 0.0
     @AppStorage("rpeEnabled") private var rpeEnabled = false
     @AppStorage(PlateMath.barKey) private var barWeight = PlateMath.defaultBar
-    @State private var confirmReset = false
     @AppStorage(HealthSync.enabledKey) private var healthEnabled = false
-    @State private var offerBackfill = 0
-    @State private var healthMessage: String?
+    @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = .light
+    @AppStorage(Haptics.enabledKey) private var hapticsEnabled = true
 
     var body: some View {
-        Form {
-            Section("Units") {
-                Picker("Weight", selection: $unit) {
-                    Text("Kilograms (kg)").tag(WeightUnit.kg)
-                    Text("Pounds (lb)").tag(WeightUnit.lb)
-                }
-            }
-            Section {
-                NavigationLink {
-                    MeasurementsView()
-                } label: {
-                    LabeledContent("Body weight", value: bodyweight > 0 ? MeasurementKind.weight.format(bodyweight, unit) : "Not set")
-                }
-            } footer: {
-                Text("Your latest weigh-in. It counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.")
-            }
-            Section {
-                Picker("Default rest timer", selection: $defaultRest) {
-                    ForEach(ExerciseLogSection.restOptions, id: \.self) { s in
-                        Text(s == 0 ? "Off" : Durations.clock(s)).tag(s)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                RowGroup(title: "Look") {
+                    ValueRow(title: "Appearance", icon: "circle.lefthalf.filled", value: appearance.title) {
+                        overlay.choose("Appearance", subtitle: "Light is the studio look; dark suits a dim gym.",
+                                       options: AppearanceMode.allCases.map { Choice($0, $0.title) }, selected: appearance,
+                                       layout: .grid(columns: 3)) { appearance = $0 }
                     }
                 }
-                Toggle("Track RPE", isOn: $rpeEnabled)
-                Picker("Barbell weight", selection: Binding(get: { PlateMath.bar(for: unit) }, set: { barWeight = $0 })) {
-                    ForEach(PlateMath.bars(for: unit), id: \.kg) { bar in
-                        Text(bar.label).tag(bar.kg)
+
+                RowGroup(title: "Feel", footer: "Taps you feel when you press buttons, tick a set, finish resting, set a record and finish a workout.") {
+                    PlainRow {
+                        Toggle(isOn: Binding(get: { hapticsEnabled }, set: { on in
+                            hapticsEnabled = on
+                            if on { Haptics.setDone() }
+                        })) {
+                            Label { Text("Haptic feedback").font(.system(size: TypeScale.size(16), weight: .medium)) } icon: {
+                                Image(systemName: "hand.tap").frame(width: 30)
+                            }
+                            .labelStyle(SettingsLabelStyle())
+                        }
+                        .toggleStyle(.lift)
                     }
                 }
-            } header: {
-                Text("Logging")
-            } footer: {
-                Text("RPE adds a column for how hard each set felt (10 = nothing left). The barbell weight is used by the plate and warm-up calculators.")
-            }
-            if HealthSync.shared.isAvailable {
-                Section {
-                    Toggle("Sync with Apple Health", isOn: Binding(get: { healthEnabled }, set: setHealth))
-                } header: {
-                    Text("Apple Health")
-                } footer: {
-                    Text("Saves finished workouts and the weigh-ins you log here, and reads body weight from other apps and smart scales.")
+
+                RowGroup(title: "Units") {
+                    ValueRow(title: "Weight", icon: "scalemass", value: unit == .kg ? "Kilograms" : "Pounds") {
+                        overlay.choose("Weight unit", subtitle: "Everything you've logged converts automatically.",
+                                       options: [Choice(WeightUnit.kg, "Kilograms", detail: "kg, km"),
+                                                 Choice(WeightUnit.lb, "Pounds", detail: "lb, miles")],
+                                       selected: unit, layout: .grid(columns: 2)) { unit = $0 }
+                    }
                 }
+
+                RowGroup(title: "Body", footer: "Your latest weigh-in. It counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.") {
+                    NavigationLink {
+                        MeasurementsView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "figure.stand").font(.system(size: 15, weight: .semibold)).frame(width: 30)
+                            Text("Body weight").font(.system(size: TypeScale.size(16), weight: .medium))
+                            Spacer()
+                            Text(bodyweight > 0 ? MeasurementKind.weight.format(bodyweight, unit) : "Not set")
+                                .font(.system(size: TypeScale.size(16)).monospacedDigit()).foregroundStyle(Theme.ash)
+                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.ash)
+                        }
+                        .foregroundStyle(Theme.chalk)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 54)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressable)
+                }
+
+                RowGroup(title: "Logging", footer: "RPE adds a column for how hard each set felt (10 = nothing left). The bar weight is used by the plate and warm-up calculators.") {
+                    ValueRow(title: "Default rest", icon: "timer", value: defaultRest == 0 ? "Off" : Durations.clock(defaultRest)) {
+                        overlay.choose("Default rest timer", subtitle: "For exercises you add from now on.",
+                                       options: ExerciseLogSection.restChoices, selected: defaultRest, layout: .grid(columns: 5)) { defaultRest = $0 }
+                    }
+                    PlainRow {
+                        Toggle(isOn: $rpeEnabled) {
+                            Label { Text("Track RPE").font(.system(size: TypeScale.size(16), weight: .medium)) } icon: {
+                                Image(systemName: "gauge.with.dots.needle.67percent").frame(width: 30)
+                            }
+                            .labelStyle(SettingsLabelStyle())
+                        }
+                        .toggleStyle(.lift)
+                    }
+                    ValueRow(title: "Barbell", icon: "circle.grid.2x1",
+                             value: PlateMath.bars(for: unit).first { abs($0.kg - PlateMath.bar(for: unit)) < 0.01 }?.label ?? "") {
+                        overlay.choose("Barbell", options: PlateMath.bars(for: unit).map { Choice($0.kg, $0.label) },
+                                       selected: PlateMath.bar(for: unit)) { barWeight = $0 }
+                    }
+                }
+
+                if HealthSync.shared.isAvailable {
+                    RowGroup(title: "Apple Health", footer: "Saves finished workouts and the weigh-ins you log here, and reads body weight from other apps and smart scales.") {
+                        PlainRow {
+                            Toggle(isOn: Binding(get: { healthEnabled }, set: setHealth)) {
+                                Label { Text("Sync with Apple Health").font(.system(size: TypeScale.size(16), weight: .medium)) } icon: {
+                                    Image(systemName: "heart.fill").frame(width: 30)
+                                }
+                                .labelStyle(SettingsLabelStyle())
+                            }
+                            .toggleStyle(.lift)
+                        }
+                    }
+                }
+
+                DataTransferSection()
+
+                RowGroup(title: "Library") {
+                    ValueRow(title: "Exercises", icon: "figure.strengthtraining.traditional", value: "\(catalog.exercises.count)", showsChevron: false) {}
+                        .allowsHitTesting(false)
+                    ValueRow(title: "Animations", icon: "cube", value: "Real-time 3D", showsChevron: false) {}
+                        .allowsHitTesting(false)
+                }
+
+                #if DEBUG
+                RowGroup(title: "Developer") {
+                    ValueRow(title: "Add sample history", icon: "wand.and.stars", value: "", showsChevron: false) {
+                        SampleData.insert(into: context, catalog: catalog)
+                        overlay.toast("Added six weeks of sample workouts")
+                    }
+                }
+                #endif
+
+                Button("Delete all data") { confirmReset() }
+                    .buttonStyle(PrimaryButtonStyle(fill: Theme.Plate.red.opacity(0.16), text: Theme.Plate.red))
             }
-            DataTransferSection()
-            Section("Library") {
-                LabeledContent("Exercises", value: "\(catalog.exercises.count)")
-                LabeledContent("Animations", value: "Real-time 3D, drawn on device")
-            }
-            #if DEBUG
-            Section("Developer") {
-                Button("Add sample history") { SampleData.insert(into: context, catalog: catalog) }
-            }
-            #endif
-            Section {
-                Button("Delete All Data", role: .destructive) { confirmReset = true }
-            }
+            .padding(16)
+            .padding(.bottom, 24)
         }
+        .background(Theme.ink)
         .navigationTitle("Settings")
-        .alert("Add past workouts to Health?", isPresented: Binding(get: { offerBackfill > 0 }, set: { if !$0 { offerBackfill = 0 } })) {
-            Button("Not Now", role: .cancel) {}
-            Button("Add \(offerBackfill)") {
-                Task {
-                    let saved = await HealthSync.shared.backfill(context: context)
-                    healthMessage = "Added \(saved) workout\(saved == 1 ? "" : "s") to Apple Health."
-                }
-            }
-        } message: {
-            Text("You have \(offerBackfill) finished workout\(offerBackfill == 1 ? "" : "s") that aren't in Apple Health yet.")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func confirmReset() {
+        overlay.confirm("Delete all your data?", message: "Every workout, routine, measurement, photo and custom exercise. This can't be undone.",
+                        confirm: "Delete everything", destructive: true) {
+            session.discard()
+            try? context.delete(model: Workout.self)
+            try? context.delete(model: Routine.self)
+            try? context.delete(model: BodyMeasurement.self)
+            try? context.delete(model: ProgressPhoto.self)
+            try? context.delete(model: CustomExercise.self)
+            UserDefaults.standard.removeObject(forKey: BodyWeight.key)
+            UserDefaults.standard.removeObject(forKey: RoutineFolders.key)
+            context.saveOrLog()
+            catalog.reloadCustom(from: context)
+            overlay.toast("All data deleted", icon: "trash")
         }
-        .alert(healthMessage ?? "", isPresented: Binding(get: { healthMessage != nil }, set: { if !$0 { healthMessage = nil } })) {
-            Button("OK") {}
+    }
+}
+
+/// Icon column plus title, matching ValueRow.
+struct SettingsLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon.font(.system(size: TypeScale.size(15), weight: .semibold))
+            configuration.title
         }
-        .scrollDismissesKeyboard(.interactively)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { dismissKeyboard() }
-            }
-        }
-        .alert("Delete all your data?", isPresented: $confirmReset) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete Everything", role: .destructive) {
-                session.discard()
-                try? context.delete(model: Workout.self)
-                try? context.delete(model: Routine.self)
-                try? context.delete(model: BodyMeasurement.self)
-                try? context.delete(model: ProgressPhoto.self)
-                try? context.delete(model: CustomExercise.self)
-                UserDefaults.standard.removeObject(forKey: BodyWeight.key)
-                UserDefaults.standard.removeObject(forKey: RoutineFolders.key)
-                context.saveOrLog()
-                catalog.reloadCustom(from: context)
-            }
-        } message: {
-            Text("This can't be undone.")
-        }
+        .foregroundStyle(Theme.chalk)
     }
 }
 
@@ -241,13 +300,21 @@ extension SettingsView {
         }
         Task {
             guard await HealthSync.shared.requestAuthorization() else {
-                healthMessage = "Apple Health isn't available right now."
+                overlay.toast("Apple Health isn't available right now", icon: "exclamationmark")
                 return
             }
             healthEnabled = true
             await HealthSync.shared.importBodyWeights(context: context)
             let pending = (try? context.fetchCount(FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt != nil && $0.healthID == nil }))) ?? 0
-            offerBackfill = pending
+            guard pending > 0 else { return }
+            overlay.confirm("Add past workouts to Health?",
+                            message: "You have \(pending) finished workout\(pending == 1 ? "" : "s") that aren't in Apple Health yet.",
+                            confirm: "Add \(pending)", cancel: "Not now") {
+                Task {
+                    let saved = await HealthSync.shared.backfill(context: context)
+                    overlay.toast("Added \(saved) workout\(saved == 1 ? "" : "s") to Apple Health", icon: "heart.fill")
+                }
+            }
         }
     }
 }

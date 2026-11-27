@@ -39,7 +39,12 @@ enum ArmTarget: Sendable {
 struct PoseParams: Sendable {
     var hips: SIMD3<Float>
     var torso: Float
+    /// Extra forward bend of the upper back over the lower back, at the spine joint (a crunch's curl).
+    var spine: Float = 0
     var head: Float
+    /// Each shoulder blade's move from rest: x up (a shrug; negative pulls down), y forward
+    /// (spreading the blades, as at the top of a push-up; negative squeezes them together). Metres.
+    var scapulae: [SIMD2<Float>] = [.zero, .zero]
     var ankles: [SIMD3<Float>]
     var toes: [SIMD3<Float>]
     var kneePoles: [SIMD3<Float>]
@@ -53,8 +58,10 @@ struct PoseParams: Sendable {
         var out = a
         out.hips = m(a.hips, b.hips)
         out.torso = StickAuthoring.mix(a.torso, b.torso, t)
+        out.spine = StickAuthoring.mix(a.spine, b.spine, t)
         out.head = StickAuthoring.mix(a.head, b.head, t)
         for i in 0..<2 {
+            out.scapulae[i] = a.scapulae[i] + (b.scapulae[i] - a.scapulae[i]) * t
             out.ankles[i] = m(a.ankles[i], b.ankles[i])
             out.toes[i] = m(a.toes[i], b.toes[i])
             out.kneePoles[i] = m(a.kneePoles[i], b.kneePoles[i])
@@ -80,7 +87,10 @@ struct PoseParams: Sendable {
 struct PoseState {
     var hips: SIMD3<Float> = [0, 0.925, 0]
     var torso: Float = 2
+    var spine: Float = 0
     var head: Float = 0
+    var scapula: SIMD2<Float> = .zero
+    var scapulaR: SIMD2<Float>?
     var ankle: SIMD3<Float> = [0.125, 0.08, 0]
     var toe: SIMD3<Float>?
     var ankleR: SIMD3<Float>?
@@ -93,6 +103,9 @@ struct PoseState {
     mutating func apply(_ s: PoseSpec, name: String) throws {
         if let v = s.hips { hips = v.value }
         if let v = s.torso { torso = v }
+        if let v = s.spine { spine = v }
+        if let v = s.scapula { scapula = try Self.scapula(v, pose: name) }
+        if let v = s.scapulaR { scapulaR = try Self.scapula(v, pose: name) }
         if let v = s.head { head = v }
         if let v = s.ankle { ankle = v.value; toe = nil }
         if let v = s.toe { toe = v.value }
@@ -121,6 +134,14 @@ struct PoseState {
         }
     }
 
+    private static func scapula(_ v: [Float], pose: String) throws -> SIMD2<Float> {
+        guard v.count == 2 else { throw GeneratorError.invalid("pose \"\(pose)\": scapula is [up, forward] in metres") }
+        guard (-0.03...0.07).contains(v[0]), (-0.05...0.06).contains(v[1]) else {
+            throw GeneratorError.invalid("pose \"\(pose)\": scapula \(v) is beyond what shoulder blades can move (up -0.03…0.07, forward -0.05…0.06)")
+        }
+        return SIMD2(v[0], v[1])
+    }
+
     static func defaultToe(ankle: SIMD3<Float>, sign: Float) -> SIMD3<Float> {
         ankle + simd_normalize(SIMD3<Float>(sign * 0.04, -0.04, 0.13)) * Body.foot
     }
@@ -139,7 +160,9 @@ struct PoseState {
         return PoseParams(
             hips: hips,
             torso: torso * .pi / 180,
+            spine: spine * .pi / 180,
             head: head * .pi / 180,
+            scapulae: [scapula, scapulaR ?? scapula],
             ankles: [ankle, ankleRight],
             toes: [toeLeft, toeRight],
             kneePoles: [knees, mirror(knees)],
@@ -159,18 +182,22 @@ enum Solver {
     }
 
     static func solve(_ p: PoseParams) -> Result {
-        let frame = TorsoFrame(pitch: p.torso)
+        // The lower back pitches by `torso`; the upper back (and everything on it) bends a further `spine`.
+        let lower = TorsoFrame(pitch: p.torso)
+        let frame = TorsoFrame(pitch: p.torso + p.spine)
         var joints = [SIMD3<Float>](repeating: .zero, count: Joint.allCases.count)
         func set(_ j: Joint, _ v: SIMD3<Float>) { joints[j.rawValue] = v }
         var shortfalls: [(String, Float)] = []
 
-        let pelvis = p.hips + frame.up * Body.pelvisAboveHips
-        let chest = pelvis + frame.up * Body.pelvisToChest
+        let pelvis = p.hips + lower.up * Body.pelvisAboveHips
+        let spine = pelvis + lower.up * (Body.pelvisToChest * Joint.spineFraction)
+        let chest = spine + frame.up * (Body.pelvisToChest * (1 - Joint.spineFraction))
         let neck = chest + frame.up * Body.chestToNeck
         set(.pelvis, pelvis)
+        set(.spine, spine)
         set(.chest, chest)
         set(.neck, neck)
-        set(.head, neck + TorsoFrame(pitch: p.torso + p.head).up * Body.neckToHead)
+        set(.head, neck + TorsoFrame(pitch: p.torso + p.spine + p.head).up * Body.neckToHead)
 
         let legs: [(Joint, Joint, Joint, Joint)] = [(.hipL, .kneeL, .ankleL, .toeL), (.hipR, .kneeR, .ankleR, .toeR)]
         let arms: [(Joint, Joint, Joint)] = [(.shoulderL, .elbowL, .wristL), (.shoulderR, .elbowR, .wristR)]
@@ -191,7 +218,11 @@ enum Solver {
             set(toeJ, p.toes[i] + (ankle - target))
 
             let (shoulderJ, elbowJ, wristJ) = arms[i]
-            let shoulder = chest + frame.up * Body.chestToShoulders + frame.x * (sign * Body.shoulderHalfWidth)
+            // Shoulder blades glide over the rib cage: up and down, and forward around it (which also
+            // brings the shoulder in a little) or back together.
+            let blade = p.scapulae[i]
+            let width = Body.shoulderHalfWidth - 0.3 * max(blade.y, 0)
+            let shoulder = chest + frame.up * (Body.chestToShoulders + blade.x) + frame.x * (sign * width) + frame.forward * blade.y
             set(shoulderJ, shoulder)
             switch p.arms[i] {
             case let .fk(dir, bend, toward):

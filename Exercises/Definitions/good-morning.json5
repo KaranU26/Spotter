@@ -26,9 +26,9 @@
     },
     bottom: {
       extends: "top",
-      hips: [0, 0.86, -0.22],        // hips back, knees bend only a little more
+      hips: [0, 0.86, -0.29],        // hips well back so the bar stays over the feet; knees barely bend more
       torso: 78,
-      head: -35,
+      head: -20,
     },
   },
 

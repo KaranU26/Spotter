@@ -1,39 +1,43 @@
 // Dumbbell step-up onto a 45 cm box. The left foot stays on the box the whole rep;
 // the right foot (ankleR override) follows it up and steps back down.
+// The start leans the chest over the box foot so the working leg does the lifting, not a push off the
+// floor; the top is fully upright with hips and knee extended.
 {
   name: "Dumbbell Step-Up",
+  camera: { yaw: 70 },   // reads better from the side
   equipment: "dumbbell",
   muscle: "quadriceps",
   secondary: ["glutes", "hamstrings", "calves"],
   instructions: [
     "Hold a dumbbell in each hand and place one foot flat on a box.",
-    "Lean slightly forward and drive through the top foot to stand up on the box.",
-    "Bring the other foot up beside it and stand tall.",
-    "Step back down with the same foot and repeat."
+    "Lean slightly forward and drive through the whole top foot to stand up, without pushing off the floor.",
+    "Stand tall on the box with hips and knee fully extended, other foot beside it.",
+    "Step back down under control with the same foot and repeat."
   ],
-  duration: 3.0,
+  duration: 3.1,
+  thumbnail: 0.75,
   props: [{ dumbbells: { axis: [0, 0, 1] } }, { plyoBox: { height: 0.45, z: 0.40 } }],  // box top 0.45, z 0.175–0.625
 
   poses: {
     start: {
-      hips: [0, 0.88, -0.10],
-      torso: 12,
+      hips: [0, 0.90, -0.04],
+      torso: 18,                     // chest over the box foot
       ankle: [0.12, 0.53, 0.36],     // left foot flat on the box
       knees: [0.1, 0, 1],
-      ankleR: [-0.12, 0.08, -0.05],  // right foot on the floor
+      ankleR: [-0.12, 0.08, -0.10],  // right foot on the floor
       arm: { dir: [0.12, -1, 0], bend: 5 },
     },
-    // Halfway up: right foot lifted high enough (y 0.58) to clear the box edge on its way over.
+    // Halfway up: right foot lifted high enough (y 0.60) to clear the box edge on its way over.
     drive: {
       extends: "start",
       hips: [0, 1.20, 0.18],
-      torso: 16,
-      ankleR: [-0.12, 0.58, 0.02],
+      torso: 14,
+      ankleR: [-0.12, 0.60, -0.04],
     },
     top: {
       extends: "start",
-      hips: [0, 1.365, 0.36],        // standing on the box
-      torso: 2,
+      hips: [0, 1.375, 0.36],        // standing tall on the box
+      torso: 1,
       ankleR: [-0.12, 0.53, 0.36],
     },
   },
@@ -42,9 +46,9 @@
     { at: 0, pose: "start" },
     { at: 0.30, pose: "start" },
     { at: 0.85, pose: "drive", ease: "in" },
-    { at: 1.30, pose: "top", ease: "out" },
-    { at: 1.55, pose: "top" },
-    { at: 2.05, pose: "drive", ease: "in" },
-    { at: 2.65, pose: "start", ease: "out" },
+    { at: 1.35, pose: "top", ease: "out" },
+    { at: 1.60, pose: "top" },
+    { at: 2.20, pose: "drive", ease: "in" },
+    { at: 2.80, pose: "start", ease: "out" },
   ],
 }

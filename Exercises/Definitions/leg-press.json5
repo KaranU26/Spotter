@@ -9,11 +9,12 @@
   secondary: ["glutes", "hamstrings"],
   instructions: [
     "Sit back in the seat and place your feet hip-width on the sled.",
-    "Release the safeties and lower the sled until your knees reach 90 degrees.",
-    "Press through your whole foot back to almost straight legs.",
-    "Keep your lower back flat against the pad throughout."
+    "Release the safeties and lower the sled under control until your knees reach about 90 degrees.",
+    "Press through your whole foot back to almost straight legs, without locking your knees.",
+    "Keep your hips and lower back flat against the pad throughout."
   ],
-  duration: 2.7,
+  duration: 3.0,
+  thumbnail: 1.65,
   props: [
     { box: { center: [0, 0.025, 0.22], size: [0.70, 0.05, 1.74], color: "frame" } },   // base
     { box: { center: [0, 0.405, 0.02], size: [0.44, 0.07, 0.36], color: "pad" } },     // seat, top at 0.44
@@ -44,8 +45,8 @@
       hips: [0, 0.55, 0],
       torso: -45,                  // reclined on the 45° pad
       head: 15,                    // eyes on the knees
-      ankle: [0.14, 1.116, 0.566], // 0.80 from the hip along d: legs nearly straight, knees soft
-      toe: [0.16, 1.236, 0.502],   // ankle + 0.13·p + 0.04·d: foot flat on the plate
+      ankle: [0.14, 1.140, 0.590], // 0.835 from the hip along d: legs nearly straight (~160°), not locked
+      toe: [0.16, 1.260, 0.526],   // ankle + 0.13·p + 0.04·d: foot flat on the plate
       knees: [0.25, 0.7, -0.7],    // knees fold up towards the chest
       hand: { world: [0.30, 0.56, 0.0] },   // gripping the seat handles
       elbows: [1, -0.3, 0],
@@ -59,9 +60,9 @@
 
   timeline: [
     { at: 0, pose: "top" },
-    { at: 0.3, pose: "top" },
-    { at: 1.4, pose: "bottom" },
-    { at: 1.55, pose: "bottom" },
-    { at: 2.4, pose: "top" },
+    { at: 0.30, pose: "top" },
+    { at: 1.60, pose: "bottom" },
+    { at: 1.75, pose: "bottom" },
+    { at: 2.70, pose: "top" },
   ],
 }

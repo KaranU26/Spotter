@@ -4,10 +4,15 @@ import SwiftUI
 
 struct ExerciseDetailView: View {
     let initial: ExerciseInfo
+    /// The Start button, off inside the logger and the exercise picker.
+    let showsStart: Bool
 
-    init(info: ExerciseInfo) {
+    init(info: ExerciseInfo, showsStart: Bool = true) {
         initial = info
+        self.showsStart = showsStart
     }
+
+    @Environment(WorkoutSession.self) private var session
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +23,7 @@ struct ExerciseDetailView: View {
     @State private var fullScreen = false
     @State private var speed: Float = 1
     @State private var editingCustom: CustomExercise?
-    @State private var confirmDelete = false
+    @Environment(\.overlay) private var overlay
 
     /// Latest version, so edits to a custom exercise show straight away.
     private var info: ExerciseInfo { catalog[initial.id] ?? initial }
@@ -35,10 +40,8 @@ struct ExerciseDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 animationCard
                 header
-                Picker("Page", selection: $page) {
-                    ForEach(Page.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
+                MusclesWorkedCard(info: info)
+                SegmentedTabs(options: Page.allCases.map { ($0, $0.rawValue) }, selection: $page)
 
                 switch page {
                 case .summary: summary
@@ -47,36 +50,42 @@ struct ExerciseDetailView: View {
                 }
             }
             .padding(16)
+            .padding(.bottom, showsStart ? 70 : 0)
         }
-        .background(Theme.background)
+        .background(Theme.ink)
+        .safeAreaInset(edge: .bottom) {
+            if showsStart {
+                Button {
+                    startWithThis()
+                } label: {
+                    Label(session.isActive ? "Add to workout" : "Start workout", systemImage: session.isActive ? "plus" : "play.fill")
+                }
+                .buttonStyle(.primaryLarge)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
+            }
+        }
         .navigationTitle(info.name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { sessions = Stats.sessions(of: info.id, in: context) }
         .toolbar {
+            // The big heading under the stage already names it.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
             if info.isCustom {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Edit Exercise", systemImage: "pencil") { editingCustom = customExercise }
-                        Button("Delete Exercise", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    Button {
+                        overlay.menu(info.name, subtitle: "Custom exercise", [
+                            [.action("Edit exercise", icon: "pencil", subtitle: "Name, muscles, animation") { editingCustom = customExercise }],
+                            [.action("Delete exercise", icon: "trash", destructive: true) { confirmDelete() }],
+                        ])
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Label("More", systemImage: "ellipsis")
                     }
                 }
             }
         }
         .sheet(item: $editingCustom) { custom in
-            CustomExerciseEditor(existing: custom)
-        }
-        .alert("Delete \(info.name)?", isPresented: $confirmDelete) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete Exercise", role: .destructive) {
-                if let custom = customExercise { context.delete(custom) }
-                context.saveOrLog()
-                catalog.reloadCustom(from: context)
-                dismiss()
-            }
-        } message: {
-            Text("Workouts that used it keep their sets, listed as a deleted exercise.")
+            CustomExerciseEditor(existing: custom).overlayHost()
         }
         .fullScreenCover(isPresented: $fullScreen) {
             ZStack(alignment: .topTrailing) {
@@ -93,10 +102,21 @@ struct ExerciseDetailView: View {
         }
     }
 
+    private func confirmDelete() {
+        overlay.confirm("Delete \(info.name)?", message: "Workouts that used it keep their sets, listed as a deleted exercise.",
+                        confirm: "Delete exercise", destructive: true) {
+            if let custom = customExercise { context.delete(custom) }
+            context.saveOrLog()
+            catalog.reloadCustom(from: context)
+            dismiss()
+        }
+    }
+
     private var animationCard: some View {
         ExerciseAnimationView(info: info, speed: speed)
-            .frame(height: 300)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .frame(height: 360)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous).strokeBorder(Theme.rule.opacity(0.6)))
             .overlay(alignment: .topTrailing) {
                 Button {
                     fullScreen = true
@@ -107,38 +127,82 @@ struct ExerciseDetailView: View {
                 .padding(10)
             }
             .overlay(alignment: .bottomTrailing) {
-                Menu {
-                    Picker("Speed", selection: $speed) {
-                        Text("0.25×").tag(Float(0.25))
-                        Text("0.5×").tag(Float(0.5))
-                        Text("1×").tag(Float(1))
-                    }
-                } label: {
-                    Text(speed == 1 ? "1×" : speed == 0.5 ? "0.5×" : "0.25×")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glass)
-                .padding(10)
+                SegmentedTabs(options: [(Float(0.25), "¼×"), (Float(0.5), "½×"), (Float(1), "1×")], selection: $speed, compact: true)
+                    .frame(width: 138)
+                    .padding(12)
+                    .accessibilityLabel("Playback speed")
             }
             .overlay(alignment: .bottomLeading) {
                 Label("Drag to rotate", systemImage: "rotate.3d")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.5))
-                    .padding(14)
+                    .font(.system(size: TypeScale.size(12), weight: .medium))
+                    .foregroundStyle(Theme.ash)
+                    .padding(16)
             }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(info.name).font(.title2.bold())
-            HStack(spacing: 6) {
-                TagLabel(text: info.equipmentName)
-                TagLabel(text: info.muscleName, highlighted: true)
-                ForEach(info.secondary.prefix(3), id: \.self) { TagLabel(text: Muscles.name($0)) }
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(info.name).font(.display(28, .heavy)).foregroundStyle(Theme.chalk)
+                Text(blurb)
+                    .font(.system(size: TypeScale.size(15)))
+                    .foregroundStyle(Theme.ash)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                fact("Works", info.muscleName, icon: "figure.strengthtraining.traditional")
+                fact("Equipment", info.equipmentName, icon: "dumbbell.fill")
+                fact(bestFact.label, bestFact.value, icon: "trophy.fill")
             }
         }
+    }
+
+    /// "Works your chest, with help from your triceps and shoulders."
+    private var blurb: String {
+        let helpers = info.secondary.prefix(3).map { Muscles.name($0).lowercased() }
+        let main = "Works your \(info.muscleName.lowercased())"
+        guard !helpers.isEmpty else { return main + "." }
+        let list = helpers.count == 1 ? helpers[0] : helpers.dropLast().joined(separator: ", ") + " and " + helpers.last!
+        return "\(main), with help from your \(list)."
+    }
+
+    private var bestFact: (label: String, value: String) {
+        let records = ExerciseRecords(sets: sessions.flatMap(\.sets))
+        switch info.tracking {
+        case .weightReps, .weightedReps:
+            return ("Best", records.heaviest.map(unit.format) ?? "Not yet")
+        case .reps, .assistedReps:
+            return ("Most reps", records.mostReps.map(String.init) ?? "Not yet")
+        case .duration:
+            return ("Longest", records.longestHold.map { Durations.clock($0) } ?? "Not yet")
+        case .distanceDuration:
+            return ("Longest", records.longestDistance.map { "\(WeightUnit.format(unit.fromMetres($0))) \(unit.distanceUnit)" } ?? "Not yet")
+        }
+    }
+
+    /// Black icon disc, a small label and a bold value.
+    private func fact(_ label: String, _ value: String, icon: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 34, height: 34)
+                .background(Theme.chalk, in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label).font(.system(size: TypeScale.size(12), weight: .medium)).foregroundStyle(Theme.ash)
+                Text(value).font(.display(15, .bold)).foregroundStyle(Theme.chalk).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Starts a workout with this exercise, or adds it to the one in progress.
+    private func startWithThis() {
+        if !session.isActive { session.startEmpty() }
+        session.editor?.add([info])
+        session.isExpanded = true
     }
 
     // MARK: Summary
@@ -147,7 +211,7 @@ struct ExerciseDetailView: View {
     private var summary: some View {
         let records = ExerciseRecords(sets: sessions.flatMap(\.sets))
         Card {
-            Text("Personal records").font(.headline)
+            Text("Personal records").font(.display(17, .bold))
             if sessions.isEmpty {
                 Text("Log this exercise to start tracking records.")
                     .font(.subheadline)
@@ -189,14 +253,6 @@ struct ExerciseDetailView: View {
             ExerciseProgressChart(sessions: sessions, tracking: info.tracking)
         }
 
-        Card {
-            Text("Muscles").font(.headline)
-            LabeledContent("Primary", value: info.muscleName)
-            if !info.secondary.isEmpty {
-                LabeledContent("Secondary", value: info.secondary.map(Muscles.name).joined(separator: ", "))
-            }
-            LabeledContent("Equipment", value: info.equipmentName)
-        }
     }
 
     // MARK: History
@@ -210,7 +266,7 @@ struct ExerciseDetailView: View {
             ForEach(sessions) { session in
                 Card {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(session.workout.name).font(.headline)
+                        Text(session.workout.name).font(.display(16, .bold))
                         Text(session.date.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -219,7 +275,7 @@ struct ExerciseDetailView: View {
                         HStack {
                             Text(set.kind.badge ?? "\(i + 1)")
                                 .font(.subheadline.monospacedDigit().weight(.semibold))
-                                .foregroundStyle(set.kind == .normal ? Color.secondary : Theme.gold)
+                                .foregroundStyle(set.kind == .normal ? Theme.ash : SetText.color(set.kind))
                                 .frame(width: 24, alignment: .leading)
                             Text(SetText.describe(set, tracking: info.tracking, unit: unit, withRPE: true))
                                 .font(.subheadline.monospacedDigit())
@@ -247,11 +303,14 @@ struct ExerciseDetailView: View {
             ForEach(Array(info.instructions.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("\(i + 1)")
-                        .font(.subheadline.bold())
-                        .frame(width: 24, height: 24)
-                        .background(Theme.accent.opacity(0.2), in: Circle())
-                        .foregroundStyle(Theme.accent)
+                        .font(.number(13, .heavy))
+                        .frame(width: 26, height: 26)
+                        .background(Theme.steel, in: Circle())
+                        .foregroundStyle(Theme.chalk)
                     Text(step)
+                        .font(.system(size: TypeScale.size(16)))
+                        .foregroundStyle(Theme.chalk.opacity(0.9))
+                        .lineSpacing(3)
                 }
             }
         }
@@ -276,7 +335,7 @@ enum SetText {
             base = Durations.clock(set.seconds ?? 0)
         case .distanceDuration:
             let distance = WeightUnit.format(unit.fromMetres(set.distance ?? 0))
-            base = "\(distance) \(unit.distanceUnit) · \(Durations.clock(set.seconds ?? 0))"
+            base = "\(distance) \(unit.distanceUnit) in \(Durations.clock(set.seconds ?? 0))"
         }
         if withRPE, let rpe = set.rpe { return "\(base) @ \(WeightUnit.format(rpe))" }
         return base
@@ -284,10 +343,10 @@ enum SetText {
 
     static func color(_ kind: SetKind) -> Color {
         switch kind {
-        case .normal: .primary
-        case .warmup: Theme.gold
-        case .drop: .purple
-        case .failure: .red
+        case .normal: Theme.chalk
+        case .warmup: Theme.ash
+        case .drop: Theme.Plate.blue
+        case .failure: Theme.Plate.red
         }
     }
 }

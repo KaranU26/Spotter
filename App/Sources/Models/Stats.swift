@@ -89,6 +89,51 @@ enum Stats {
         return records
     }
 
+    /// Exercises that set a new best (by `newRecords`' rules) in any of `workouts`, worked out in one pass over
+    /// `history` (all finished workouts) with no database fetches: cheap enough to run while drawing a view.
+    static func improvedExercises(in workouts: [Workout], history: [Workout]) -> Set<String> {
+        let wanted = Set(workouts.map(\.persistentModelID))
+        guard !wanted.isEmpty else { return [] }
+        struct Best { var heaviest = 0.0, oneRepMax = 0.0, setVolume = 0.0, reps = 0, hold = 0 }
+        var best: [String: Best] = [:]
+        var improved: Set<String> = []
+        let ordered = history.filter(\.isFinished).sorted { $0.startedAt < $1.startedAt }
+        var i = 0
+        while i < ordered.count {
+            // Workouts that started at the same moment only count as "earlier" for later ones.
+            var j = i
+            while j < ordered.count, ordered[j].startedAt == ordered[i].startedAt { j += 1 }
+            let group = ordered[i..<j]
+            for workout in group where wanted.contains(workout.persistentModelID) {
+                for entry in workout.exercises {
+                    guard let old = best[entry.exerciseID] else { continue }   // first time isn't a record
+                    let now = ExerciseRecords(sets: entry.sets)
+                    func beats(_ new: Double?, _ old: Double) -> Bool { (new ?? 0) > old + 0.0001 }
+                    if beats(now.heaviest, old.heaviest) || beats(now.bestOneRepMax, old.oneRepMax)
+                        || beats(now.bestSetVolume, old.setVolume)
+                        || (now.heaviest == nil && (beats(now.mostReps.map(Double.init), Double(old.reps))
+                                                    || beats(now.longestHold.map(Double.init), Double(old.hold)))) {
+                        improved.insert(entry.exerciseID)
+                    }
+                }
+            }
+            for workout in group {
+                for entry in workout.exercises where entry.sets.contains(where: \.completed) {
+                    let r = ExerciseRecords(sets: entry.sets)
+                    var b = best[entry.exerciseID] ?? Best()
+                    b.heaviest = max(b.heaviest, r.heaviest ?? 0)
+                    b.oneRepMax = max(b.oneRepMax, r.bestOneRepMax ?? 0)
+                    b.setVolume = max(b.setVolume, r.bestSetVolume ?? 0)
+                    b.reps = max(b.reps, r.mostReps ?? 0)
+                    b.hold = max(b.hold, r.longestHold ?? 0)
+                    best[entry.exerciseID] = b
+                }
+            }
+            i = j
+        }
+        return improved
+    }
+
     struct Week: Identifiable {
         let start: Date
         var volume: Double = 0

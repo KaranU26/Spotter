@@ -17,24 +17,27 @@
 
   poses: {
     hang: {
-      // Shoulders 0.54 below and 0.16 inside the hands: arms just short of locked.
-      hips: [0, 1.255, 0.02],
+      // Shoulders 0.53 below and 0.12 inside the hands: arms just short of locked.
+      // Dead hang: blades elevated and rotated up, so the body hangs 3 cm lower.
+      hips: [0, 1.225, 0.02],
+      scapula: [0.03, 0],
       torso: -3,
       head: 0,
-      ankle: [0.07, 0.45, -0.13],   // knees slightly bent, feet a little behind
-      toe: [0.07, 0.36, -0.03],     // toes pointing down
+      ankle: [0.07, 0.42, -0.13],   // knees slightly bent, feet a little behind
+      toe: [0.07, 0.33, -0.03],     // toes pointing down
       knees: [0, -0.2, 1],
-      hand: { world: [0.35, 2.25, 0] },
+      hand: { world: [0.31, 2.25, 0] },
       elbows: [1, -1, 0],           // elbows flare out and down
     },
     top: {
       extends: "hang",
-      // Head centre ~5 cm above the bar and 17 cm behind it, so the chin clears it.
-      hips: [0, 1.63, -0.03],
+      // Head centre ~10 cm above the bar and 19 cm behind it, so the chin clears it.
+      hips: [0, 1.68, -0.03],
       torso: -12,                   // slight lean back, chest towards the bar
+      scapula: [-0.02, -0.03],      // blades pulled down and back
       head: -8,
-      ankle: [0.07, 0.83, -0.20],
-      toe: [0.07, 0.74, -0.10],
+      ankle: [0.07, 0.88, -0.20],
+      toe: [0.07, 0.79, -0.10],
     },
   },
 

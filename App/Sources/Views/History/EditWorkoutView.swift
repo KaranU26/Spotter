@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// Fix a finished workout: name, notes, date and length, and every exercise and set.
 /// Changes stay unsaved (autosave paused) until Save; Cancel rolls them back.
@@ -10,7 +11,8 @@ struct EditWorkoutView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var editor: WorkoutEditor?
     @State private var minutes: Double?
-    @State private var confirmCancel = false
+    @Environment(\.overlay) private var overlay
+    @State private var keypad = KeypadController()
 
     var body: some View {
         NavigationStack {
@@ -36,28 +38,46 @@ struct EditWorkoutView: View {
         }) {
             Section {
                 TextField("Workout name", text: $workout.name)
-                    .font(.title3.bold())
-                DatePicker("Started", selection: $workout.startedAt)
+                    .font(.display(22, .heavy))
+                    .foregroundStyle(Theme.chalk)
+                    .padding(.vertical, 6)
+                DateRow(title: "Started", date: $workout.startedAt, includesTime: true)
+                    .listRowInsets(EdgeInsets())
                 HStack {
-                    Text("Duration")
+                    Text("Duration").font(.system(size: TypeScale.size(16), weight: .medium)).foregroundStyle(Theme.chalk)
                     Spacer()
                     NumberField(value: $minutes, placeholder: "0", decimals: false)
                         .frame(width: 80)
-                    Text("min").foregroundStyle(.secondary)
+                    Text("min").foregroundStyle(Theme.ash)
                 }
                 TextField("Notes", text: $workout.notes, axis: .vertical)
+                    .foregroundStyle(Theme.chalk)
             } footer: {
-                Text("Unticked sets are removed when you save.")
+                Text("Unticked sets are removed when you save.").foregroundStyle(Theme.ash)
             }
         } footer: {
             EmptyView()
+        }
+        .environment(\.keypad, keypad)
+        .safeAreaInset(edge: .bottom) {
+            KeypadPanel(controller: keypad)
+                .transition(.move(edge: .bottom))
+                .animation(Motion.snappy, value: keypad.active == nil)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keypad.close()
         }
         .navigationTitle("Edit Workout")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") {
-                    if context.hasChanges { confirmCancel = true } else { dismiss() }
+                    guard context.hasChanges else { return dismiss() }
+                    overlay.confirm("Discard your changes?", message: "The workout goes back to how it was.",
+                                    confirm: "Discard changes", destructive: true, cancel: "Keep editing") {
+                        context.rollback()
+                        dismiss()
+                    }
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -78,13 +98,6 @@ struct EditWorkoutView: View {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { dismissKeyboard() }
-            }
-        }
-        .alert("Discard your changes?", isPresented: $confirmCancel) {
-            Button("Keep Editing", role: .cancel) {}
-            Button("Discard Changes", role: .destructive) {
-                context.rollback()
-                dismiss()
             }
         }
     }

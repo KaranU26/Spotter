@@ -15,6 +15,7 @@
   props: [
     { dumbbell: { hand: "right", axis: [0, 0, 1] } },   // neutral grip: handle runs front to back
     { flatBench: { z: -0.08, length: 1.3 } },           // pad top 0.44, spans z -0.73 … 0.57
+    { flatHands: { hand: "left", fingers: [0.1, 0, 1] } },  // bracing hand flat on the pad, fingers forward
   ],
 
   poses: {
@@ -28,13 +29,16 @@
       ankleR: [-0.32, 0.08, 0.12],  // right foot planted beside the bench
       toeR: [-0.36, 0.04, 0.25],
       knees: [0, -1, 1],            // left knee down onto the pad, right knee forward
+      // Left (support) blade stays neutral; the rowing blade lets forward for a stretch at the bottom.
+      scapulaR: [0, 0.03],
       hand: { world: [0.08, 0.495, 0.47] },   // left hand flat on the pad under the shoulder
-      handR: { world: [-0.30, 0.49, 0.47] },  // right arm hanging straight
+      handR: { world: [-0.29, 0.465, 0.47] }, // right arm hanging straight below the reaching shoulder
       elbows: [0.15, -0.3, -1],     // elbows travel back towards the hips
     },
     up: {
       extends: "down",
-      handR: { world: [-0.32, 0.84, 0.20] },  // dumbbell beside the lower ribs, outside the torso
+      scapulaR: [0, -0.035],        // rowing blade squeezed back towards the spine, no shrug
+      handR: { world: [-0.32, 0.84, 0.10] },  // dumbbell up to the hip, just outside the torso
     },
   },
 

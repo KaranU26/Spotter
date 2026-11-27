@@ -1,12 +1,49 @@
-// Dips on an assisted machine or with a band.
+// Dips on an assisted machine: kneeling on the pad, thighs straight down and shins level behind.
+// The pad rides with the knees as the counterweight helps. Upper body as in dips.json5: shoulders
+// pressed down at the top, upper arms about level at the bottom, elbows tracking back.
 {
   name: "Assisted Dips",
-  reuses: "dips",
   equipment: "machine",
+  muscle: "triceps",
+  secondary: ["chest", "shoulders"],
   tracking: "assistedReps",
   instructions: [
-    "Set the assistance weight and kneel on the pad.",
-    "Lower until your upper arms are about parallel to the floor.",
-    "Press back up to straight arms.",
+    "Set the assistance weight, grip the dip handles and kneel on the pad with straight arms.",
+    "Keep your shoulders down, lean forward slightly and lower slowly, elbows tracking back.",
+    "Stop when your upper arms are about parallel to the floor.",
+    "Press back up to straight arms. Less assistance over time is progress.",
+  ],
+  duration: 3.2,
+  thumbnail: 2.0,
+  props: [{ dipBars: { height: 1.05, width: 0.55 } }, { assistMachine: { z: -0.85 } }],
+
+  poses: {
+    top: {
+      hips: [0, 1.157, -0.08],
+      torso: 10,
+      ankle: [0.09, 0.73, -0.50],
+      toe: [0.09, 0.703, -0.637],
+      knees: [0.1, -1, 1],
+      scapula: [-0.02, 0],
+      hand: { world: [0.275, 1.06, 0] },
+      elbows: [0.2, 0, -1],
+    },
+    bottom: {
+      extends: "top",
+      hips: [0, 0.874, -0.02],
+      torso: 25,
+      head: 10,
+      scapula: [0, -0.02],
+      ankle: [0.09, 0.447, -0.44],
+      toe: [0.09, 0.42, -0.577],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "top" },
+    { at: 0.3, pose: "top" },
+    { at: 1.9, pose: "bottom" },
+    { at: 2.05, pose: "bottom" },
+    { at: 2.95, pose: "top" },
   ],
 }

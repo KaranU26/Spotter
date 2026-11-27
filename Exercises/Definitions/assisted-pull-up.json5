@@ -1,12 +1,51 @@
-// Pull-up on an assisted machine or with a band. Log the assistance; less assistance is progress.
+// Pull-up on an assisted machine: kneeling on the pad, thighs hanging straight down and shins level
+// behind. The pad rides up with the knees as the machine's counterweight helps lift the body.
+// The upper body moves exactly as in pull-up.json5: dead hang with blades up, chin over the bar
+// with blades down and back.
 {
   name: "Assisted Pull-Up",
-  reuses: "pull-up",
   equipment: "machine",
+  muscle: "lats",
+  secondary: ["biceps", "upper_back", "forearms"],
   tracking: "assistedReps",
   instructions: [
-    "Set the assistance weight and kneel or stand on the platform.",
-    "Grip the handles a little wider than your shoulders.",
-    "Pull your chin over the bar, then lower with control.",
+    "Set the assistance weight, then kneel on the pad with both knees.",
+    "Grip the handles a little wider than your shoulders and hang with straight arms.",
+    "Pull your shoulder blades down and drive your elbows towards your hips until your chin is over the bar.",
+    "Lower slowly to straight arms. Less assistance over time is progress.",
+  ],
+  duration: 2.8,
+  props: [{ pullupBar: { height: 2.25 } }, { assistMachine: { z: -0.85 } }],
+
+  poses: {
+    hang: {
+      hips: [0, 1.225, 0.02],
+      scapula: [0.03, 0],
+      torso: -3,
+      head: 0,
+      // Kneeling: thigh straight down (0.43), shin level behind (0.42), top of the foot pointing back.
+      ankle: [0.07, 0.80, -0.40],
+      toe: [0.07, 0.773, -0.537],
+      knees: [0, -1, 1],
+      hand: { world: [0.31, 2.25, 0] },
+      elbows: [1, -1, 0],
+    },
+    top: {
+      extends: "hang",
+      hips: [0, 1.68, -0.03],
+      torso: -12,
+      scapula: [-0.02, -0.03],
+      head: -8,
+      ankle: [0.07, 1.255, -0.45],
+      toe: [0.07, 1.228, -0.587],
+    },
+  },
+
+  timeline: [
+    { at: 0, pose: "hang" },
+    { at: 0.3, pose: "hang" },
+    { at: 1.2, pose: "top" },
+    { at: 1.45, pose: "top" },
+    { at: 2.5, pose: "hang" },
   ],
 }

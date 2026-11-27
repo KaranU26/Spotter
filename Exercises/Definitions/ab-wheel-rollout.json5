@@ -7,10 +7,11 @@
   secondary: ["shoulders", "lats", "lower_back"],
   tracking: "reps",
   instructions: [
-    "Kneel on the floor holding the ab wheel under your shoulders.",
-    "Brace your abs and roll the wheel forward, letting your hips follow.",
-    "Go as far as you can while keeping your back flat.",
-    "Pull the wheel back towards your knees using your abs."
+    "Kneel on the floor holding the ab wheel under your shoulders, arms straight.",
+    "Brace your abs and tuck your hips slightly, then roll the wheel forward as your hips follow.",
+    "Go only as far as you can without your hips sagging or your lower back arching.",
+    "Pull the wheel back towards your knees using your abs, keeping your arms straight."
+
   ],
   duration: 3.0,
   props: [
@@ -25,7 +26,7 @@
     tall: {
       hips: [0, 0.505, -0.05],      // thighs upright: knee joint ends up 0.08 off the floor
       torso: 75,
-      head: -15,
+      head: -5,                     // neutral neck: eyes on the floor
       ankle: [0.1, 0.08, -0.44],    // shins flat on the floor behind the knees
       toe: [0.1, 0.04, -0.57],      // tops of the feet down
       knees: [0, -1, 0.3],          // knees on the floor
@@ -38,14 +39,14 @@
       extends: "tall",
       hips: [0, 0.495, 0.128],
       torso: 76,
-      head: -18,
+      head: -6,
       hand: { world: [0.13, 0.09, 0.71] },
     },
     twoThirds: {
       extends: "tall",
       hips: [0, 0.401, 0.281],
       torso: 77,
-      head: -22,
+      head: -8,
       hand: { world: [0.13, 0.09, 1.02] },
     },
     long: {
@@ -53,7 +54,7 @@
       // Body nearly flat: hips 0.22 up and forward of the knees, arms reaching overhead.
       hips: [0, 0.25, 0.375],
       torso: 78,
-      head: -25,
+      head: -10,
       hand: { world: [0.13, 0.09, 1.32] },
     },
   },

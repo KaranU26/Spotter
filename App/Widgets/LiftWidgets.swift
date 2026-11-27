@@ -11,7 +11,8 @@ struct LiftWidgetsBundle: WidgetBundle {
     }
 }
 
-let accent = Color(red: 0.18, green: 0.49, blue: 0.98)
+/// Plate yellow, matching the app's Theme.signal.
+let accent = Color(red: 1.0, green: 0.78, blue: 0.17)
 
 /// The workout in progress on the Lock Screen and in the Dynamic Island:
 /// elapsed time, current exercise, and a countdown while resting.

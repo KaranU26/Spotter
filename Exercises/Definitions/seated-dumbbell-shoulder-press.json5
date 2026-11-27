@@ -6,12 +6,13 @@
   muscle: "shoulders",
   secondary: ["triceps"],
   instructions: [
-    "Sit upright against the bench with a dumbbell in each hand at shoulder height.",
-    "Keep your palms forward and your back against the pad.",
-    "Press the dumbbells overhead until your arms are straight.",
-    "Lower them back to shoulder height under control."
+    "Sit upright with your back against the bench, dumbbells at ear height, palms forward.",
+    "Keep your elbows under your wrists and slightly in front of your body.",
+    "Press up and slightly in until your arms are straight, without clanking the dumbbells.",
+    "Lower slowly back to ear height."
   ],
-  duration: 2.6,
+  duration: 3.2,
+  thumbnail: 1.35,
   props: [{ dumbbells: { axis: [1, 0, 0] } }, { uprightBench: { z: 0 } }],
 
   poses: {
@@ -20,20 +21,30 @@
       torso: 0,
       ankle: [0.20, 0.08, 0.42],
       knees: [0.2, 0.5, 1],
-      hand: { world: [0.42, 1.14, -0.02] },   // beside the ears, forearms upright
-      elbows: [1, -0.6, 0],
+      scapula: [0, 0],             // neutral at the bottom
+      hand: { world: [0.42, 1.14, 0.0] },     // beside the ears, forearms upright
+      elbows: [1, -0.6, 0.35],     // elbows out and a little forward (scapular plane), not flared straight back
     },
     top: {
       extends: "bottom",
-      hand: { world: [0.22, 1.57, -0.03] },   // arms straight, dumbbells nearly touching
+      scapula: [0.025, 0],         // blades rotate up and rise at lockout
+      hand: { world: [0.20, 1.61, -0.03] },   // arms straight, dumbbells close but not touching
+    },
+    // Halfway: still straight up over the elbows; the hands only come in near the top.
+    mid: {
+      extends: "bottom",
+      scapula: [0.008, 0],
+      hand: { world: [0.39, 1.38, -0.01] },
     },
   },
 
   timeline: [
     { at: 0, pose: "bottom" },
     { at: 0.3, pose: "bottom" },
-    { at: 1.2, pose: "top" },
+    { at: 0.75, pose: "mid", ease: "in" },
+    { at: 1.2, pose: "top", ease: "out" },
     { at: 1.45, pose: "top" },
-    { at: 2.35, pose: "bottom" },
+    { at: 2.25, pose: "mid", ease: "in" },     // slow, controlled lowering
+    { at: 3.0, pose: "bottom", ease: "out" },
   ],
 }

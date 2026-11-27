@@ -29,14 +29,14 @@
       extends: "top",
       hips: [0, 0.86, -0.18],
       torso: 42,
-      head: -15,
+      head: -10,
       hand: { world: [0.17, 0.74, 0.15] },
     },
     bottom: {
       extends: "top",
       hips: [0, 0.80, -0.33],
       torso: 80,
-      head: -35,
+      head: -20,
       hand: { world: [0.17, 0.35, 0.13] },  // mid-shin, in front of the shins
     },
   },

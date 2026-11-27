@@ -1,5 +1,5 @@
 // Machine hack squat. The back rests on a pad inclined 70° (torso -20) that slides with the body on
-// rails parallel to it; shoulder pads sit on top of the shoulders. The hips travel 0.30 straight down
+// rails parallel to it; shoulder pads sit on top of the shoulders. The hips travel 0.42 straight down
 // the rail (along -u, u = [0, .940, -.342]) while the feet stay on an angled platform.
 {
   name: "Hack Squat (Machine)",
@@ -9,10 +9,11 @@
   instructions: [
     "Stand on the platform with your back flat on the pad and shoulders under the pads.",
     "Place your feet shoulder-width, then release the safety handles.",
-    "Bend your knees and lower until your thighs are about parallel to the platform.",
-    "Drive through your feet back to the top without locking your knees."
+    "Lower under control until your thighs are at least parallel to the floor, back flat on the pad.",
+    "Drive through your whole foot back to the top, stopping just short of locking your knees."
   ],
-  duration: 2.8,
+  duration: 3.0,
+  thumbnail: 1.7,
   props: [
     { box: { center: [0, 0.025, -0.15], size: [0.70, 0.05, 1.30], color: "frame" } },   // base
     // Foot platform tilted 15° up towards the toes, on a low block.
@@ -37,10 +38,10 @@
 
   poses: {
     top: {
-      hips: [0, 0.98, 0],
+      hips: [0, 0.999, -0.007],    // 2 cm up the rail from the old top: knees ~160°, not locked
       torso: -20,                  // back on the 70° pad
       head: 10,
-      ankle: [0.15, 0.22, 0.30],   // on the platform, 0.82 from the hip: knees soft
+      ankle: [0.15, 0.22, 0.30],   // on the platform
       toe: [0.17, 0.215, 0.436],   // foot flat on the 15° platform
       knees: [0.25, 0, 1],
       hand: { chest: [0.29, 0.06, 0.12] },   // handles just in front of the shoulder pads
@@ -48,15 +49,15 @@
     },
     bottom: {
       extends: "top",
-      hips: [0, 0.698, 0.103],     // 0.30 down the rail: top - 0.30·u
+      hips: [0, 0.604, 0.137],     // 0.42 down the rail: thighs level with the floor
     },
   },
 
   timeline: [
     { at: 0, pose: "top" },
-    { at: 0.3, pose: "top" },
-    { at: 1.45, pose: "bottom" },
-    { at: 1.6, pose: "bottom" },
-    { at: 2.5, pose: "top" },
+    { at: 0.30, pose: "top" },
+    { at: 1.60, pose: "bottom" },
+    { at: 1.80, pose: "bottom" },
+    { at: 2.75, pose: "top" },
   ],
 }

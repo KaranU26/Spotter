@@ -11,44 +11,68 @@
     "Brace your abs and raise your straight legs to hip height or higher.",
     "Pause, then lower slowly without swinging."
   ],
-  duration: 3.0,
+  duration: 3.2,
   props: [{ pullupBar: { height: 2.25 } }],
 
   poses: {
     hang: {
-      hips: [0, 1.255, 0.02],
+      hips: [0, 1.270, 0.02],
       torso: -3,
-      ankle: [0.1, 0.43, 0.04],     // legs straight down (0.83 from the hips)
-      toe: [0.1, 0.32, 0.12],       // toes pointed
+      ankle: [0.1, 0.425, 0.042],     // legs straight down (0.845 from the hips: knees all but locked)
+      toe: [0.1, 0.310, 0.121],       // toes pointed
       knees: [0, 1, 1],
+      // Active hang: blades pulled down a little (not hanging loose from the ears), which lifts the
+      // whole body 1.5 cm on straight arms.
+      scapula: [-0.015, 0],
       hand: { world: [0.35, 2.25, 0] },
       elbows: [1, -1, 0],
     },
-    // Halfway, so the ankles travel on an arc instead of a straight line (which would fold the knees).
+    // Three keys along the arc (22.5°, 45°, 67.5°) so the ankles swing on a circle around the hips
+    // instead of cutting the chord, which would fold the knees. Hips tuck forward gradually.
+    q1: {
+      extends: "hang",
+      hips: [0, 1.274, 0.034],
+      torso: -5,
+      ankle: [0.1, 0.493, 0.357],
+      toe: [0.1, 0.414, 0.473],
+    },
     half: {
       extends: "hang",
-      hips: [0, 1.26, 0.05],
-      torso: -8,
-      ankle: [0.1, 0.68, 0.64],
-      toe: [0.1, 0.62, 0.77],
+      hips: [0, 1.277, 0.049],
+      torso: -7,
+      ankle: [0.1, 0.679, 0.647],
+      toe: [0.1, 0.650, 0.783],
+    },
+    q3: {
+      extends: "hang",
+      hips: [0, 1.281, 0.063],
+      torso: -9,
+      ankle: [0.1, 0.958, 0.844],
+      toe: [0.1, 0.983, 0.981],
     },
     top: {
       extends: "hang",
       // Pelvis tucks: hips forward, torso leans back, shoulders stay under the bar.
-      hips: [0, 1.27, 0.08],
+      hips: [0, 1.285, 0.08],
       torso: -12,
-      ankle: [0.1, 1.33, 0.91],     // slightly above hip height
-      toe: [0.1, 1.40, 1.03],
+      ankle: [0.1, 1.344, 0.923],     // legs a touch above horizontal
+      toe: [0.1, 1.428, 1.035],
     },
   },
 
+  // Ease in to the first arc key and out of the last, linear between, with the eased segments
+  // twice as long so the speed stays continuous. Lowering is slower than raising.
   timeline: [
     { at: 0, pose: "hang" },
-    { at: 0.3, pose: "hang" },
-    { at: 0.8, pose: "half", ease: "in" },
-    { at: 1.3, pose: "top", ease: "out" },
-    { at: 1.6, pose: "top" },
-    { at: 2.2, pose: "half", ease: "in" },
-    { at: 2.8, pose: "hang", ease: "out" },
+    { at: 0.30, pose: "hang" },
+    { at: 0.667, pose: "q1", ease: "in" },
+    { at: 0.85, pose: "half", ease: "linear" },
+    { at: 1.033, pose: "q3", ease: "linear" },
+    { at: 1.40, pose: "top", ease: "out" },
+    { at: 1.70, pose: "top" },
+    { at: 2.133, pose: "q3", ease: "in" },
+    { at: 2.35, pose: "half", ease: "linear" },
+    { at: 2.567, pose: "q1", ease: "linear" },
+    { at: 3.00, pose: "hang", ease: "out" },
   ],
 }

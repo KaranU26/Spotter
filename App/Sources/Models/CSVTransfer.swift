@@ -121,7 +121,7 @@ enum WorkoutExporter {
     @MainActor
     static func file(_ workouts: [Workout], catalog: ExerciseCatalog) throws -> URL {
         let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
-        let name = "Lift workouts \(day).csv"
+        let name = "Spotter workouts \(day).csv"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         try csv(workouts, catalog: catalog).write(to: url, atomically: true, encoding: .utf8)
         return url
@@ -158,7 +158,7 @@ struct ImportedWorkout: Equatable {
 
 enum ImportSource: String {
     case strong = "Strong"
-    case hevy = "Hevy or Lift"
+    case hevy = "Hevy or Spotter"
 }
 
 struct ImportResult {

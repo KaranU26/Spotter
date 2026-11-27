@@ -22,12 +22,16 @@ final class WorkoutSession {
     private var restTask: Task<Void, Never>?
     /// Exercise of the most recently ticked set, shown on the Lock Screen.
     private var currentExercise = ""
+    /// The routine this workout was started from and its previous `lastStartedAt`, so discarding the workout
+    /// doesn't count as having done the routine (which would also skip it in the "up next" rotation).
+    private var startedRoutine: (routine: Routine, previous: Date?)?
 
     private let context: ModelContext
     private let catalog: ExerciseCatalog
     private let activity = WorkoutActivity()
 
     init(context: ModelContext, catalog: ExerciseCatalog) {
+        UNUserNotificationCenter.current().delegate = RestNotificationDelegate.shared
         self.context = context
         self.catalog = catalog
         let open = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil }, sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
@@ -57,6 +61,7 @@ final class WorkoutSession {
             if entry.sets.isEmpty { entry.sets = [WorkoutSet(order: 0)] }
             workout.exercises.append(entry)
         }
+        startedRoutine = (routine, routine.lastStartedAt)
         routine.lastStartedAt = .now
         begin(workout)
     }
@@ -81,6 +86,7 @@ final class WorkoutSession {
         context.saveOrLog()
         attach(workout)
         isExpanded = true
+        Haptics.start()
         updateIdleTimer()
         currentExercise = workout.orderedExercises.first.map { catalog.name($0.exerciseID) } ?? ""
         activity.start(workout: workout, state: activityState)
@@ -180,7 +186,9 @@ final class WorkoutSession {
         restTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
             guard !Task.isCancelled, let self else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.restOver()
+            // The haptic alone misses anyone not holding the phone; VoiceOver users hear it.
+            UIAccessibility.post(notification: .announcement, argument: "Rest over. Time for your next set.")
             self.restEnd = nil
             self.updateActivity()
         }
@@ -202,6 +210,18 @@ final class WorkoutSession {
     }
 
     // MARK: Finishing
+
+    /// The first set still to do, in workout order.
+    var upNext: (entry: WorkoutExercise, set: WorkoutSet, number: Int)? {
+        guard let workout else { return nil }
+        for entry in workout.orderedExercises {
+            let sets = entry.orderedSets
+            if let i = sets.firstIndex(where: { !$0.completed }) {
+                return (entry, sets[i], sets.prefix(i).filter { $0.kind != .warmup }.count + 1)
+            }
+        }
+        return nil
+    }
 
     var hasCompletedSets: Bool { !(workout?.completedSets.isEmpty ?? true) }
 
@@ -226,12 +246,14 @@ final class WorkoutSession {
 
     func discard() {
         guard let workout else { return }
+        if let started = startedRoutine { started.routine.lastStartedAt = started.previous }
         context.delete(workout)
         context.saveOrLog()
         close()
     }
 
     private func close() {
+        startedRoutine = nil
         restTask?.cancel()
         restEnd = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
@@ -244,5 +266,16 @@ final class WorkoutSession {
 
     private func updateIdleTimer() {
         UIApplication.shared.isIdleTimerDisabled = workout != nil
+    }
+}
+
+/// Lets the rest-over notification play its sound while the app is open, so someone who put the phone down on
+/// the bench still hears it. No banner: the rest bar already shows it on screen.
+nonisolated final class RestNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
+    static let shared = RestNotificationDelegate()
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        notification.request.identifier == "rest" ? [.sound] : [.banner, .sound]
     }
 }

@@ -1,6 +1,6 @@
 [
   {
-    "bytes" : 2649,
+    "bytes" : 2793,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 3,
@@ -8,10 +8,10 @@
     "file" : "ab-wheel-rollout.stk",
     "id" : "ab-wheel-rollout",
     "instructions" : [
-      "Kneel on the floor holding the ab wheel under your shoulders.",
-      "Brace your abs and roll the wheel forward, letting your hips follow.",
-      "Go as far as you can while keeping your back flat.",
-      "Pull the wheel back towards your knees using your abs."
+      "Kneel on the floor holding the ab wheel under your shoulders, arms straight.",
+      "Brace your abs and tuck your hips slightly, then roll the wheel forward as your hips follow.",
+      "Go only as far as you can without your hips sagging or your lower back arching.",
+      "Pull the wheel back towards your knees using your abs, keeping your arms straight."
     ],
     "muscle" : "abdominals",
     "name" : "Ab Wheel Rollout",
@@ -24,17 +24,18 @@
     "tracking" : "reps"
   },
   {
-    "bytes" : 0,
+    "bytes" : 3011,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "machine",
-    "file" : "dips.stk",
+    "file" : "assisted-dips.stk",
     "id" : "assisted-dips",
     "instructions" : [
-      "Set the assistance weight and kneel on the pad.",
-      "Lower until your upper arms are about parallel to the floor.",
-      "Press back up to straight arms."
+      "Set the assistance weight, grip the dip handles and kneel on the pad with straight arms.",
+      "Keep your shoulders down, lean forward slightly and lower slowly, elbows tracking back.",
+      "Stop when your upper arms are about parallel to the floor.",
+      "Press back up to straight arms. Less assistance over time is progress."
     ],
     "muscle" : "triceps",
     "name" : "Assisted Dips",
@@ -42,21 +43,22 @@
       "chest",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "assistedReps"
   },
   {
-    "bytes" : 0,
+    "bytes" : 2963,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.8,
     "equipment" : "machine",
-    "file" : "pull-up.stk",
+    "file" : "assisted-pull-up.stk",
     "id" : "assisted-pull-up",
     "instructions" : [
-      "Set the assistance weight and kneel or stand on the platform.",
-      "Grip the handles a little wider than your shoulders.",
-      "Pull your chin over the bar, then lower with control."
+      "Set the assistance weight, then kneel on the pad with both knees.",
+      "Grip the handles a little wider than your shoulders and hang with straight arms.",
+      "Pull your shoulder blades down and drive your elbows towards your hips until your chin is over the bar.",
+      "Lower slowly to straight arms. Less assistance over time is progress."
     ],
     "muscle" : "lats",
     "name" : "Assisted Pull-Up",
@@ -69,7 +71,7 @@
     "tracking" : "assistedReps"
   },
   {
-    "bytes" : 2740,
+    "bytes" : 2884,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 3,
@@ -92,18 +94,18 @@
     "tracking" : "reps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3,
     "equipment" : "barbell",
     "file" : "back-squat.stk",
     "id" : "back-squat",
     "instructions" : [
       "Rest the bar on your upper back, hands just outside your shoulders.",
-      "Brace, then sit down and back, knees tracking over your toes.",
-      "Go to just below parallel, keeping your chest up.",
-      "Drive up through mid-foot to standing."
+      "Brace, then bend hips and knees together, knees tracking over your toes.",
+      "Lower under control until your thighs are at least parallel, chest up and back flat.",
+      "Drive up through your whole foot, keeping the bar over mid-foot."
     ],
     "muscle" : "quadriceps",
     "name" : "Barbell Back Squat",
@@ -112,14 +114,14 @@
       "hamstrings",
       "lower_back"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.7,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "barbell",
     "file" : "barbell-curl.stk",
     "id" : "barbell-curl",
@@ -133,22 +135,22 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2704,
-    "cameraPitch" : 0.20071286,
-    "cameraYaw" : 1.3962632,
-    "duration" : 2.6,
+    "bytes" : 2848,
+    "cameraPitch" : 0.41887903,
+    "cameraYaw" : 0.52359873,
+    "duration" : 2.8,
     "equipment" : "barbell",
     "file" : "barbell-hip-thrust.stk",
     "id" : "barbell-hip-thrust",
     "instructions" : [
       "Sit with your upper back against a bench and the bar across your hips.",
-      "Plant your feet about hip width apart, shins vertical at the top.",
-      "Drive through your heels until your hips are level with your shoulders.",
-      "Squeeze your glutes at the top, then lower under control."
+      "Plant your feet about hip width apart so your shins are vertical at the top.",
+      "Tuck your chin and drive through your heels until your hips are fully extended and your torso is level.",
+      "Squeeze your glutes without arching your lower back, then lower under control."
     ],
     "muscle" : "glutes",
     "name" : "Barbell Hip Thrust",
@@ -156,11 +158,11 @@
       "hamstrings",
       "quadriceps"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.3,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.6,
@@ -184,7 +186,7 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.4,
@@ -206,18 +208,18 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2704,
+    "bytes" : 2848,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "barbell",
     "file" : "bench-press.stk",
     "id" : "bench-press",
     "instructions" : [
-      "Lie on the bench with your eyes under the bar and feet planted.",
-      "Grip slightly wider than shoulders and unrack with straight arms.",
-      "Lower the bar to your lower chest, elbows about 45 degrees out.",
-      "Press back up to straight arms."
+      "Lie on the bench with your eyes under the bar, feet flat and butt down.",
+      "Grip a little wider than your shoulders and unrack the bar over your shoulders.",
+      "Lower slowly to your lower chest, elbows 45-60 degrees from your sides, forearms vertical.",
+      "Touch lightly, then press back up until the bar is over your shoulders."
     ],
     "muscle" : "chest",
     "name" : "Bench Press",
@@ -225,22 +227,22 @@
       "triceps",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2603,
+    "bytes" : 2747,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "bodyweight",
     "file" : "bodyweight-squat.stk",
     "id" : "bodyweight-squat",
     "instructions" : [
       "Stand with feet shoulder width apart, toes slightly out.",
-      "Sit down and back, raising your arms in front of you for balance.",
-      "Go to just below parallel, chest up and knees over your toes.",
-      "Drive up through your heels to standing, arms back down."
+      "Bend hips and knees together, raising your arms in front of you for balance.",
+      "Lower to at least parallel, chest up and knees tracking over your toes.",
+      "Drive up through your whole foot to standing, arms back down."
     ],
     "muscle" : "quadriceps",
     "name" : "Bodyweight Squat",
@@ -248,22 +250,22 @@
       "glutes",
       "hamstrings"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.55,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2629,
+    "bytes" : 2773,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.1344639,
-    "duration" : 2.8,
+    "duration" : 3,
     "equipment" : "dumbbell",
     "file" : "bulgarian-split-squat.stk",
     "id" : "bulgarian-split-squat",
     "instructions" : [
       "Hold a dumbbell in each hand and rest your back foot on a bench behind you.",
       "Stand tall with your front foot far enough forward to sink straight down.",
-      "Lower until your back knee nearly touches the floor, front knee over the toes.",
-      "Drive through the front heel to stand back up."
+      "Lower under control until your back knee is just off the floor, front knee tracking over your toes.",
+      "Drive through your whole front foot to stand back up."
     ],
     "muscle" : "quadriceps",
     "name" : "Bulgarian Split Squat",
@@ -272,36 +274,36 @@
       "hamstrings",
       "adductors"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.7,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2949,
+    "bytes" : 3093,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3.2,
     "equipment" : "cable",
     "file" : "cable-crossover.stk",
     "id" : "cable-crossover",
     "instructions" : [
-      "Stand between two high pulleys with a handle in each hand and lean forward slightly.",
-      "With a soft bend in your elbows, sweep your hands down and together.",
-      "Squeeze your chest with your hands in front of your hips.",
-      "Let your arms open back up under control."
+      "Stand between two high pulleys, one foot forward, and lean forward slightly.",
+      "Keep a slight bend in your elbows and lock it in for the whole rep.",
+      "Sweep your hands down and together in front of your lower chest and squeeze.",
+      "Let your arms open back out slowly until you feel a stretch across your chest."
     ],
     "muscle" : "chest",
     "name" : "Cable Crossover",
     "secondary" : [
       "shoulders"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.35,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2792,
+    "bytes" : 2936,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.7453291,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "cable",
     "file" : "cable-curl.stk",
     "id" : "cable-curl",
@@ -315,21 +317,21 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2776,
+    "bytes" : 2920,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "cable",
     "file" : "cable-lateral-raise.stk",
     "id" : "cable-lateral-raise",
     "instructions" : [
       "Stand side-on to a low pulley and take the handle in your far hand, cable across your body.",
-      "With a slight bend in your elbow, raise your arm out to the side.",
-      "Stop at shoulder height, leading with the elbow.",
+      "With a slight, fixed bend in your elbow, raise your arm out to the side, leading with the elbow.",
+      "Stop at shoulder height, keeping your torso still.",
       "Lower slowly back in front of your hips."
     ],
     "muscle" : "shoulders",
@@ -337,11 +339,11 @@
     "secondary" : [
       "traps"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.3,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2683,
+    "bytes" : 2827,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.8,
@@ -364,18 +366,18 @@
     "tracking" : "reps"
   },
   {
-    "bytes" : 2704,
+    "bytes" : 2848,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "barbell",
     "file" : "close-grip-bench-press.stk",
     "id" : "close-grip-bench-press",
     "instructions" : [
-      "Lie on the bench and grip the bar with your hands just inside shoulder width.",
+      "Lie on the bench, feet flat, and grip the bar about shoulder-width apart.",
       "Unrack and hold the bar over your shoulders with straight arms.",
-      "Lower it to your lower chest, elbows tucked close to your sides.",
-      "Press back up to straight arms."
+      "Lower slowly to your lower chest, elbows tucked close to your sides.",
+      "Touch lightly, then press back up until the bar is over your shoulders."
     ],
     "muscle" : "triceps",
     "name" : "Close-Grip Bench Press",
@@ -383,14 +385,14 @@
       "chest",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2704,
+    "bytes" : 2848,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "dumbbell",
     "file" : "concentration-curl.stk",
     "id" : "concentration-curl",
@@ -405,44 +407,44 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2603,
+    "bytes" : 2747,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3962632,
-    "duration" : 2.4,
+    "duration" : 2.6,
     "equipment" : "bodyweight",
     "file" : "crunch.stk",
     "id" : "crunch",
     "instructions" : [
       "Lie on your back with knees bent and feet flat on the floor.",
-      "Rest your hands lightly behind your head, elbows wide.",
-      "Curl your shoulders off the floor by tightening your abs.",
-      "Pause at the top, then lower slowly."
+      "Rest your fingertips lightly behind your head, elbows wide; don't pull on your neck.",
+      "Tighten your abs to curl your shoulder blades off the floor, keeping your lower back down.",
+      "Keep a fist's space between chin and chest; pause at the top, then lower slowly."
     ],
     "muscle" : "abdominals",
     "name" : "Crunch",
     "secondary" : [
 
     ],
-    "thumbnail" : 1.08,
+    "thumbnail" : 1.1,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 3.2,
+    "duration" : 3.4,
     "equipment" : "barbell",
     "file" : "deadlift.stk",
     "id" : "deadlift",
     "instructions" : [
       "Stand with the bar over mid-foot, hands just outside your legs.",
-      "Hinge down, bend your knees until your shins touch the bar, back flat.",
-      "Push the floor away and keep the bar against your legs as you stand.",
-      "Lock out with hips through, then lower the same way."
+      "Hinge down and bend your knees until your shins touch the bar; chest up, back flat, shoulders just in front of the bar.",
+      "Brace, push the floor away and keep the bar against your legs as you stand tall, without leaning back.",
+      "Lower by pushing your hips back first, then bend your knees once the bar passes them."
     ],
     "muscle" : "hamstrings",
     "name" : "Deadlift",
@@ -452,22 +454,22 @@
       "traps",
       "forearms"
     ],
-    "thumbnail" : 1.4399999,
+    "thumbnail" : 0.2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2731,
+    "bytes" : 2875,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "bodyweight",
     "file" : "dips.stk",
     "id" : "dips",
     "instructions" : [
-      "Support yourself on the bars with straight arms, knees bent and feet behind you.",
-      "Lean forward slightly and bend your elbows to lower your body.",
+      "Support yourself on the bars with straight arms, shoulders down, knees bent and feet behind you.",
+      "Lean forward slightly and lower slowly, elbows tracking back, not out.",
       "Stop when your upper arms are about parallel to the floor.",
-      "Press back up to straight arms."
+      "Press back up to straight arms without shrugging your shoulders."
     ],
     "muscle" : "triceps",
     "name" : "Dips",
@@ -475,22 +477,22 @@
       "chest",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2709,
+    "bytes" : 2853,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "dumbbell",
     "file" : "dumbbell-bench-press.stk",
     "id" : "dumbbell-bench-press",
     "instructions" : [
-      "Lie on the bench with a dumbbell in each hand and feet planted.",
-      "Press the dumbbells up over your chest, palms facing your feet.",
-      "Lower them out and down until you feel a stretch across your chest.",
-      "Press back up, bringing the dumbbells close at the top."
+      "Lie on the bench with a dumbbell in each hand and your feet flat on the floor.",
+      "Press the dumbbells up over your shoulders, palms facing your feet.",
+      "Lower slowly to the sides of your chest, elbows 45-60 degrees from your sides, forearms vertical.",
+      "Press back up, bringing the dumbbells close together at the top without clanking."
     ],
     "muscle" : "chest",
     "name" : "Dumbbell Bench Press",
@@ -498,14 +500,14 @@
       "triceps",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "dumbbell",
     "file" : "dumbbell-curl.stk",
     "id" : "dumbbell-curl",
@@ -519,33 +521,33 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2709,
+    "bytes" : 2853,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3.2,
     "equipment" : "dumbbell",
     "file" : "dumbbell-fly.stk",
     "id" : "dumbbell-fly",
     "instructions" : [
-      "Lie on the bench holding dumbbells over your chest, palms facing each other.",
-      "With a slight bend in your elbows, open your arms wide in an arc.",
-      "Stop when your elbows reach shoulder height and you feel a stretch.",
-      "Squeeze your chest to bring the dumbbells back together."
+      "Lie on the bench, feet flat, dumbbells over your chest with palms facing each other.",
+      "Keep a slight bend in your elbows and lock it in for the whole rep.",
+      "Slowly open your arms in a wide arc until your hands are about level with your chest.",
+      "Squeeze your chest to bring the dumbbells back together over your chest."
     ],
     "muscle" : "chest",
     "name" : "Dumbbell Fly",
     "secondary" : [
       "shoulders"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 3,
@@ -569,7 +571,7 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2704,
+    "bytes" : 2856,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.6,
@@ -592,7 +594,7 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2791,
+    "bytes" : 2935,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.7453291,
     "duration" : 2.8,
@@ -602,7 +604,7 @@
     "instructions" : [
       "Set the pulley at head height and hold the rope ends with your palms facing in.",
       "Step back until your arms are straight in front of you.",
-      "Pull the rope towards your face, elbows high and wide, pulling the ends apart.",
+      "Pull the rope towards your face, elbows high and wide, until your hands are beside your ears.",
       "Pause, then let your arms extend under control."
     ],
     "muscle" : "shoulders",
@@ -615,17 +617,17 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "dumbbell",
     "file" : "front-raise.stk",
     "id" : "front-raise",
     "instructions" : [
-      "Stand tall with the dumbbells in front of your thighs, palms facing you.",
-      "Keep your arms nearly straight and raise the weights in front of you.",
-      "Stop at eye level, without leaning back.",
+      "Stand tall with the dumbbells in front of your thighs, palms facing you, abs braced.",
+      "With a slight bend in your elbows, raise the weights in front of you.",
+      "Stop at shoulder height, without leaning back or swinging.",
       "Lower slowly to your thighs."
     ],
     "muscle" : "shoulders",
@@ -633,22 +635,22 @@
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.3,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2768,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3,
     "equipment" : "barbell",
     "file" : "front-squat.stk",
     "id" : "front-squat",
     "instructions" : [
-      "Rack the bar on the front of your shoulders, fingertips under it and elbows high.",
+      "Rack the bar on the front of your shoulders, fingertips under it and elbows up.",
       "Brace and sit straight down between your heels, chest tall.",
-      "Keep your elbows up as you reach just below parallel.",
-      "Drive up through mid-foot to standing."
+      "Keep your elbows up as you lower to at least parallel.",
+      "Drive up through your whole foot to standing."
     ],
     "muscle" : "quadriceps",
     "name" : "Barbell Front Squat",
@@ -657,14 +659,14 @@
       "upper_back",
       "abdominals"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.7,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2603,
+    "bytes" : 2747,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3962632,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "bodyweight",
     "file" : "glute-bridge.stk",
     "id" : "glute-bridge",
@@ -672,7 +674,7 @@
       "Lie on your back with knees bent and feet flat, hip width apart.",
       "Rest your arms on the floor at your sides.",
       "Drive through your heels and lift your hips until your body is straight from knees to shoulders.",
-      "Squeeze your glutes, then lower slowly."
+      "Squeeze your glutes without arching your lower back, then lower slowly."
     ],
     "muscle" : "glutes",
     "name" : "Glute Bridge",
@@ -680,22 +682,22 @@
       "hamstrings",
       "lower_back"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.3,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2606,
+    "bytes" : 2829,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3,
     "equipment" : "kettlebell",
     "file" : "goblet-squat.stk",
     "id" : "goblet-squat",
     "instructions" : [
-      "Hold a kettlebell by the horns against your chest, elbows down.",
+      "Hold a kettlebell by the horns close to your chest, elbows down.",
       "Stand with feet a little wider than hips, toes slightly out.",
-      "Sit down between your heels, elbows brushing the inside of your knees.",
-      "Drive up through mid-foot to standing, chest tall."
+      "Sit down between your heels to at least parallel, chest tall and elbows inside your knees.",
+      "Drive up through your whole foot to standing."
     ],
     "muscle" : "quadriceps",
     "name" : "Goblet Squat",
@@ -704,11 +706,11 @@
       "adductors",
       "abdominals"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.7,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.8,
@@ -731,18 +733,18 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2858,
+    "bytes" : 3002,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3,
     "equipment" : "machine",
     "file" : "hack-squat.stk",
     "id" : "hack-squat",
     "instructions" : [
       "Stand on the platform with your back flat on the pad and shoulders under the pads.",
       "Place your feet shoulder-width, then release the safety handles.",
-      "Bend your knees and lower until your thighs are about parallel to the platform.",
-      "Drive through your feet back to the top without locking your knees."
+      "Lower under control until your thighs are at least parallel to the floor, back flat on the pad.",
+      "Drive through your whole foot back to the top, stopping just short of locking your knees."
     ],
     "muscle" : "quadriceps",
     "name" : "Hack Squat (Machine)",
@@ -750,14 +752,14 @@
       "glutes",
       "hamstrings"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.7,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "dumbbell",
     "file" : "hammer-curl.stk",
     "id" : "hammer-curl",
@@ -771,14 +773,14 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2683,
+    "bytes" : 2827,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 3,
+    "duration" : 3.2,
     "equipment" : "bodyweight",
     "file" : "hanging-leg-raise.stk",
     "id" : "hanging-leg-raise",
@@ -792,22 +794,22 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.3499999,
+    "thumbnail" : 1.4399999,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2730,
+    "bytes" : 2874,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "barbell",
     "file" : "incline-bench-press.stk",
     "id" : "incline-bench-press",
     "instructions" : [
-      "Set the bench to about 30 degrees and lie back with your feet planted.",
-      "Grip slightly wider than shoulders and unrack over your shoulders.",
-      "Lower the bar to your upper chest, elbows about 45 degrees out.",
-      "Press back up to straight arms."
+      "Set the bench to about 30 degrees and lie back with your feet flat on the floor.",
+      "Grip a little wider than your shoulders and unrack the bar over your shoulders.",
+      "Lower slowly to your upper chest, elbows 45-60 degrees from your sides, forearms vertical.",
+      "Touch lightly, then press straight back up over your shoulders."
     ],
     "muscle" : "chest",
     "name" : "Incline Bench Press",
@@ -815,14 +817,14 @@
       "shoulders",
       "triceps"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2735,
+    "bytes" : 2879,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "dumbbell",
     "file" : "incline-dumbbell-curl.stk",
     "id" : "incline-dumbbell-curl",
@@ -837,22 +839,22 @@
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2735,
+    "bytes" : 2879,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "dumbbell",
     "file" : "incline-dumbbell-press.stk",
     "id" : "incline-dumbbell-press",
     "instructions" : [
-      "Set the bench to about 30 degrees and sit back with a dumbbell in each hand.",
+      "Set the bench to about 30 degrees and lie back with a dumbbell in each hand, feet flat.",
       "Press the dumbbells up over your shoulders, palms facing forward.",
-      "Lower them to the sides of your upper chest, elbows slightly tucked.",
-      "Press back up, bringing the dumbbells together at the top."
+      "Lower slowly to the sides of your upper chest, elbows 45-60 degrees from your sides.",
+      "Press back up, bringing the dumbbells close together at the top without clanking."
     ],
     "muscle" : "chest",
     "name" : "Incline Dumbbell Press",
@@ -860,11 +862,11 @@
       "shoulders",
       "triceps"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2606,
+    "bytes" : 2750,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.3,
@@ -889,7 +891,7 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2872,
+    "bytes" : 3016,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.7453291,
     "duration" : 2.8,
@@ -912,17 +914,17 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "dumbbell",
     "file" : "lateral-raise.stk",
     "id" : "lateral-raise",
     "instructions" : [
-      "Stand tall with a dumbbell in each hand at your sides.",
-      "With a slight bend in your elbows, raise your arms out to the sides.",
-      "Stop at shoulder height, leading with your elbows.",
+      "Stand tall with a dumbbell in each hand at your sides, abs braced.",
+      "With a slight, fixed bend in your elbows, raise your arms out to the sides, leading with your elbows.",
+      "Stop at shoulder height, without swinging or shrugging.",
       "Lower slowly back to your sides."
     ],
     "muscle" : "shoulders",
@@ -930,44 +932,44 @@
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.3,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2786,
+    "bytes" : 2930,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3,
     "equipment" : "machine",
     "file" : "leg-extension.stk",
     "id" : "leg-extension",
     "instructions" : [
       "Sit with your back on the pad and the roller on your lower shins.",
       "Line your knees up with the machine's pivot and hold the side handles.",
-      "Straighten your legs until your knees are fully extended.",
-      "Lower back to 90 degrees under control."
+      "Straighten your legs until your knees are fully extended, and pause.",
+      "Lower slowly back to 90 degrees, keeping your thighs on the seat."
     ],
     "muscle" : "quadriceps",
     "name" : "Leg Extension (Machine)",
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2855,
+    "bytes" : 2999,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3089968,
-    "duration" : 2.7,
+    "duration" : 3,
     "equipment" : "machine",
     "file" : "leg-press.stk",
     "id" : "leg-press",
     "instructions" : [
       "Sit back in the seat and place your feet hip-width on the sled.",
-      "Release the safeties and lower the sled until your knees reach 90 degrees.",
-      "Press through your whole foot back to almost straight legs.",
-      "Keep your lower back flat against the pad throughout."
+      "Release the safeties and lower the sled under control until your knees reach about 90 degrees.",
+      "Press through your whole foot back to almost straight legs, without locking your knees.",
+      "Keep your hips and lower back flat against the pad throughout."
     ],
     "muscle" : "quadriceps",
     "name" : "Leg Press (Machine)",
@@ -975,11 +977,11 @@
       "glutes",
       "hamstrings"
     ],
-    "thumbnail" : 1.215,
+    "thumbnail" : 1.65,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2603,
+    "bytes" : 2747,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3089968,
     "duration" : 3,
@@ -1000,17 +1002,17 @@
     "tracking" : "reps"
   },
   {
-    "bytes" : 2821,
+    "bytes" : 2965,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "machine",
     "file" : "machine-chest-press.stk",
     "id" : "machine-chest-press",
     "instructions" : [
       "Set the seat so the handles line up with the middle of your chest.",
-      "Sit with your back flat on the pad and grip the handles.",
-      "Press the handles forward until your arms are straight.",
+      "Sit with your back flat on the pad, feet flat, and grip the handles.",
+      "Press the handles forward until your arms are almost straight, without slamming into lockout.",
       "Bring them back slowly until you feel a stretch across your chest."
     ],
     "muscle" : "chest",
@@ -1019,22 +1021,22 @@
       "triceps",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 0.75,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2805,
+    "bytes" : 2949,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "machine",
     "file" : "machine-shoulder-press.stk",
     "id" : "machine-shoulder-press",
     "instructions" : [
       "Set the seat so the handles start at shoulder height.",
-      "Sit with your back on the pad and grip the handles, elbows under your wrists.",
-      "Press the handles overhead until your arms are almost straight.",
-      "Lower them back to shoulder height under control."
+      "Sit with your back against the pad and grip the handles, elbows under your wrists.",
+      "Press overhead until your arms are almost straight, without slamming into lockout.",
+      "Lower slowly back to shoulder height."
     ],
     "muscle" : "shoulders",
     "name" : "Shoulder Press (Machine)",
@@ -1042,14 +1044,14 @@
       "triceps",
       "upper_back"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.35,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2603,
+    "bytes" : 2763,
     "cameraPitch" : 0.20071286,
-    "cameraYaw" : 0.6981316,
-    "duration" : 2.4,
+    "cameraYaw" : 1.1344639,
+    "duration" : 2,
     "equipment" : "bodyweight",
     "file" : "mountain-climber.stk",
     "id" : "mountain-climber",
@@ -1065,22 +1067,22 @@
       "shoulders",
       "full_body"
     ],
-    "thumbnail" : 1.08,
+    "thumbnail" : 0.5,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3.2,
     "equipment" : "barbell",
     "file" : "overhead-press.stk",
     "id" : "overhead-press",
     "instructions" : [
-      "Hold the bar on the front of your shoulders, hands just outside them.",
-      "Brace and press the bar straight up, moving your head back to clear it.",
-      "Lock out overhead with the bar over mid-foot and your head through.",
-      "Lower it back to your shoulders under control."
+      "Hold the bar on the front of your shoulders, hands just outside them, forearms vertical.",
+      "Squeeze your glutes and brace your abs so you don't lean back.",
+      "Press straight up, moving your head back to let the bar pass, then push your head through.",
+      "Lock out over mid-foot, then lower slowly back to your shoulders."
     ],
     "muscle" : "shoulders",
     "name" : "Overhead Press",
@@ -1088,65 +1090,66 @@
       "triceps",
       "upper_back"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.35,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.1344639,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "dumbbell",
     "file" : "overhead-triceps-extension.stk",
     "id" : "overhead-triceps-extension",
     "instructions" : [
-      "Stand tall holding one dumbbell overhead with both hands.",
-      "Keep your upper arms close to your head and pointing up.",
-      "Bend your elbows to lower the dumbbell behind your head.",
-      "Straighten your arms to raise it back overhead."
+      "Stand tall holding one dumbbell overhead with both hands, ribs down and abs braced.",
+      "Keep your upper arms close to your head, elbows pointing up, not out.",
+      "Bend only your elbows to lower the dumbbell behind your head.",
+      "Straighten your arms to raise it back overhead without arching your back."
     ],
     "muscle" : "triceps",
     "name" : "Overhead Triceps Extension",
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.5,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2821,
+    "bytes" : 2965,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.8,
+    "duration" : 3.2,
     "equipment" : "machine",
     "file" : "pec-deck.stk",
     "id" : "pec-deck",
     "instructions" : [
       "Sit with your back on the pad and your forearms against the arm pads.",
-      "Keep your upper arms level with your shoulders.",
+      "Keep your elbows about level with or just below your shoulders.",
       "Squeeze your elbows together in front of your chest.",
-      "Open back out slowly until you feel a stretch."
+      "Open back out slowly until you feel a stretch, not past your shoulders."
     ],
     "muscle" : "chest",
     "name" : "Pec Deck (Machine)",
     "secondary" : [
       "shoulders"
     ],
-    "thumbnail" : 1.26,
+    "thumbnail" : 1.35,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 119,
+    "bytes" : 141,
     "cameraPitch" : 0.20071286,
-    "cameraYaw" : 0.6981316,
+    "cameraYaw" : 1.1344639,
     "duration" : 3,
     "equipment" : "bodyweight",
     "file" : "plank.stk",
     "id" : "plank",
     "instructions" : [
       "Rest on your forearms, elbows under your shoulders.",
-      "Lift your hips so your body is one straight line from head to heels.",
-      "Brace your abs and glutes and hold without letting your hips sag."
+      "Lift your hips so your body is one straight line from head to heels, legs straight.",
+      "Brace your abs and squeeze your glutes; don't let your hips sag or pike up.",
+      "Keep your neck neutral, looking at the floor, and breathe steadily."
     ],
     "muscle" : "abdominals",
     "name" : "Plank",
@@ -1158,29 +1161,29 @@
     "tracking" : "duration"
   },
   {
-    "bytes" : 2730,
+    "bytes" : 2874,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "barbell",
     "file" : "preacher-curl.stk",
     "id" : "preacher-curl",
     "instructions" : [
-      "Sit at the preacher bench with your upper arms flat on the pad.",
-      "Hold the bar with an underhand grip, arms almost straight.",
-      "Curl the bar up until your forearms are vertical, elbows staying on the pad.",
-      "Lower slowly until your arms are nearly straight."
+      "Sit at the preacher bench with your armpits over the top and the backs of your arms flat on the pad.",
+      "Hold the bar with an underhand grip, shoulder-width apart.",
+      "Curl the bar up until your forearms are about vertical, keeping your arms on the pad.",
+      "Lower slowly until your arms are almost straight; don't lock or hyperextend your elbows."
     ],
     "muscle" : "biceps",
     "name" : "Preacher Curl",
     "secondary" : [
       "forearms"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2683,
+    "bytes" : 2827,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.8,
@@ -1204,18 +1207,18 @@
     "tracking" : "reps"
   },
   {
-    "bytes" : 2603,
+    "bytes" : 2763,
     "cameraPitch" : 0.20071286,
-    "cameraYaw" : 0.6981316,
-    "duration" : 2.4,
+    "cameraYaw" : 1.1344639,
+    "duration" : 3,
     "equipment" : "bodyweight",
     "file" : "push-up.stk",
     "id" : "push-up",
     "instructions" : [
-      "Start in a high plank, hands just wider than your shoulders.",
-      "Keep your body in one straight line from head to heels.",
-      "Bend your elbows to lower your chest to just above the floor.",
-      "Push the floor away to straighten your arms."
+      "Start in a high plank, hands just wider than your shoulders and under them.",
+      "Brace your abs and glutes so your body is one straight line from head to heels.",
+      "Lower slowly, elbows about 45 degrees from your sides, until your chest is just above the floor.",
+      "Push the floor away until your arms are straight."
     ],
     "muscle" : "chest",
     "name" : "Push-Up",
@@ -1224,11 +1227,11 @@
       "shoulders",
       "abdominals"
     ],
-    "thumbnail" : 1.08,
+    "thumbnail" : 1.85,
     "tracking" : "reps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.6,
@@ -1250,18 +1253,18 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.1344639,
-    "duration" : 2.9,
+    "duration" : 3,
     "equipment" : "dumbbell",
     "file" : "reverse-lunge.stk",
     "id" : "reverse-lunge",
     "instructions" : [
       "Stand tall with a dumbbell in each hand at your sides.",
-      "Step one foot back and lower until both knees are bent about 90 degrees.",
-      "Keep your torso upright and front knee over your toes.",
-      "Push through the front heel to bring the back foot in and stand."
+      "Take a long step back and lower until both knees are bent about 90 degrees.",
+      "Keep your torso tall, front knee over mid-foot and back knee just off the floor.",
+      "Push through your whole front foot to bring the back foot in and stand."
     ],
     "muscle" : "quadriceps",
     "name" : "Dumbbell Reverse Lunge",
@@ -1270,11 +1273,11 @@
       "hamstrings",
       "adductors"
     ],
-    "thumbnail" : 1.3050001,
+    "thumbnail" : 1.55,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 3,
@@ -1298,7 +1301,7 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2856,
+    "bytes" : 3115,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3962632,
     "duration" : 2.8,
@@ -1308,8 +1311,8 @@
     "instructions" : [
       "Sit with your feet on the plate, knees slightly bent, and grab the handle.",
       "Sit tall with your arms extended in front of you.",
-      "Pull the handle to your belly, driving your elbows back.",
-      "Squeeze your shoulder blades, then let your arms extend under control."
+      "Pull the handle to your lower ribs, driving your elbows back.",
+      "Squeeze your shoulder blades without leaning back, then let your arms extend under control."
     ],
     "muscle" : "upper_back",
     "name" : "Seated Cable Row",
@@ -1321,127 +1324,127 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2797,
+    "bytes" : 2941,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3089968,
-    "duration" : 2.4,
+    "duration" : 2.8,
     "equipment" : "machine",
     "file" : "seated-calf-raise.stk",
     "id" : "seated-calf-raise",
     "instructions" : [
       "Sit with the balls of your feet on the block and the pad snug on your lower thighs.",
-      "Release the safety and let your heels drop as low as they go.",
-      "Push up onto your toes as high as you can.",
-      "Pause, then lower your heels slowly."
+      "Release the safety and let your heels drop as low as they go, pausing in the stretch.",
+      "Push up onto the balls of your feet as high as you can.",
+      "Squeeze for a moment, then lower your heels slowly."
     ],
     "muscle" : "calves",
     "name" : "Seated Calf Raise (Machine)",
     "secondary" : [
 
     ],
-    "thumbnail" : 1.08,
+    "thumbnail" : 1.15,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2725,
+    "bytes" : 2869,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "dumbbell",
     "file" : "seated-dumbbell-shoulder-press.stk",
     "id" : "seated-dumbbell-shoulder-press",
     "instructions" : [
-      "Sit upright against the bench with a dumbbell in each hand at shoulder height.",
-      "Keep your palms forward and your back against the pad.",
-      "Press the dumbbells overhead until your arms are straight.",
-      "Lower them back to shoulder height under control."
+      "Sit upright with your back against the bench, dumbbells at ear height, palms forward.",
+      "Keep your elbows under your wrists and slightly in front of your body.",
+      "Press up and slightly in until your arms are straight, without clanking the dumbbells.",
+      "Lower slowly back to ear height."
     ],
     "muscle" : "shoulders",
     "name" : "Seated Dumbbell Shoulder Press",
     "secondary" : [
       "triceps"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.35,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2791,
+    "bytes" : 2935,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3,
     "equipment" : "machine",
     "file" : "seated-leg-curl.stk",
     "id" : "seated-leg-curl",
     "instructions" : [
       "Sit with the roller under your lower calves and lock the thigh pad down.",
       "Line your knees up with the pivot and hold the handles.",
-      "Curl your heels down and back until your knees pass 90 degrees.",
-      "Let the roller rise back to straight legs under control."
+      "Curl your heels down and back until your knees pass 90 degrees, and squeeze.",
+      "Let the roller rise slowly back to almost straight legs."
     ],
     "muscle" : "hamstrings",
     "name" : "Seated Leg Curl (Machine)",
     "secondary" : [
       "calves"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.25,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2704,
+    "bytes" : 2848,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "barbell",
     "file" : "skull-crusher.stk",
     "id" : "skull-crusher",
     "instructions" : [
-      "Lie on the bench holding the bar over your chest with a shoulder-width grip.",
-      "Let your upper arms tilt slightly back towards your head.",
-      "Bend only your elbows to lower the bar towards your forehead.",
-      "Straighten your arms to press it back up."
+      "Lie on the bench, feet flat, holding the bar at arm's length above your shoulders with a shoulder-width grip.",
+      "Tilt your upper arms slightly back towards your head and keep them there.",
+      "Bend only your elbows to lower the bar slowly to just above your forehead.",
+      "Straighten your arms to press it back up, elbows pointing at the ceiling."
     ],
     "muscle" : "triceps",
     "name" : "Skull Crusher",
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.45,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3089968,
-    "duration" : 2.4,
+    "duration" : 2.6,
     "equipment" : "dumbbell",
     "file" : "standing-calf-raise.stk",
     "id" : "standing-calf-raise",
     "instructions" : [
       "Stand tall with a dumbbell in each hand at your sides.",
-      "Rise onto the balls of your feet as high as you can.",
-      "Pause at the top, then lower your heels slowly."
+      "Rise onto the balls of your feet as high as you can, knees straight but not locked.",
+      "Pause at the top, then lower your heels slowly all the way down."
     ],
     "muscle" : "calves",
     "name" : "Standing Calf Raise",
     "secondary" : [
 
     ],
-    "thumbnail" : 1.08,
+    "thumbnail" : 1.1,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2629,
+    "bytes" : 2773,
     "cameraPitch" : 0.20071286,
-    "cameraYaw" : 0.6981316,
-    "duration" : 3,
+    "cameraYaw" : 1.2217304,
+    "duration" : 3.1,
     "equipment" : "dumbbell",
     "file" : "step-up.stk",
     "id" : "step-up",
     "instructions" : [
       "Hold a dumbbell in each hand and place one foot flat on a box.",
-      "Lean slightly forward and drive through the top foot to stand up on the box.",
-      "Bring the other foot up beside it and stand tall.",
-      "Step back down with the same foot and repeat."
+      "Lean slightly forward and drive through the whole top foot to stand up, without pushing off the floor.",
+      "Stand tall on the box with hips and knee fully extended, other foot beside it.",
+      "Step back down under control with the same foot and repeat."
     ],
     "muscle" : "quadriceps",
     "name" : "Dumbbell Step-Up",
@@ -1450,22 +1453,22 @@
       "hamstrings",
       "calves"
     ],
-    "thumbnail" : 1.3499999,
+    "thumbnail" : 0.75,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 3.2,
+    "duration" : 3.4,
     "equipment" : "barbell",
     "file" : "sumo-deadlift.stk",
     "id" : "sumo-deadlift",
     "instructions" : [
-      "Take a wide stance with toes turned out and the bar over mid-foot.",
-      "Grip the bar inside your knees, hips low and chest up.",
-      "Push your knees out and the floor away, keeping the bar close as you stand.",
-      "Lock out with hips through, then lower the same way."
+      "Take a wide stance with toes turned out and the bar over mid-foot, touching your shins.",
+      "Grip the bar inside your knees with hips low, chest up and back flat.",
+      "Push your knees out and the floor away, keeping the bar close as you stand tall without leaning back.",
+      "Lower by sending your hips back and knees out, bar close to your legs."
     ],
     "muscle" : "glutes",
     "name" : "Sumo Deadlift",
@@ -1475,14 +1478,14 @@
       "adductors",
       "lower_back"
     ],
-    "thumbnail" : 1.4399999,
+    "thumbnail" : 0.2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2613,
+    "bytes" : 2757,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.3089968,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "dumbbell",
     "file" : "triceps-kickback.stk",
     "id" : "triceps-kickback",
@@ -1497,21 +1500,21 @@
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2792,
+    "bytes" : 2936,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.7453291,
-    "duration" : 2.6,
+    "duration" : 2.8,
     "equipment" : "cable",
     "file" : "triceps-pushdown.stk",
     "id" : "triceps-pushdown",
     "instructions" : [
-      "Face the high pulley and grip the bar at chest height, elbows at your sides.",
+      "Face the high pulley, lean forward slightly and grip the bar at chest height, elbows tucked at your sides.",
       "Push the bar down until your arms are straight.",
-      "Keep your upper arms still; only the forearms move.",
+      "Keep your upper arms and shoulders still; only the forearms move.",
       "Let the bar rise back to chest height under control."
     ],
     "muscle" : "triceps",
@@ -1519,11 +1522,11 @@
     "secondary" : [
 
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 1.2,
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 2608,
+    "bytes" : 2752,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
     "duration" : 2.6,
@@ -1531,9 +1534,9 @@
     "file" : "upright-row.stk",
     "id" : "upright-row",
     "instructions" : [
-      "Stand tall holding the bar in front of your thighs, hands about shoulder width.",
+      "Stand tall holding the bar in front of your thighs, hands shoulder-width apart.",
       "Pull the bar up close to your body, leading with your elbows.",
-      "Stop at chest height with your elbows above your wrists.",
+      "Stop at your lower chest, elbows no higher than your shoulders.",
       "Lower under control."
     ],
     "muscle" : "shoulders",
@@ -1545,7 +1548,7 @@
     "tracking" : "weightReps"
   },
   {
-    "bytes" : 135,
+    "bytes" : 141,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 1.2217304,
     "duration" : 3,
@@ -1570,7 +1573,7 @@
     "bytes" : 0,
     "cameraPitch" : 0.20071286,
     "cameraYaw" : 0.6981316,
-    "duration" : 2.6,
+    "duration" : 3.2,
     "equipment" : "plate",
     "file" : "dips.stk",
     "id" : "weighted-dips",
@@ -1585,7 +1588,7 @@
       "chest",
       "shoulders"
     ],
-    "thumbnail" : 1.17,
+    "thumbnail" : 2,
     "tracking" : "weightedReps"
   },
   {

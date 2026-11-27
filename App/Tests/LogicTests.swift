@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import Lift
 
@@ -125,5 +126,42 @@ struct CalculatorTests {
         #expect(WarmupView.warmups(working: 20, bar: 20, unit: .kg, usesBar: true).isEmpty)
         let dumbbell = WarmupView.warmups(working: 30, bar: 0, unit: .kg, usesBar: false)
         #expect(dumbbell.first?.weight == 12.5)
+    }
+}
+
+@MainActor
+@Suite("Records")
+struct RecordTests {
+    /// The calendar's one-pass record count agrees with the per-workout database version.
+    @Test func onePassMatchesPerWorkoutRecords() throws {
+        let container = try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        // Squat goes 100, 100, 105 (record), 102; bench 80 then 77.5; a plank hold improves; deadlift is new on day 4.
+        let plan: [[(String, Double?, Int?, Int?)]] = [
+            [("back-squat", 100, 5, nil), ("bench-press", 80, 5, nil), ("plank", nil, nil, 60)],
+            [("back-squat", 100, 5, nil), ("bench-press", 77.5, 5, nil)],
+            [("back-squat", 105, 5, nil), ("plank", nil, nil, 75)],
+            [("back-squat", 102, 5, nil), ("deadlift", 140, 3, nil)],
+        ]
+        var workouts: [Workout] = []
+        for (day, exercises) in plan.enumerated() {
+            let w = Workout(name: "Day \(day)", startedAt: start.addingTimeInterval(Double(day) * 86_400))
+            w.endedAt = w.startedAt.addingTimeInterval(3600)
+            w.exercises = exercises.enumerated().map { i, e in
+                let entry = WorkoutExercise(exerciseID: e.0, order: i, restSeconds: 90)
+                let set = WorkoutSet(order: 0, weight: e.1, reps: e.2, seconds: e.3)
+                set.completed = true
+                entry.sets = [set]
+                return entry
+            }
+            context.insert(w)
+            workouts.append(w)
+        }
+        try context.save()
+        let slow = Set(workouts.flatMap { Stats.newRecords(in: $0, context: context).map(\.exerciseID) })
+        #expect(Stats.improvedExercises(in: workouts, history: workouts) == slow)
+        #expect(slow == ["back-squat", "plank"])
+        #expect(Stats.improvedExercises(in: [workouts[3]], history: workouts).isEmpty)
     }
 }

@@ -9,10 +9,11 @@
   instructions: [
     "Sit with your back on the pad and the roller on your lower shins.",
     "Line your knees up with the machine's pivot and hold the side handles.",
-    "Straighten your legs until your knees are fully extended.",
-    "Lower back to 90 degrees under control."
+    "Straighten your legs until your knees are fully extended, and pause.",
+    "Lower slowly back to 90 degrees, keeping your thighs on the seat."
   ],
-  duration: 2.6,
+  duration: 3.0,
+  thumbnail: 1.25,
   props: [
     { box: { center: [0, 0.025, 0.05], size: [0.60, 0.05, 1.10], color: "frame" } },   // base
     { box: { center: [0, 0.27, 0.0], size: [0.08, 0.46, 0.08], color: "frame" } },     // seat post
@@ -32,27 +33,38 @@
   ],
 
   poses: {
+    // The knee stays on the pivot (y 0.62, z 0.43) with the thigh flat on the seat, so the ankle moves on
+    // a 0.42 m arc around it: ankle = knee + 0.42·[cos φ forward, -sin φ up], φ = shin angle below level.
+    // Two middle keys keep the ankle on that arc; a straight blend would cut inside it and lift the thigh.
     down: {
       hips: [0, 0.62, 0],
       torso: -8,
-      ankle: [0.13, 0.20, 0.45],   // shin hanging, knee at ~90°
+      ankle: [0.13, 0.201, 0.452], // φ 87°: shin hanging, knee at ~90°
       toe: [0.14, 0.15, 0.58],
       knees: [0.1, 0.5, 1],
       hand: { world: [0.30, 0.60, 0.06] },   // side handles
       elbows: [1, -0.3, 0],
     },
+    low: { extends: "down", ankle: [0.13, 0.253, 0.634], toe: [0.14, 0.212, 0.768] },   // φ 61°
+    high: { extends: "down", ankle: [0.13, 0.379, 0.774], toe: [0.14, 0.348, 0.910] },  // φ 35°
     up: {
       extends: "down",
-      ankle: [0.13, 0.60, 0.83],   // legs straight out, knees just short of lockout
-      toe: [0.14, 0.60, 0.97],     // toes pointed so the foot stays clear of the roller
+      ankle: [0.13, 0.547, 0.844], // φ 10°: knees ~170°, fully extended without snapping
+      toe: [0.14, 0.523, 0.982],   // toes pointed so the foot stays clear of the roller
     },
   },
 
+  // Middle keys are passed through without stopping: "in" to the first, linear between, "out" of the
+  // last, with the end segments twice as long as the middle one so the speed is continuous.
   timeline: [
     { at: 0, pose: "down" },
-    { at: 0.3, pose: "down" },
-    { at: 1.1, pose: "up" },
+    { at: 0.30, pose: "down" },
+    { at: 0.62, pose: "low", ease: "in" },
+    { at: 0.78, pose: "high", ease: "linear" },
+    { at: 1.10, pose: "up", ease: "out" },
     { at: 1.45, pose: "up" },
-    { at: 2.4, pose: "down" },
+    { at: 1.97, pose: "high", ease: "in" },
+    { at: 2.23, pose: "low", ease: "linear" },
+    { at: 2.75, pose: "down", ease: "out" },
   ],
 }

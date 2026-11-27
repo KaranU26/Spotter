@@ -30,6 +30,35 @@ private struct FrameUniforms {
     var viewport: SIMD2<Float>
     var projY: Float
     var outlinePixels: Float
+    /// xyz colour, w = spotlight strength.
+    var backdropTop: SIMD4<Float>
+    var backdropBottom: SIMD4<Float>
+    var backdropLine: SIMD4<Float>
+}
+
+private struct BodyParams {
+    var segments: (simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4,
+                   simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4,
+                   simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4, simd_float4x4)
+    var primary: UInt32
+    var secondary: UInt32
+    /// How open each hand is (left, right): 0 a fist, 1 flat.
+    var open: SIMD2<Float> = .zero
+    var highlight: SIMD4<Float>
+    var skin: SIMD4<Float>
+    var shorts: SIMD4<Float>
+    var dark: SIMD4<Float>
+}
+
+/// GPU copy of the skinned athlete.
+private struct BodyBuffers {
+    let vertices: MTLBuffer
+    /// The open hands' positions and normals, per vertex.
+    let openVertices: MTLBuffer
+    let indices: MTLBuffer
+    let indexCount: Int
+    let restFrames: [SegmentFrame]
+    let model: BodyModel
 }
 
 private struct DrawParams {
@@ -55,6 +84,9 @@ public final class StickRenderer {
 
     private let shapePipeline: MTLRenderPipelineState
     private let outlinePipeline: MTLRenderPipelineState
+    private let bodyPipeline: MTLRenderPipelineState
+    private let bodyOutlinePipeline: MTLRenderPipelineState
+    private let body: BodyBuffers?
     private let backgroundPipeline: MTLRenderPipelineState
     private let groundPipeline: MTLRenderPipelineState
     private let depthWrite: MTLDepthStencilState
@@ -71,6 +103,17 @@ public final class StickRenderer {
         let library = try device.makeLibrary(source: StickShaders.source, options: nil)
         shapePipeline = try Self.pipeline(device, library, "shape_vertex", "shape_fragment", blended: false, sampleCount: sampleCount)
         outlinePipeline = try Self.pipeline(device, library, "shape_vertex", "outline_fragment", blended: false, sampleCount: sampleCount)
+        bodyPipeline = try Self.pipeline(device, library, "body_vertex", "shape_fragment", blended: false, sampleCount: sampleCount)
+        bodyOutlinePipeline = try Self.pipeline(device, library, "body_vertex", "outline_fragment", blended: false, sampleCount: sampleCount)
+        if let model = BodyModel.athlete,
+           let v = model.vertices.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) }),
+           let o = model.openVertices.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) }),
+           let i = model.indices.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count) }) {
+            body = BodyBuffers(vertices: v, openVertices: o, indices: i, indexCount: model.indices.count,
+                               restFrames: model.restFrames, model: model)
+        } else {
+            body = nil
+        }
         backgroundPipeline = try Self.pipeline(device, library, "background_vertex", "background_fragment", blended: false, sampleCount: sampleCount)
         groundPipeline = try Self.pipeline(device, library, "ground_vertex", "ground_fragment", blended: true, sampleCount: sampleCount)
 
@@ -87,7 +130,8 @@ public final class StickRenderer {
         depthOff = o
 
         var meshes: [ShapeKind: GPUMesh] = [:]
-        for (kind, data) in [(ShapeKind.capsule, MeshData.capsule()), (.cylinder, MeshData.cylinder()), (.box, MeshData.box())] {
+        for (kind, data) in [(ShapeKind.capsule, MeshData.capsule()), (.cylinder, MeshData.cylinder()), (.box, MeshData.box()),
+                             (.ellipsoid, MeshData.capsule(segments: 32, ringsPerHalf: 12))] {
             guard let mesh = GPUMesh(data, device: device) else { throw StickRendererError.setupFailed("mesh \(kind)") }
             meshes[kind] = mesh
         }
@@ -122,7 +166,8 @@ public final class StickRenderer {
 
     /// Encodes the whole scene into an already-open render pass.
     /// `outlinePixels` is the line width in drawable pixels (points × screen scale).
-    public func encode(_ scene: StickScene, camera: OrbitCamera, drawableSize: CGSize, outlinePixels: Float, into encoder: MTLRenderCommandEncoder) {
+    public func encode(_ scene: StickScene, camera: OrbitCamera, drawableSize: CGSize, outlinePixels: Float,
+                       backdrop: Backdrop = .stage, highlight: MuscleHighlight = .none, into encoder: MTLRenderCommandEncoder) {
         let width = Float(max(drawableSize.width, 1))
         let height = Float(max(drawableSize.height, 1))
         let projection = camera.projection(aspect: width / height)
@@ -133,29 +178,43 @@ public final class StickRenderer {
             outlineColor: Palette.outline,
             viewport: [width, height],
             projY: projection.columns.1.y,
-            outlinePixels: outlinePixels
+            outlinePixels: outlinePixels,
+            backdropTop: SIMD4(backdrop.top, backdrop.glow),
+            backdropBottom: SIMD4(backdrop.bottom, 0),
+            backdropLine: SIMD4(backdrop.line, 0)
         )
         let frameLength = MemoryLayout<FrameUniforms>.stride
 
         encoder.setFrontFacing(.counterClockwise)
 
         encoder.setRenderPipelineState(backgroundPipeline)
+        encoder.setFragmentBytes(&frame, length: frameLength, index: 0)
         encoder.setDepthStencilState(depthOff)
         encoder.setCullMode(.none)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
         encoder.setRenderPipelineState(groundPipeline)
         encoder.setVertexBytes(&frame, length: frameLength, index: 0)
+        encoder.setFragmentBytes(&frame, length: frameLength, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6)
 
         encoder.setDepthStencilState(depthWrite)
         encoder.setVertexBytes(&frame, length: frameLength, index: 2)
         encoder.setFragmentBytes(&frame, length: frameLength, index: 0)
 
-        let groups = Dictionary(grouping: scene.shapes, by: \.kind)
+        let drawBody = body != nil && scene.pose != nil
+        let groups = Dictionary(grouping: drawBody ? scene.shapes.filter { !$0.isFigure } : scene.shapes, by: \.kind)
         for kind in ShapeKind.allCases {
             guard let shapes = groups[kind], !shapes.isEmpty, let mesh = meshes[kind] else { continue }
-            let instances = shapes.map(GPUInstance.init)
+            let instances = shapes.map { shape -> GPUInstance in
+                var shape = shape
+                if let colour = highlight.color(for: shape.tag, base: shape.color) {
+                    shape.color = colour
+                } else if let accent = backdrop.accent, shape.color == Palette.accent {
+                    shape.color = SIMD4(accent, shape.color.w)
+                }
+                return GPUInstance(shape)
+            }
             instances.withUnsafeBytes { bytes in
                 if bytes.count <= 4096 {
                     encoder.setVertexBytes(bytes.baseAddress!, length: bytes.count, index: 1)
@@ -166,7 +225,7 @@ public final class StickRenderer {
             encoder.setVertexBuffer(mesh.vertices, offset: 0, index: 0)
 
             for outline in [true, false] {
-                var draw = DrawParams(capsule: kind == .capsule ? 1 : 0, outline: outline ? 1 : 0)
+                var draw = DrawParams(capsule: kind == .capsule ? 1 : kind == .ellipsoid ? 2 : 0, outline: outline ? 1 : 0)
                 encoder.setRenderPipelineState(outline ? outlinePipeline : shapePipeline)
                 encoder.setCullMode(outline ? .front : .back)
                 encoder.setVertexBytes(&draw, length: MemoryLayout<DrawParams>.stride, index: 3)
@@ -174,10 +233,55 @@ public final class StickRenderer {
                                               indexBuffer: mesh.indices, indexBufferOffset: 0, instanceCount: instances.count)
             }
         }
+        if drawBody, let body, let pose = scene.pose {
+            encodeBody(body, pose: pose, scene: scene, highlight: highlight, frame: &frame, frameLength: frameLength, encoder: encoder)
+        }
+    }
+
+    private func encodeBody(_ body: BodyBuffers, pose: Pose, scene: StickScene, highlight: MuscleHighlight, frame: inout FrameUniforms,
+                            frameLength: Int, encoder: MTLRenderCommandEncoder) {
+        let grips = scene.grips
+        // A gripping hand's wrist sits just behind its fist; the forearm ends there.
+        var pose = pose
+        for (side, wrist) in [Joint.wristL, .wristR].enumerated() where side < grips.count {
+            if let grip = grips[side] { pose[wrist] = grip.wrist }
+        }
+        var m = BodyRig.transforms(rest: body.restFrames, pose: pose)
+        for (side, hand) in [BodySegment.handL, .handR].enumerated() {
+            if side < grips.count, let grip = grips[side] {
+                m[hand.rawValue] = Grip.handTransform(grip, side: side, model: body.model, current: m[hand.rawValue])
+            } else if side < scene.flatHands.count, let flat = scene.flatHands[side] {
+                m[hand.rawValue] = Grip.flatTransform(flat, side: side, wrist: pose[side == 0 ? .wristL : .wristR], model: body.model)
+            }
+        }
+        let open = (0..<2).map { side -> Float in
+            if side < grips.count, grips[side] != nil { return 0 }
+            if scene.relaxedHands { return 1 }
+            return side < scene.flatHands.count ? scene.flatHands[side]?.openness ?? 0 : 0
+        }
+        func mask(_ tags: Set<MuscleTag>) -> UInt32 { tags.reduce(0) { $0 | (1 << UInt32($1.rawValue)) } }
+        var params = BodyParams(
+            segments: (m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15], m[16]),
+            primary: mask(highlight.primary), secondary: mask(highlight.secondary), open: SIMD2(open[0], open[1]),
+            highlight: SIMD4(highlight.color, 1), skin: Palette.skin, shorts: Palette.shorts, dark: Palette.hair)
+        encoder.setVertexBuffer(body.vertices, offset: 0, index: 0)
+        encoder.setVertexBuffer(body.openVertices, offset: 0, index: 4)
+        encoder.setVertexBytes(&params, length: MemoryLayout<BodyParams>.stride, index: 1)
+        encoder.setVertexBytes(&frame, length: frameLength, index: 2)
+        encoder.setFragmentBytes(&frame, length: frameLength, index: 0)
+        for outline in [true, false] {
+            var draw = DrawParams(capsule: 0, outline: outline ? 1 : 0)
+            encoder.setRenderPipelineState(outline ? bodyOutlinePipeline : bodyPipeline)
+            encoder.setCullMode(outline ? .front : .back)
+            encoder.setVertexBytes(&draw, length: MemoryLayout<DrawParams>.stride, index: 3)
+            encoder.drawIndexedPrimitives(type: .triangle, indexCount: body.indexCount, indexType: .uint16,
+                                          indexBuffer: body.indices, indexBufferOffset: 0)
+        }
     }
 
     /// Renders off-screen and returns the image. Used for list thumbnails and for tests/snapshots.
-    public func snapshot(_ scene: StickScene, camera: OrbitCamera, width: Int, height: Int, outlinePixels: Float) throws -> CGImage {
+    public func snapshot(_ scene: StickScene, camera: OrbitCamera, width: Int, height: Int, outlinePixels: Float,
+                         backdrop: Backdrop = .stage, highlight: MuscleHighlight = .none) throws -> CGImage {
         func texture(_ format: MTLPixelFormat, multisample: Bool) throws -> MTLTexture {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
             d.usage = .renderTarget
@@ -214,7 +318,8 @@ public final class StickRenderer {
             let encoder = commands.makeRenderCommandEncoder(descriptor: pass)
         else { throw StickRendererError.setupFailed("snapshot encoder") }
 
-        encode(scene, camera: camera, drawableSize: CGSize(width: width, height: height), outlinePixels: outlinePixels, into: encoder)
+        encode(scene, camera: camera, drawableSize: CGSize(width: width, height: height), outlinePixels: outlinePixels,
+               backdrop: backdrop, highlight: highlight, into: encoder)
         encoder.endEncoding()
 
         guard let blit = commands.makeBlitCommandEncoder() else { throw StickRendererError.setupFailed("blit") }

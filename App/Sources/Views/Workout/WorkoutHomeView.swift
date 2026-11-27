@@ -12,151 +12,262 @@ enum RoutineFolders {
     }
 }
 
-/// Workout tab: quick start and routines, grouped in folders.
+/// Workout tab: this week, the routine that's due on the stage, then all routines by folder.
 struct WorkoutHomeView: View {
     @Environment(WorkoutSession.self) private var session
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: [SortDescriptor(\Routine.order), SortDescriptor(\Routine.createdAt)]) private var routines: [Routine]
+    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
+    private var finished: [Workout]
     @AppStorage(RoutineFolders.key) private var storedFolders = ""
 
     @State private var editing: Routine?
     @State private var creating = false
-    @State private var confirmReplace: Routine?
-    @State private var deleting: Routine?
-    @State private var folderPrompt: FolderPrompt?
-    @State private var folderName = ""
-
-    /// New folder (nil original) or rename.
-    struct FolderPrompt: Identifiable {
-        var original: String?
-        var id: String { original ?? "" }
-    }
+    @Environment(\.overlay) private var overlay
+    /// Folder chip: nil shows every routine.
+    @State private var folder: String?
 
     var body: some View {
         let folders = RoutineFolders.all(stored: storedFolders, routines: routines)
-        List {
-            Section {
-                Button {
-                    if session.isActive { session.isExpanded = true } else { session.startEmpty() }
-                } label: {
-                    Label(session.isActive ? "Resume Workout" : "Start Empty Workout",
-                          systemImage: session.isActive ? "play.fill" : "plus")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                WeekProgressCard(workouts: Array(finished.prefix(120)), streak: Stats.streak(finished))
+                WeekDateStrip(workouts: Array(finished.prefix(400)))
+                hero
+                if !routines.isEmpty || !folders.isEmpty {
+                    routinesSection(folders: folders)
                 }
-                .buttonStyle(.borderedProminent)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             }
-
-            folderSection(nil, folders: folders)
-            ForEach(folders, id: \.self) { folder in
-                folderSection(folder, folders: folders)
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 32)
         }
-        .navigationTitle("Workout")
+        .background(Theme.ink)
+        .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide)))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("New Routine", systemImage: "list.bullet.rectangle") { creating = true }
-                    Button("New Folder", systemImage: "folder.badge.plus") {
-                        folderName = ""
-                        folderPrompt = FolderPrompt(original: nil)
-                    }
+                Button {
+                    overlay.menu("Create", [[
+                        .action("New routine", icon: "list.bullet.rectangle", subtitle: "Exercises and target sets you repeat") { creating = true },
+                        .action("New folder", icon: "folder.badge.plus", subtitle: "Group routines, like a program") { promptFolder(nil) },
+                    ]])
                 } label: {
                     Label("New", systemImage: "plus")
                 }
             }
         }
         .sheet(isPresented: $creating) {
-            RoutineEditorView(routine: nil)
+            RoutineEditorView(routine: nil).overlayHost()
         }
         .sheet(item: $editing) { routine in
-            RoutineEditorView(routine: routine)
-        }
-        .alert(folderPrompt?.original == nil ? "New Folder" : "Rename Folder",
-               isPresented: Binding(get: { folderPrompt != nil }, set: { if !$0 { folderPrompt = nil } })) {
-            TextField("Folder name", text: $folderName)
-            Button("Cancel", role: .cancel) {}
-            Button("Save") { saveFolder() }
-        }
-        .alert("A workout is already in progress", isPresented: Binding(get: { confirmReplace != nil }, set: { if !$0 { confirmReplace = nil } })) {
-            Button("Resume Current", role: .cancel) { session.isExpanded = true }
-        } message: {
-            Text("Finish or discard it before starting \(confirmReplace?.name ?? "another").")
-        }
-        .alert("Delete \(deleting?.name ?? "routine")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete Routine", role: .destructive) {
-                if let deleting { context.delete(deleting) }
-                deleting = nil
-            }
-        } message: {
-            Text("Past workouts started from it are kept.")
+            RoutineEditorView(routine: routine).overlayHost()
         }
     }
 
+    // MARK: Hero
+
+    /// The routine you did longest ago.
+    private var upNext: Routine? {
+        routines.filter { !$0.exercises.isEmpty }
+            .min { ($0.lastStartedAt ?? .distantPast) < ($1.lastStartedAt ?? .distantPast) }
+    }
+
     @ViewBuilder
-    private func folderSection(_ folder: String?, folders: [String]) -> some View {
-        let inFolder = routines.filter { $0.folder == folder }
-        Section {
-            if inFolder.isEmpty {
-                if folder == nil && routines.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("No routines yet").font(.headline)
-                        Text("Save a set of exercises you repeat, like Push, Pull or Legs, and start it in one tap.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Button("New Routine") { creating = true }.font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.vertical, 6)
-                } else if folder != nil {
-                    Text("Empty folder").font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            ForEach(inFolder) { routine in
-                RoutineCard(routine: routine) {
-                    if session.isActive { confirmReplace = routine } else { session.start(routine) }
-                }
-                .contextMenu {
-                    Button("Edit", systemImage: "pencil") { editing = routine }
-                    Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(routine) }
-                    Menu("Move to Folder", systemImage: "folder") {
-                        Button(RoutineFolders.none) { move(routine, to: nil) }
-                        ForEach(folders, id: \.self) { name in
-                            Button(name) { move(routine, to: name) }
+    private var hero: some View {
+        if session.isActive, let workout = session.workout {
+            let current = workout.orderedExercises.first { $0.sets.contains { !$0.completed } } ?? workout.orderedExercises.last
+            Stage(info: current.flatMap { catalog[$0.exerciseID] }, height: 230) {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            LiveDot()
+                            Text(workout.startedAt, style: .timer)
+                                .font(.number(15, .semibold))
+                                .foregroundStyle(Theme.signalText)
                         }
+                        Text(workout.name).font(.display(26, .heavy)).foregroundStyle(Theme.chalk).lineLimit(2)
+                        Text("\(workout.completedSets.count) of \(workout.exercises.flatMap(\.sets).count) sets done")
+                            .font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
                     }
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = routine }
+                    Button("Resume workout") { session.isExpanded = true }
+                        .buttonStyle(.primaryLarge)
                 }
-                .swipeActions {
-                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = routine }
-                    Button("Edit", systemImage: "pencil") { editing = routine }.tint(.gray)
+                .padding(20)
+            }
+        } else if let routine = upNext {
+            let first = routine.orderedExercises.first
+            Stage(info: first.flatMap { catalog[$0.exerciseID] }, height: 240) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(lastDone(routine))
+                            .font(.system(size: TypeScale.size(14), weight: .semibold))
+                            .foregroundStyle(Theme.signalText)
+                        Text(routine.name).font(.display(28, .heavy)).foregroundStyle(Theme.chalk).lineLimit(2)
+                        Text(summary(routine)).font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
+                    }
+                    HStack(spacing: 10) {
+                        Button("Start \(routine.name)") { start(routine) }
+                            .buttonStyle(.primaryLarge)
+                        Button {
+                            session.startEmpty()
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 18, weight: .bold))
+                                .frame(width: 52, height: 52)
+                                .background(Theme.steel, in: Circle())
+                                .foregroundStyle(Theme.chalk)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Start empty workout")
+                    }
                 }
+                .padding(20)
             }
-            .onMove { from, to in
-                var list = inFolder
-                list.move(fromOffsets: from, toOffset: to)
-                for (i, r) in list.enumerated() { r.order = i }
+        } else {
+            Stage(info: catalog["back-squat"] ?? catalog.exercises.first, height: 240) {
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(finished.isEmpty ? "Log your first workout" : "Start a workout")
+                            .font(.display(26, .heavy)).foregroundStyle(Theme.chalk)
+                        Text(finished.isEmpty ? "Add exercises as you go, or save a routine you repeat, like Push, Pull or Legs."
+                                              : "Add exercises as you go, or save a routine to start it in one tap next time.")
+                            .font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    VStack(spacing: 10) {
+                        Button("Start empty workout") { session.startEmpty() }
+                            .buttonStyle(.primaryLarge)
+                        Button("New routine") { creating = true }
+                            .buttonStyle(.secondary)
+                    }
+                }
+                .padding(20)
             }
-        } header: {
-            HStack {
-                Label(folder ?? RoutineFolders.none, systemImage: folder == nil ? "tray" : "folder")
-                Spacer()
+        }
+    }
+
+    private func lastDone(_ routine: Routine) -> String {
+        guard let last = routine.lastStartedAt else { return "Up next" }
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: last),
+                                                   to: Calendar.current.startOfDay(for: .now)).day ?? 0
+        switch days {
+        case 0: return "Last done today"
+        case 1: return "Up next, last done yesterday"
+        default: return "Up next, last done \(days) days ago"
+        }
+    }
+
+    private func summary(_ routine: Routine) -> String {
+        let exercises = routine.exercises.count
+        let sets = routine.exercises.reduce(0) { $0 + $1.sets.count }
+        return "\(exercises) exercise\(exercises == 1 ? "" : "s"), \(sets) set\(sets == 1 ? "" : "s")"
+    }
+
+    private func start(_ routine: Routine) {
+        guard session.isActive else {
+            session.start(routine)
+            return
+        }
+        overlay.confirm("A workout is already going", message: "Finish or discard it before starting \(routine.name).",
+                        confirm: "Open current workout", cancel: "Not now") { session.isExpanded = true }
+    }
+
+    // MARK: Routines
+
+    private func routinesSection(folders: [String]) -> some View {
+        let shown = routines.filter { folder == nil || $0.folder == folder }
+        return VStack(alignment: .leading, spacing: 14) {
+            SectionHeading(title: "Routines") {
                 if let folder {
-                    Menu {
-                        Button("Rename", systemImage: "pencil") {
-                            folderName = folder
-                            folderPrompt = FolderPrompt(original: folder)
-                        }
-                        Button("Delete Folder", systemImage: "trash", role: .destructive) { deleteFolder(folder) }
+                    Button {
+                        overlay.menu(folder, [
+                            [.action("Rename folder", icon: "pencil") { promptFolder(folder) }],
+                            [.action("Delete folder", icon: "trash", subtitle: "Its routines move to My Routines", destructive: true) {
+                                deleteFolder(folder)
+                            }],
+                        ])
                     } label: {
-                        Image(systemName: "ellipsis").frame(width: 30, height: 24)
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 15, weight: .bold))
+                            .frame(width: 36, height: 30)
+                            .foregroundStyle(Theme.chalk)
+                            .minimumHitTarget()
                     }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Folder options")
                 }
             }
+            if !folders.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Chip(title: "All", selected: folder == nil) { withAnimation(Motion.response(reduceMotion)) { folder = nil } }
+                        ForEach(folders, id: \.self) { name in
+                            Chip(title: name, selected: folder == name) { withAnimation(Motion.response(reduceMotion)) { folder = name } }
+                        }
+                    }
+                }
+                .scrollClipDisabled()
+            }
+            if shown.isEmpty, folder != nil {
+                Text(folder.map { "Nothing in \($0) yet. Press and hold a routine to move it here." } ?? "No routines yet.")
+                    .font(.system(size: TypeScale.size(15)))
+                    .foregroundStyle(Theme.ash)
+                    .padding(.vertical, 8)
+            }
+            VStack(spacing: 10) {
+                ForEach(shown) { routine in
+                    RoutineRow(routine: routine, onStart: { start(routine) }, onOpen: { openRoutine(routine, folders: folders) })
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                }
+            }
+        }
+    }
+
+    /// The routine's own sheet: what's in it, then everything you can do with it.
+    private func openRoutine(_ routine: Routine, folders: [String]) {
+        let siblings = routines.filter { $0.folder == routine.folder }
+        let i = siblings.firstIndex(of: routine)
+        var arrange: [MenuItem] = [
+            .submenu("Move to folder", icon: "folder", subtitle: routine.folder ?? RoutineFolders.none, [
+                ([RoutineFolders.none] + folders).map { name in
+                    let target: String? = name == RoutineFolders.none ? nil : name
+                    return .action(name, checked: routine.folder == target) { withAnimation(Motion.snappy) { move(routine, to: target) } }
+                },
+            ]),
+        ]
+        if let i, i > 0 { arrange.append(.action("Move up", icon: "arrow.up") { reorder(siblings, from: i, to: i - 1) }) }
+        if let i, i < siblings.count - 1 { arrange.append(.action("Move down", icon: "arrow.down") { reorder(siblings, from: i, to: i + 1) }) }
+        let exercises = routine.orderedExercises.map { catalog.name($0.exerciseID) }
+        overlay.menu(routine.name, subtitle: exercises.isEmpty ? "No exercises yet" : exercises.joined(separator: ", "), [
+            [.action("Start workout", icon: "play.fill", disabled: routine.exercises.isEmpty) { start(routine) },
+             .action("Edit routine", icon: "pencil") { editing = routine },
+             .action("Duplicate", icon: "plus.square.on.square") { duplicate(routine) }],
+            arrange,
+            [.action("Delete routine", icon: "trash", destructive: true) { confirmDelete(routine) }],
+        ])
+    }
+
+    private func confirmDelete(_ routine: Routine) {
+        overlay.confirm("Delete \(routine.name)?", message: "Past workouts started from it are kept.",
+                        confirm: "Delete routine", destructive: true) {
+            withAnimation(Motion.snappy) { context.delete(routine) }
+        }
+    }
+
+    private func promptFolder(_ original: String?) {
+        overlay.prompt(original == nil ? "New folder" : "Rename folder", placeholder: "Folder name",
+                       initial: original ?? "", confirm: original == nil ? "Create" : "Rename") { name in
+            saveFolder(name, original: original)
+        }
+    }
+
+    private func reorder(_ siblings: [Routine], from: Int, to: Int) {
+        var list = siblings
+        list.swapAt(from, to)
+        withAnimation(Motion.snappy) {
+            for (i, r) in list.enumerated() { r.order = i }
         }
     }
 
@@ -165,22 +276,24 @@ struct WorkoutHomeView: View {
         routine.order = (routines.filter { $0.folder == folder }.map(\.order).max() ?? -1) + 1
     }
 
-    private func saveFolder() {
-        let name = folderName.trimmingCharacters(in: .whitespaces)
-        guard !name.isEmpty, name != RoutineFolders.none else { return }
+    private func saveFolder(_ name: String, original: String?) {
+        guard name != RoutineFolders.none else { return }
         var names = storedFolders.split(separator: "\n").map(String.init)
-        if let original = folderPrompt?.original {
+        if let original {
             names.removeAll { $0 == original }
             for routine in routines where routine.folder == original { routine.folder = name }
+            if folder == original { folder = name }
         }
         if !names.contains(name) { names.append(name) }
         storedFolders = names.joined(separator: "\n")
+        overlay.toast(original == nil ? "Folder created" : "Folder renamed", icon: "folder.fill")
     }
 
     /// Removes the folder; its routines move to My Routines.
-    private func deleteFolder(_ folder: String) {
-        for routine in routines where routine.folder == folder { move(routine, to: nil) }
-        storedFolders = storedFolders.split(separator: "\n").map(String.init).filter { $0 != folder }.joined(separator: "\n")
+    private func deleteFolder(_ name: String) {
+        for routine in routines where routine.folder == name { move(routine, to: nil) }
+        storedFolders = storedFolders.split(separator: "\n").map(String.init).filter { $0 != name }.joined(separator: "\n")
+        withAnimation(Motion.snappy) { folder = nil }
     }
 
     private func duplicate(_ routine: Routine) {
@@ -195,41 +308,89 @@ struct WorkoutHomeView: View {
             }
             copy.exercises.append(e)
         }
-        context.insert(copy)
+        withAnimation(Motion.snappy) { context.insert(copy) }
+        overlay.toast("Duplicated \(routine.name)", icon: "plus.square.on.square")
     }
 }
 
-struct RoutineCard: View {
+/// A routine in the list: name, what's in it, and a start button. Tap the row to edit.
+struct RoutineRow: View {
     let routine: Routine
     let onStart: () -> Void
+    let onOpen: () -> Void
     @Environment(ExerciseCatalog.self) private var catalog
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(routine.name).font(.headline)
-                Text(routine.orderedExercises.map { catalog.name($0.exerciseID) }.joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            HStack(spacing: 6) {
-                ForEach(routine.orderedExercises.prefix(7)) { e in
-                    ExerciseThumbnail(info: catalog[e.exerciseID], size: 34)
+        let exercises = routine.orderedExercises
+        let sets = exercises.reduce(0) { $0 + $1.sets.count }
+        HStack(alignment: .center, spacing: 14) {
+            Button(action: onOpen) {
+                HStack(spacing: 14) {
+                    ExerciseThumbnail(info: exercises.first.flatMap { catalog[$0.exerciseID] }, size: 76, cornerRadius: 18)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(routine.name)
+                            .font(.display(16, .bold))
+                            .foregroundStyle(Theme.chalk)
+                            .lineLimit(1)
+                        Text(exercises.isEmpty ? "No exercises yet" : exercises.map { catalog.name($0.exerciseID) }.joined(separator: ", "))
+                            .font(.system(size: TypeScale.size(13)))
+                            .foregroundStyle(Theme.ash)
+                            .lineLimit(1)
+                        HStack(spacing: 12) {
+                            Label("\(exercises.count) exercise\(exercises.count == 1 ? "" : "s")", systemImage: "figure.strengthtraining.traditional")
+                            Label("\(sets) set\(sets == 1 ? "" : "s")", systemImage: "square.stack")
+                        }
+                        .font(.system(size: TypeScale.size(12), weight: .medium))
+                        .foregroundStyle(Theme.chalk.opacity(0.7))
+                        .labelStyle(TightLabelStyle())
+                    }
                 }
-                if routine.exercises.count > 7 {
-                    Text("+\(routine.exercises.count - 7)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(.pressable)
+            .accessibilityHint("Routine options")
+
             Button(action: onStart) {
-                Text("Start Routine")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
+                Image(systemName: "play.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 44, height: 44)
+                    .background(Theme.chalk, in: Circle())
             }
-            .buttonStyle(.bordered)
-            .tint(Theme.accent)
+            .buttonStyle(.pressable)
+            .disabled(exercises.isEmpty)
+            .opacity(exercises.isEmpty ? 0.3 : 1)
+            .accessibilityLabel("Start \(routine.name)")
         }
-        .padding(.vertical, 6)
+        .cardSurface(padding: 10)
+    }
+}
+
+/// Icon and title, close together.
+struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon.font(.system(size: TypeScale.size(11), weight: .semibold))
+            configuration.title
+        }
+    }
+}
+
+/// Small pulsing dot for "happening now".
+struct LiveDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var on = false
+
+    var body: some View {
+        Circle()
+            .fill(Theme.signal)
+            .frame(width: 8, height: 8)
+            .overlay(Circle().stroke(Theme.signal.opacity(on ? 0 : 0.6), lineWidth: on ? 8 : 0))
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true }
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -249,6 +410,7 @@ struct RoutineEditorView: View {
     @State private var items: [Item] = []
     @State private var showPicker = false
     @State private var reordering = false
+    @Environment(\.overlay) private var overlay
 
     struct Item: Identifiable {
         let id = UUID()
@@ -272,13 +434,16 @@ struct RoutineEditorView: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("Routine name", text: $name).font(.headline)
-                    Picker("Folder", selection: $folder) {
-                        Text(RoutineFolders.none).tag(String?.none)
-                        ForEach(RoutineFolders.all(stored: storedFolders, routines: allRoutines), id: \.self) {
-                            Text($0).tag(String?.some($0))
-                        }
+                    TextField("Routine name", text: $name)
+                        .font(.display(20, .heavy))
+                        .foregroundStyle(Theme.chalk)
+                        .padding(.vertical, 6)
+                    ValueRow(title: "Folder", icon: "folder", value: folder ?? RoutineFolders.none) {
+                        let names = [RoutineFolders.none] + RoutineFolders.all(stored: storedFolders, routines: allRoutines)
+                        overlay.choose("Folder", options: names.map { Choice($0 == RoutineFolders.none ? nil : Optional($0), $0) },
+                                       selected: folder) { folder = $0 }
                     }
+                    .listRowInsets(EdgeInsets())
                 }
                 ForEach($items) { $item in
                     let info = catalog[item.exerciseID]
@@ -288,19 +453,20 @@ struct RoutineEditorView: View {
                         HStack {
                             ExerciseThumbnail(info: info, size: 40)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(catalog.name(item.exerciseID)).font(.headline)
+                                Text(catalog.name(item.exerciseID)).font(.display(16, .bold)).foregroundStyle(Theme.chalk)
                                 if let letter { SupersetTag(letter: letter) }
                             }
                             Spacer()
                             menu(for: item)
                         }
                         .listRowBackground(SupersetRowBackground(letter: letter))
-                        Picker("Rest timer", selection: $item.restSeconds) {
-                            ForEach(ExerciseLogSection.restOptions, id: \.self) { s in
-                                Text(s == 0 ? "Off" : Durations.clock(s)).tag(s)
-                            }
+                        ValueRow(title: "Rest timer", icon: "timer",
+                                 value: item.restSeconds == 0 ? "Off" : Durations.clock(item.restSeconds)) {
+                            let binding = $item
+                            overlay.choose("Rest timer", options: ExerciseLogSection.restChoices, selected: item.restSeconds,
+                                           layout: .grid(columns: 5)) { binding.wrappedValue.restSeconds = $0 }
                         }
-                        .font(.subheadline)
+                        .listRowInsets(EdgeInsets())
                         SetHeaderRow(tracking: tracking, unit: unit, planning: true)
                         ForEach($item.sets) { $set in
                             plannedRow($set, number: (item.sets.firstIndex { $0.id == set.id } ?? 0) + 1, tracking: tracking)
@@ -348,9 +514,10 @@ struct RoutineEditorView: View {
                     let rest = UserDefaults.standard.object(forKey: "defaultRest") as? Int ?? 90
                     items += picked.map { Item(exerciseID: $0.id, restSeconds: rest, sets: [PlannedSet(), PlannedSet(), PlannedSet()]) }
                 }
+                .overlayHost()
             }
             .sheet(isPresented: $reordering, onDismiss: normalizeSupersets) {
-                ReorderItemsView(items: $items)
+                ReorderItemsView(items: $items).overlayHost()
             }
             .onAppear(perform: load)
         }
@@ -359,24 +526,34 @@ struct RoutineEditorView: View {
     private func menu(for item: Item) -> some View {
         let index = items.firstIndex { $0.id == item.id } ?? 0
         let hasNext = index + 1 < items.count
-        return Menu {
-            if hasNext {
-                Button("Superset With Next", systemImage: "link") { supersetWithNext(index) }
-            }
+        return Button {
+            var main: [MenuItem] = []
+            if hasNext { main.append(.action("Superset with next", icon: "link") { withAnimation(Motion.snappy) { supersetWithNext(index) } }) }
             if item.superset != nil {
-                Button("Remove From Superset", systemImage: "link.badge.plus") {
-                    items[index].superset = nil
+                main.append(.action("Remove from superset", icon: "link.badge.plus") {
+                    withAnimation(Motion.snappy) {
+                        items[index].superset = nil
+                        normalizeSupersets()
+                    }
+                })
+            }
+            main.append(.action("Reorder exercises", icon: "arrow.up.arrow.down") { reordering = true })
+            let id = item.id
+            overlay.menu(catalog.name(item.exerciseID), [main, [.action("Remove exercise", icon: "trash", destructive: true) {
+                withAnimation(Motion.snappy) {
+                    items.removeAll { $0.id == id }
                     normalizeSupersets()
                 }
-            }
-            Button("Reorder Exercises", systemImage: "arrow.up.arrow.down") { reordering = true }
-            Button("Remove", systemImage: "trash", role: .destructive) {
-                items.removeAll { $0.id == item.id }
-                normalizeSupersets()
-            }
+            }]])
         } label: {
-            Image(systemName: "ellipsis").frame(width: 32, height: 32)
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Theme.chalk)
+                .frame(width: 34, height: 34)
+                .background(Theme.steel, in: Circle())
         }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Exercise options")
     }
 
     private func supersetWithNext(_ index: Int) {
@@ -404,16 +581,15 @@ struct RoutineEditorView: View {
 
     private func plannedRow(_ set: Binding<PlannedSet>, number: Int, tracking: Tracking) -> some View {
         HStack(spacing: 6) {
-            Menu {
-                Picker("Set type", selection: set.kind) {
-                    ForEach(SetKind.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
+            Button {
+                overlay.choose("Set \(number)", subtitle: "What kind of set is this?", options: SetKind.choices,
+                               selected: set.wrappedValue.kind, layout: .grid(columns: 2)) { set.wrappedValue.kind = $0 }
             } label: {
                 Text(set.wrappedValue.kind.badge ?? "\(number)")
                     .font(.subheadline.weight(.bold).monospacedDigit())
                     .foregroundStyle(SetText.color(set.wrappedValue.kind))
                     .frame(width: 30, height: 30)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    .background(Theme.steel.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
             }
             .frame(width: 32)
             Spacer().frame(maxWidth: .infinity)
@@ -502,5 +678,139 @@ struct ReorderItemsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.bold() }
             }
         }
+    }
+}
+
+
+// MARK: This week
+
+/// Near-black card: this week's workouts against a goal, as a ring, plus the streak.
+struct WeekProgressCard: View {
+    let workouts: [Workout]
+    let streak: Int
+
+    @AppStorage("weeklyGoal") private var goal = 3
+    @Environment(\.overlay) private var overlay
+    /// The page's scheme; the card itself always renders dark.
+    @Environment(\.colorScheme) private var pageScheme
+
+    var body: some View {
+        let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let done = workouts.filter { $0.startedAt >= start }.count
+        let fraction = min(Double(done) / Double(max(goal, 1)), 1)
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(done >= goal ? "Weekly goal done" : "This week's training")
+                    .font(.display(22, .heavy))
+                    .foregroundStyle(Theme.chalk)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(pageScheme == .dark ? Color(hex: 0xFFC72C) : Color(hex: 0xEE4B14), in: Circle())
+                    Text(streak > 0 ? "\(streak)-week streak" : "Start a streak this week")
+                        .font(.system(size: TypeScale.size(14), weight: .semibold))
+                        .foregroundStyle(Theme.chalk.opacity(0.85))
+                }
+            }
+            Spacer(minLength: 0)
+            Button {
+                overlay.choose("Weekly goal", subtitle: "How many workouts a week you're aiming for.",
+                               options: (1...7).map { Choice($0, "\($0)") }, selected: goal, layout: .grid(columns: 4)) { goal = $0 }
+            } label: {
+                ZStack {
+                    Circle().stroke(Theme.chalk.opacity(0.14), lineWidth: 9)
+                    Circle()
+                        .trim(from: 0, to: fraction)
+                        .stroke(Theme.chalk, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Circle().fill(Theme.chalk.opacity(0.08)).padding(14)
+                    VStack(spacing: -2) {
+                        Text("\(done)").font(.number(28, .heavy)).foregroundStyle(Theme.chalk)
+                            .contentTransition(.numericText())
+                        Text("of \(goal)").font(.system(size: TypeScale.size(12), weight: .medium)).foregroundStyle(Theme.ash)
+                    }
+                }
+                .frame(width: 104, height: 104)
+                .animation(Motion.snappy, value: fraction)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("\(done) of \(goal) workouts this week")
+            .accessibilityHint("Change weekly goal")
+        }
+        .padding(22)
+        .background(Theme.hero, in: RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous))
+        // Always light-on-dark, in both themes.
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Month and a week of days; today is a filled pill, trained days carry a dot. Arrows step through weeks.
+struct WeekDateStrip: View {
+    let workouts: [Workout]
+    @State private var offset = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let calendar = Calendar.current
+        let base = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let start = calendar.date(byAdding: .weekOfYear, value: offset, to: base) ?? base
+        let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        let trained = Set(workouts.map { calendar.startOfDay(for: $0.startedAt) })
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(start.formatted(.dateTime.month(.wide).year()))
+                    .font(.display(17, .bold))
+                    .foregroundStyle(Theme.chalk)
+                    .contentTransition(.numericText())
+                Spacer()
+                arrow("chevron.left", by: -1).accessibilityLabel("Previous week")
+                arrow("chevron.right", by: 1).disabled(offset >= 0).opacity(offset >= 0 ? 0.35 : 1)
+                    .accessibilityLabel("Next week")
+            }
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
+                    let today = calendar.isDateInToday(day)
+                    let done = trained.contains(calendar.startOfDay(for: day))
+                    VStack(spacing: 8) {
+                        Text(day.formatted(.dateTime.weekday(.narrow)))
+                            .font(.system(size: TypeScale.size(12), weight: .semibold))
+                            .foregroundStyle(today ? Theme.ink.opacity(0.7) : Theme.ash)
+                        Text(day.formatted(.dateTime.day(.twoDigits)))
+                            .font(.number(16, .bold))
+                            .foregroundStyle(today ? Theme.ink : Theme.chalk)
+                        Circle()
+                            .fill(done ? Theme.signal : Color.clear)
+                            .frame(width: 6, height: 6)
+                    }
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if today { Capsule().fill(Theme.chalk).padding(.horizontal, 4) }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(done ? "trained" : "no workout")")
+                }
+            }
+            .id(offset)
+            .transition(.opacity)
+        }
+    }
+
+    private func arrow(_ icon: String, by step: Int) -> some View {
+        Button {
+            Haptics.select()
+            withAnimation(Motion.response(reduceMotion)) { offset += step }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.chalk)
+                .frame(width: 32, height: 32)
+                .overlay(Circle().strokeBorder(Theme.ash.opacity(0.45), lineWidth: 1))
+                .minimumHitTarget()
+        }
+        .buttonStyle(.pressable)
     }
 }

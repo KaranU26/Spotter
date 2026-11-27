@@ -6,12 +6,13 @@
   muscle: "chest",
   secondary: ["shoulders", "triceps"],
   instructions: [
-    "Set the bench to about 30 degrees and lie back with your feet planted.",
-    "Grip slightly wider than shoulders and unrack over your shoulders.",
-    "Lower the bar to your upper chest, elbows about 45 degrees out.",
-    "Press back up to straight arms."
+    "Set the bench to about 30 degrees and lie back with your feet flat on the floor.",
+    "Grip a little wider than your shoulders and unrack the bar over your shoulders.",
+    "Lower slowly to your upper chest, elbows 45-60 degrees from your sides, forearms vertical.",
+    "Touch lightly, then press straight back up over your shoulders."
   ],
-  duration: 2.6,
+  duration: 3.2,
+  thumbnail: 2.0,
   props: [{ barbell: {} }, { inclineBench: { angle: 30, z: 0.1, seatHeight: 0.45 } }],
 
   poses: {
@@ -21,20 +22,21 @@
       torso: -60,
       ankle: [0.22, 0.08, 0.45],   // feet planted in front of the seat
       knees: [0.3, 0.6, 1],
-      hand: { world: [0.30, 1.30, -0.37] },   // straight arms, bar over the shoulders
-      elbows: [0.8, -0.3, -1],
+      scapula: [-0.01, -0.03],     // blades pinched back and down into the pad, held the whole rep
+      hand: { world: [0.40, 1.269, -0.406] }, // straight arms, bar over the (retracted) shoulders
+      elbows: [0.6, -0.5, -1],    // elbows out, towards the hips and the floor
     },
     chest: {
       extends: "lockout",
-      hand: { world: [0.30, 0.96, -0.28] },   // bar just above the upper chest
+      hand: { world: [0.40, 0.86, -0.25] },   // bar touches the upper chest, forearms about vertical
     },
   },
 
   timeline: [
     { at: 0, pose: "lockout" },
     { at: 0.3, pose: "lockout" },
-    { at: 1.3, pose: "chest" },
-    { at: 1.45, pose: "chest" },
-    { at: 2.3, pose: "lockout" },
+    { at: 1.9, pose: "chest" },     // slow, controlled lowering
+    { at: 2.1, pose: "chest" },     // brief touch
+    { at: 3.0, pose: "lockout" },
   ],
 }

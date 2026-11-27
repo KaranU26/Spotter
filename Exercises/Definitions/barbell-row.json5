@@ -20,12 +20,14 @@
       head: -25,                    // eyes a little ahead of the feet
       ankle: [0.14, 0.08, 0],
       knees: [0.2, 0, 1],
-      // Straight down from the shoulders (y 1.15, z 0.13): bar just below the knees, plates 0.41 off the floor.
-      hand: { world: [0.24, 0.615, 0.14] },
+      scapula: [0, 0.025],          // blades let forward for a stretch at the bottom; no shrug
+      // Straight down from the shoulders (y 1.14, z 0.15): bar just below the knees, plates 0.40 off the floor.
+      hand: { world: [0.24, 0.60, 0.155] },
       elbows: [0.4, -0.5, -1],      // elbows travel back past the torso
     },
     top: {
       extends: "hang",
+      scapula: [0, -0.035],         // blades squeezed together, shoulders down away from the ears
       // Bar 0.17 in front of the torso axis, about 0.27 up from the hips: the upper belly.
       hand: { world: [0.24, 0.90, 0.10] },
     },

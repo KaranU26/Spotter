@@ -12,7 +12,8 @@
     "Curl the dumbbell up towards your shoulder without moving your upper arm.",
     "Lower until your arm is straight, then switch arms after the set."
   ],
-  duration: 2.6,
+  duration: 2.8,
+  thumbnail: 1.25,
   props: [
     { dumbbell: { hand: "right", axis: [1, 0, 0] } },
     { flatBench: { z: -0.48, length: 1.2 } },   // pad spans z -1.08 … 0.12, top 0.44
@@ -39,11 +40,13 @@
     },
   },
 
+  // Lift in 0.8 s, squeeze 0.3 s, lower under control in 1.2 s, short pause at the bottom.
   timeline: [
     { at: 0, pose: "down" },
     { at: 0.3, pose: "down" },
     { at: 1.1, pose: "up" },
     { at: 1.4, pose: "up" },
-    { at: 2.4, pose: "down" },
+    { at: 2.6, pose: "down" },
   ],
+
 }

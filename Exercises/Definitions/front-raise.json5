@@ -4,12 +4,13 @@
   equipment: "dumbbell",
   muscle: "shoulders",
   instructions: [
-    "Stand tall with the dumbbells in front of your thighs, palms facing you.",
-    "Keep your arms nearly straight and raise the weights in front of you.",
-    "Stop at eye level, without leaning back.",
+    "Stand tall with the dumbbells in front of your thighs, palms facing you, abs braced.",
+    "With a slight bend in your elbows, raise the weights in front of you.",
+    "Stop at shoulder height, without leaning back or swinging.",
     "Lower slowly to your thighs."
   ],
-  duration: 2.6,
+  duration: 3.2,
+  thumbnail: 1.3,
   props: [{ dumbbells: { axis: [1, 0, 0] } }],
 
   poses: {
@@ -17,20 +18,22 @@
       hips: [0, 0.92, -0.01],
       torso: 3,
       ankle: [0.13, 0.08, 0],
+      scapula: [-0.01, 0],         // shoulders down: the weights pull them away from the ears
       // Forward enough that the plates clear the thighs.
-      arm: { dir: [0.1, -1, 0.3], bend: 6, toward: [0, 0, 1] },
+      arm: { dir: [0.1, -1, 0.3], bend: 12, toward: [0, 0, 1] },
     },
     up: {
       extends: "down",
-      arm: { dir: [0.1, 0.42, 1], bend: 6, toward: [0, 1, 0] },   // hands at eye level, ~1.6 m
+      scapula: [0.005, 0],         // only the slight natural rise as the blades rotate; no shrug
+      arm: { dir: [0.1, 0, 1], bend: 12, toward: [0, 1, 0] },   // arms level with the shoulders
     },
   },
 
   timeline: [
     { at: 0, pose: "down" },
     { at: 0.3, pose: "down" },
-    { at: 1.15, pose: "up" },
-    { at: 1.4, pose: "up" },
-    { at: 2.4, pose: "down" },
+    { at: 1.2, pose: "up" },
+    { at: 1.45, pose: "up" },     // brief pause at shoulder height
+    { at: 3.0, pose: "down" },    // slow, controlled lowering
   ],
 }

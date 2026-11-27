@@ -9,7 +9,7 @@
   instructions: [
     "Set the pulley at head height and hold the rope ends with your palms facing in.",
     "Step back until your arms are straight in front of you.",
-    "Pull the rope towards your face, elbows high and wide, pulling the ends apart.",
+    "Pull the rope towards your face, elbows high and wide, until your hands are beside your ears.",
     "Pause, then let your arms extend under control."
   ],
   duration: 2.8,
@@ -22,16 +22,18 @@
   poses: {
     reach: {
       hips: [0, 0.92, 0],
-      torso: -5,                 // slight lean back against the pull; shoulders at about [±0.19, 1.39, -0.04]
+      torso: -5,                 // slight lean back against the pull; shoulders at about [±0.18, 1.39, -0.02]
+      scapula: [0, 0.02],        // blades drawn forward a little by the rope
       ankle: [0.14, 0.08, 0],
       knees: [0.1, 0, 1],
-      hand: { world: [0.09, 1.47, 0.46] },   // arms straight towards the pulley
+      hand: { world: [0.09, 1.47, 0.48] },   // arms straight towards the pulley
       elbows: [0.6, 0, -1],
     },
     pulled: {
       extends: "reach",
-      hand: { world: [0.19, 1.60, 0.15] },   // hands either side of the face
-      elbows: [1, 0.15, -0.3],   // elbows high and out at shoulder height
+      scapula: [0, -0.04],       // blades squeezed hard together, shoulders down
+      hand: { world: [0.26, 1.61, 0.04] },   // hands beside the ears
+      elbows: [1, 0.1, -0.4],    // elbows high and out at shoulder height
     },
   },
 

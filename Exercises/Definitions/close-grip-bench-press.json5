@@ -1,16 +1,17 @@
-// Close-grip bench press: bench-press.json5 with the hands 18 cm apart and the elbows tucked.
+// Close-grip bench press: bench-press.json5 with the hands about shoulder width (48 cm) and the elbows tucked.
 {
   name: "Close-Grip Bench Press",
   equipment: "barbell",
   muscle: "triceps",
   secondary: ["chest", "shoulders"],
   instructions: [
-    "Lie on the bench and grip the bar with your hands just inside shoulder width.",
+    "Lie on the bench, feet flat, and grip the bar about shoulder-width apart.",
     "Unrack and hold the bar over your shoulders with straight arms.",
-    "Lower it to your lower chest, elbows tucked close to your sides.",
-    "Press back up to straight arms."
+    "Lower slowly to your lower chest, elbows tucked close to your sides.",
+    "Touch lightly, then press back up until the bar is over your shoulders."
   ],
-  duration: 2.6,
+  duration: 3.2,
+  thumbnail: 2.0,
   props: [{ barbell: {} }, { flatBench: { z: -0.25 } }],
 
   poses: {
@@ -19,20 +20,22 @@
       torso: -88,
       ankle: [0.24, 0.08, 0.50],
       knees: [0.3, 0.6, 1],
-      hand: { world: [0.09, 1.10, -0.33] },
-      elbows: [0.3, -0.2, -1],     // tucked: mostly towards the floor
+      scapula: [-0.01, -0.03],     // blades pinched back and down, held the whole rep
+      hand: { world: [0.24, 1.12, -0.331] },  // straight arms, bar over the (retracted) shoulders
+      elbows: [0.3, -0.3, -1],     // tucked: mostly towards the floor
     },
     chest: {
       extends: "lockout",
-      hand: { world: [0.09, 0.78, -0.19] },   // bar touches the lower chest
+      // Bar touches the lower chest; elbows about 25-30° from the torso, forearms near vertical.
+      hand: { world: [0.24, 0.73, -0.13] },
     },
   },
 
   timeline: [
     { at: 0, pose: "lockout" },
     { at: 0.3, pose: "lockout" },
-    { at: 1.3, pose: "chest" },
-    { at: 1.45, pose: "chest" },
-    { at: 2.3, pose: "lockout" },
+    { at: 1.9, pose: "chest" },     // slow, controlled lowering
+    { at: 2.1, pose: "chest" },     // brief touch
+    { at: 3.0, pose: "lockout" },
   ],
 }

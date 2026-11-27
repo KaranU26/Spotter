@@ -10,19 +10,40 @@ struct HistoryView: View {
         let keys = months.keys.sorted(by: >)
         List {
             ForEach(keys, id: \.self) { month in
-                Section(month.formatted(.dateTime.month(.wide).year())) {
-                    ForEach(months[month] ?? []) { workout in
+                let list = months[month] ?? []
+                Section {
+                    ForEach(list) { workout in
                         NavigationLink(value: workout) {
                             WorkoutCard(workout: workout)
                         }
+                        .listRowBackground(Theme.iron)
+                        .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 14))
                     }
+                } header: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(month.formatted(.dateTime.month(.wide).year()))
+                            .font(.display(20, .bold))
+                            .foregroundStyle(Theme.chalk)
+                        Spacer()
+                        Text("\(list.count) workout\(list.count == 1 ? "" : "s")")
+                            .font(.system(size: TypeScale.size(14), weight: .medium))
+                            .foregroundStyle(Theme.ash)
+                    }
+                    .textCase(nil)
+                    .padding(.horizontal, -16)
+                    .padding(.bottom, 4)
                 }
             }
         }
+        .inkList()
+        .listSectionSpacing(24)
         .overlay {
             if workouts.isEmpty {
-                ContentUnavailableView("No workouts yet", systemImage: "clock.arrow.circlepath",
-                                       description: Text("Finished workouts show up here."))
+                ContentUnavailableView {
+                    Label("No workouts yet", systemImage: "clock.arrow.circlepath")
+                } description: {
+                    Text("Finish a workout and it shows up here, with your totals and records.")
+                }
             }
         }
         .navigationTitle("History")
@@ -40,6 +61,7 @@ struct HistoryView: View {
     }
 }
 
+/// A finished workout: the date as a column, then name, totals and the exercises' figures.
 struct WorkoutCard: View {
     let workout: Workout
     @Environment(ExerciseCatalog.self) private var catalog
@@ -47,33 +69,51 @@ struct WorkoutCard: View {
     @AppStorage("bodyweight") private var bodyweight = 0.0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(workout.name).font(.headline)
-                Text(workout.startedAt.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        let exercises = workout.orderedExercises
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 0) {
+                Text(workout.startedAt.formatted(.dateTime.day()))
+                    .font(.number(26, .heavy))
+                    .foregroundStyle(Theme.chalk)
+                Text(workout.startedAt.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(.system(size: TypeScale.size(13), weight: .semibold))
+                    .foregroundStyle(Theme.ash)
             }
-            HStack(spacing: 16) {
-                Label(Durations.short(workout.duration), systemImage: "clock")
-                Label(unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)), systemImage: "scalemass")
-                Label("\(workout.completedSets.count) set\(workout.completedSets.count == 1 ? "" : "s")", systemImage: "list.bullet")
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(workout.orderedExercises.prefix(4)) { entry in
-                    HStack(spacing: 8) {
-                        ExerciseThumbnail(info: catalog[entry.exerciseID], size: 24)
-                        Text("\(entry.sets.count) × \(catalog.name(entry.exerciseID))").font(.subheadline)
-                    }
+            .frame(width: 44)
+
+            VStack(alignment: .leading, spacing: 9) {
+                Text(workout.name)
+                    .font(.display(16, .bold))
+                    .foregroundStyle(Theme.chalk)
+                    .lineLimit(1)
+                HStack(spacing: 14) {
+                    metric(Durations.short(workout.duration), nil)
+                    metric(unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)), "lifted")
+                    metric("\(workout.completedSets.count)", workout.completedSets.count == 1 ? "set" : "sets")
                 }
-                if workout.exercises.count > 4 {
-                    Text("+ \(workout.exercises.count - 4) more").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: -6) {
+                    ForEach(exercises.prefix(6)) { entry in
+                        ExerciseThumbnail(info: catalog[entry.exerciseID], size: 30)
+                            .overlay(RoundedRectangle(cornerRadius: 30 * 0.24, style: .continuous).strokeBorder(Theme.iron, lineWidth: 2))
+                    }
+                    if exercises.count > 6 {
+                        Text("+\(exercises.count - 6)")
+                            .font(.system(size: TypeScale.size(12), weight: .bold))
+                            .foregroundStyle(Theme.ash)
+                            .padding(.leading, 12)
+                    }
                 }
             }
         }
-        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func metric(_ value: String, _ label: String?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value).font(.system(size: TypeScale.size(14), weight: .semibold).monospacedDigit()).foregroundStyle(Theme.chalk)
+            if let label { Text(label).font(.system(size: TypeScale.size(13))).foregroundStyle(Theme.ash) }
+        }
+        .lineLimit(1)
     }
 }
 
@@ -86,8 +126,7 @@ struct WorkoutDetailView: View {
     @Environment(ExerciseCatalog.self) private var catalog
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("bodyweight") private var bodyweight = 0.0
-    @State private var confirmDelete = false
-    @State private var savedRoutine = false
+    @Environment(\.overlay) private var overlay
     @State private var editing = false
     @State private var records: [PersonalRecord] = []
 
@@ -95,15 +134,15 @@ struct WorkoutDetailView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(workout.name).font(.title2.bold())
+                    Text(workout.name).font(.display(26, .heavy)).foregroundStyle(Theme.chalk)
                     Text(workout.startedAt.formatted(date: .complete, time: .shortened))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: TypeScale.size(15)))
+                        .foregroundStyle(Theme.ash)
                 }
                 HStack {
                     StatTile(title: "Duration", value: Durations.short(workout.duration))
                     StatTile(title: "Volume", value: unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)))
-                    StatTile(title: "Records", value: "\(records.count)", systemImage: "trophy")
+                    StatTile(title: "Records", value: "\(records.count)", tint: records.isEmpty ? Theme.chalk : Theme.signal)
                 }
                 if !workout.notes.isEmpty {
                     Text(workout.notes).font(.subheadline)
@@ -118,7 +157,7 @@ struct WorkoutDetailView: View {
                         HStack(spacing: 12) {
                             ExerciseThumbnail(info: info, size: 40)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(catalog.name(entry.exerciseID)).font(.headline)
+                                Text(catalog.name(entry.exerciseID)).font(.display(16, .bold)).foregroundStyle(Theme.chalk)
                                 if let letter { SupersetTag(letter: letter) }
                             }
                         }
@@ -132,7 +171,7 @@ struct WorkoutDetailView: View {
                         HStack {
                             Text(set.kind.badge ?? "\(entry.orderedSets.prefix(i).filter { $0.kind != .warmup }.count + 1)")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(set.kind == .normal ? Color.secondary : Theme.gold)
+                                .foregroundStyle(set.kind == .normal ? Theme.ash : SetText.color(set.kind))
                                 .frame(width: 26, alignment: .leading)
                             Text(SetText.describe(set, tracking: info?.tracking ?? .weightReps, unit: unit, withRPE: true))
                                 .font(.subheadline.monospacedDigit())
@@ -146,6 +185,7 @@ struct WorkoutDetailView: View {
                 }
             }
         }
+        .inkList()
         .navigationTitle("Workout")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -153,16 +193,16 @@ struct WorkoutDetailView: View {
                 Button("Edit") { editing = true }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button("Repeat Workout", systemImage: "arrow.clockwise") {
-                        session.repeatWorkout(workout)
-                    }
-                    .disabled(session.isActive)
-                    Button("Save as Routine", systemImage: "square.and.arrow.down") { saveAsRoutine() }
-                    Divider()
-                    Button("Delete Workout", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                Button {
+                    overlay.menu(workout.name, subtitle: workout.startedAt.formatted(date: .complete, time: .omitted), [
+                        [.action("Repeat workout", icon: "arrow.clockwise",
+                                 subtitle: session.isActive ? "Finish the current workout first" : "Start it again with the same sets",
+                                 disabled: session.isActive) { session.repeatWorkout(workout) },
+                         .action("Save as routine", icon: "square.and.arrow.down", subtitle: "Start it in one tap next time") { saveAsRoutine() }],
+                        [.action("Delete workout", icon: "trash", destructive: true) { confirmDelete() }],
+                    ])
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Label("More", systemImage: "ellipsis")
                 }
             }
         }
@@ -170,24 +210,19 @@ struct WorkoutDetailView: View {
         .sheet(isPresented: $editing, onDismiss: {
             records = Stats.newRecords(in: workout, context: context)
         }) {
-            EditWorkoutView(workout: workout)
+            EditWorkoutView(workout: workout).overlayHost()
         }
-        .alert("Delete this workout?", isPresented: $confirmDelete) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete Workout", role: .destructive) {
-                let healthID = workout.healthID
-                context.delete(workout)
-                context.saveOrLog()
-                Task { await HealthSync.shared.delete(healthID: healthID) }
-                dismiss()
-            }
-        } message: {
-            Text("This can't be undone.")
-        }
-        .alert("Saved as routine", isPresented: $savedRoutine) {
-            Button("OK") {}
-        } message: {
-            Text("Find \"\(workout.name)\" under Routines on the Workout tab.")
+    }
+
+    private func confirmDelete() {
+        overlay.confirm("Delete this workout?", message: "Its sets and records go too, and it's removed from Apple Health. This can't be undone.",
+                        confirm: "Delete workout", destructive: true) {
+            let healthID = workout.healthID
+            context.delete(workout)
+            context.saveOrLog()
+            Task { await HealthSync.shared.delete(healthID: healthID) }
+            dismiss()
+            overlay.toast("Workout deleted", icon: "trash")
         }
     }
 
@@ -203,6 +238,6 @@ struct WorkoutDetailView: View {
         }
         context.insert(routine)
         context.saveOrLog()
-        savedRoutine = true
+        overlay.toast("Saved as a routine on the Workout tab", icon: "square.and.arrow.down")
     }
 }

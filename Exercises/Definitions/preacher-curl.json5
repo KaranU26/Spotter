@@ -1,43 +1,49 @@
-// Barbell preacher curl. Seated with the armpits over the top edge of the sloped pad
-// (pad from y 1.05, z 0.28 down to y 0.80, z 0.48). The seat is raised to 0.70 so the
-// shoulders clear the pad top; elbows rest on the top of the pad and the forearms lie along it.
+// Barbell preacher curl. Seated, leaning 30° into the sloped pad (from y 1.05, z 0.28 down to
+// y 0.80, z 0.48, about 51° below horizontal) with the armpits over its top edge. The upper arms
+// lie along the pad (same slope, 9.5 cm off its centre line = pad half-thickness + arm radius) with
+// the elbows on its upper half; only the forearms move. Seat at 0.73 so the shoulders sit just above
+// and behind the pad top and the chest rests against its back.
 {
   name: "Preacher Curl",
   equipment: "barbell",
   muscle: "biceps",
   secondary: ["forearms"],
   instructions: [
-    "Sit at the preacher bench with your upper arms flat on the pad.",
-    "Hold the bar with an underhand grip, arms almost straight.",
-    "Curl the bar up until your forearms are vertical, elbows staying on the pad.",
-    "Lower slowly until your arms are nearly straight."
+    "Sit at the preacher bench with your armpits over the top and the backs of your arms flat on the pad.",
+    "Hold the bar with an underhand grip, shoulder-width apart.",
+    "Curl the bar up until your forearms are about vertical, keeping your arms on the pad.",
+    "Lower slowly until your arms are almost straight; don't lock or hyperextend your elbows."
   ],
-  duration: 2.6,
-  props: [{ barbell: { plateRadius: 0.13 } }, { preacherBench: { z: 0, height: 0.70 } }],
+  duration: 2.8,
+  thumbnail: 1.25,
+  props: [{ barbell: { plateRadius: 0.13 } }, { preacherBench: { z: 0, height: 0.73 } }],
 
   poses: {
     down: {
-      hips: [0, 0.786, -0.02],      // on the seat: pad top 0.70 + thigh radius
-      torso: 15,                    // leaning in, chest just behind the pad
-      head: 10,
-      ankle: [0.15, 0.08, 0.30],
+      hips: [0, 0.819, 0.025],      // on the seat: 0.733 + thigh radius
+      torso: 30,                    // leaning in, chest against the back of the pad
+      head: 0,
+      ankle: [0.15, 0.08, 0.26],
       knees: [0.2, 0.3, 1],
-      // Upper arm down and forward over the pad top (world dir y -0.46, z 0.89), elbow on the pad.
-      // `toward` is the up-and-forward side of the upper arm (world y 0.89, z 0.46), so a small
-      // negative bend lays the forearm down along the pad.
-      arm: { dir: [0, -0.22, 0.976], bend: -24, toward: [0, 0.976, 0.215] },
+      // Upper arm along the pad slope (world dir y -0.78, z 0.62), shoulder 15 cm up the slope from
+      // the pad top, elbow ~14 cm down the pad. `toward` is the pad's outward normal (world y 0.62,
+      // z 0.78), so `bend` is plain elbow flexion: 18° at the bottom = arms almost straight, no lockout.
+      arm: { dir: [0, -0.364, 0.931], bend: 18, toward: [0, 0.931, 0.364] },
     },
     up: {
       extends: "down",
-      arm: { dir: [0, -0.22, 0.976], bend: 125, toward: [0, 0.976, 0.215] },
+      arm: { dir: [0, -0.364, 0.931], bend: 108, toward: [0, 0.931, 0.364] },   // forearms just short of vertical, bar in front of the chin
     },
+
   },
 
+  // Lift in 0.8 s, squeeze 0.3 s, lower under control in 1.2 s, short pause at the bottom.
   timeline: [
     { at: 0, pose: "down" },
     { at: 0.3, pose: "down" },
     { at: 1.1, pose: "up" },
     { at: 1.4, pose: "up" },
-    { at: 2.4, pose: "down" },
+    { at: 2.6, pose: "down" },
   ],
+
 }

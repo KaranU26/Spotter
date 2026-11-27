@@ -5,12 +5,14 @@
   equipment: "barbell",
   muscle: "triceps",
   instructions: [
-    "Lie on the bench holding the bar over your chest with a shoulder-width grip.",
-    "Let your upper arms tilt slightly back towards your head.",
-    "Bend only your elbows to lower the bar towards your forehead.",
-    "Straighten your arms to press it back up."
+    "Lie on the bench, feet flat, holding the bar at arm's length above your shoulders with a shoulder-width grip.",
+    "Tilt your upper arms slightly back towards your head and keep them there.",
+    "Bend only your elbows to lower the bar slowly to just above your forehead.",
+    "Straighten your arms to press it back up, elbows pointing at the ceiling."
+
   ],
-  duration: 2.6,
+  duration: 2.8,
+  thumbnail: 1.45,
   props: [{ barbell: { plateRadius: 0.13 } }, { flatBench: { z: -0.25 } }],
 
   poses: {
@@ -28,11 +30,13 @@
     },
   },
 
+  // Lower slowly (1.1 s), brief pause, press up in 0.9 s.
   timeline: [
     { at: 0, pose: "top" },
     { at: 0.3, pose: "top" },
-    { at: 1.25, pose: "bottom" },
     { at: 1.4, pose: "bottom" },
-    { at: 2.3, pose: "top" },
+    { at: 1.55, pose: "bottom" },
+    { at: 2.45, pose: "top" },
   ],
+
 }

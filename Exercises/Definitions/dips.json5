@@ -6,23 +6,26 @@
   secondary: ["chest", "shoulders"],
   tracking: "reps",
   instructions: [
-    "Support yourself on the bars with straight arms, knees bent and feet behind you.",
-    "Lean forward slightly and bend your elbows to lower your body.",
+    "Support yourself on the bars with straight arms, shoulders down, knees bent and feet behind you.",
+    "Lean forward slightly and lower slowly, elbows tracking back, not out.",
     "Stop when your upper arms are about parallel to the floor.",
-    "Press back up to straight arms."
+    "Press back up to straight arms without shrugging your shoulders."
   ],
-  duration: 2.6,
+  duration: 3.2,
+  thumbnail: 2.0,
   props: [{ dipBars: { height: 1.05, width: 0.55 } }],
 
   poses: {
     top: {
-      hips: [0, 1.117, -0.08],
+      // Shoulders pressed down away from the ears lifts the body 2 cm on the straight arms.
+      hips: [0, 1.157, -0.08],
       torso: 10,
       // Shins point back from the knees; the ankle keeps the same offset from the hips in every pose.
-      ankle: [0.09, 0.58, -0.35],
-      toe: [0.09, 0.45, -0.40],    // toes pointed
+      ankle: [0.09, 0.62, -0.35],
+      toe: [0.09, 0.49, -0.40],    // toes pointed
       knees: [0.1, 0, 1],
-      hand: { world: [0.275, 1.06, 0] },   // straight arms, shoulders over the hands
+      scapula: [-0.02, 0],         // shoulders pressed down, away from the ears
+      hand: { world: [0.275, 1.06, 0] },   // straight arms, shoulders over the hands and pressed down (no shrug)
       elbows: [0.2, 0, -1],        // elbows bend straight back
     },
     bottom: {
@@ -31,6 +34,7 @@
       hips: [0, 0.874, -0.02],
       torso: 25,
       head: 10,
+      scapula: [0, -0.02],         // no shrug and no rolling forward: blades held slightly back
       ankle: [0.09, 0.337, -0.29],
       toe: [0.09, 0.207, -0.34],
     },
@@ -39,8 +43,8 @@
   timeline: [
     { at: 0, pose: "top" },
     { at: 0.3, pose: "top" },
-    { at: 1.3, pose: "bottom" },
-    { at: 1.45, pose: "bottom" },
-    { at: 2.35, pose: "top" },
+    { at: 1.9, pose: "bottom" },    // slow, controlled lowering
+    { at: 2.05, pose: "bottom" },
+    { at: 2.95, pose: "top" },
   ],
 }

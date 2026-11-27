@@ -29,14 +29,14 @@
       extends: "top",
       hips: [0, 0.86, -0.18],
       torso: 42,
-      head: -15,
+      head: -10,
       hand: { world: [0.22, 0.72, 0.12] },
     },
     bottom: {
       extends: "top",
       hips: [0, 0.80, -0.33],        // hips far back; knees hardly bend more than at the top
       torso: 80,                     // back nearly flat
-      head: -35,                     // neck stays neutral
+      head: -20,                     // neck neutral: eyes on the floor a little ahead
       hand: { world: [0.22, 0.35, 0.09] },  // mid-shin; plates (r 0.225) stay ~12 cm off the floor
     },
   },

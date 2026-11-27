@@ -1,5 +1,7 @@
 // Dumbbell reverse lunge: the right leg steps back, the left leg does the work.
 // The right foot uses ankleR/toeR overrides; a middle key lifts it so it doesn't slide along the floor.
+// At the bottom both knees are at about 90°: front shin near vertical (knee over mid-foot), rear thigh
+// vertical with the knee a few centimetres off the floor. The hips travel back between the feet.
 {
   name: "Dumbbell Reverse Lunge",
   camera: { yaw: 65 },   // reads better from the side
@@ -8,11 +10,12 @@
   secondary: ["glutes", "hamstrings", "adductors"],
   instructions: [
     "Stand tall with a dumbbell in each hand at your sides.",
-    "Step one foot back and lower until both knees are bent about 90 degrees.",
-    "Keep your torso upright and front knee over your toes.",
-    "Push through the front heel to bring the back foot in and stand."
+    "Take a long step back and lower until both knees are bent about 90 degrees.",
+    "Keep your torso tall, front knee over mid-foot and back knee just off the floor.",
+    "Push through your whole front foot to bring the back foot in and stand."
   ],
-  duration: 2.9,
+  duration: 3.0,
+  thumbnail: 1.55,
   props: [{ dumbbells: { axis: [0, 0, 1] } }],
 
   poses: {
@@ -22,32 +25,32 @@
       ankle: [0.12, 0.08, 0],
       arm: { dir: [0.12, -1, 0], bend: 5 },   // dumbbells hang at the sides
     },
-    // Right foot in the air halfway back, hips starting to drop.
+    // Right foot in the air halfway back, hips starting to drop and move back.
     step: {
       extends: "stand",
-      hips: [0, 0.80, -0.06],
-      torso: 4,
-      ankleR: [-0.12, 0.20, -0.40],
-      toeR: [-0.12, 0.13, -0.29],
+      hips: [0, 0.80, -0.14],
+      torso: 5,
+      ankleR: [-0.12, 0.20, -0.45],
+      toeR: [-0.12, 0.13, -0.34],
     },
     bottom: {
       extends: "stand",
-      hips: [0, 0.52, -0.16],
-      torso: 6,
+      hips: [0, 0.56, -0.35],
+      torso: 8,
       head: -5,
-      // Back foot on the ball of the foot, heel up, 75 cm behind the front ankle.
-      ankleR: [-0.12, 0.14, -0.75],
-      toeR: [-0.12, 0.05, -0.64],
+      // Back foot on the ball of the foot, heel up, 78 cm behind the front ankle.
+      ankleR: [-0.12, 0.14, -0.78],
+      toeR: [-0.12, 0.05, -0.67],
     },
   },
 
   timeline: [
     { at: 0, pose: "stand" },
     { at: 0.30, pose: "stand" },
-    { at: 0.75, pose: "step", ease: "in" },
-    { at: 1.25, pose: "bottom", ease: "out" },
-    { at: 1.45, pose: "bottom" },
-    { at: 1.95, pose: "step", ease: "in" },
-    { at: 2.45, pose: "stand", ease: "out" },
+    { at: 0.88, pose: "step", ease: "in" },
+    { at: 1.45, pose: "bottom", ease: "out" },
+    { at: 1.65, pose: "bottom" },
+    { at: 2.15, pose: "step", ease: "in" },
+    { at: 2.65, pose: "stand", ease: "out" },
   ],
 }

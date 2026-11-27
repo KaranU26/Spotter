@@ -60,6 +60,7 @@ struct ExerciseProgressChart: View {
     @State private var metric: ProgressMetric?
     @State private var range: ChartRange = .quarter
     @State private var selectedDate: Date?
+    @Environment(\.overlay) private var overlay
 
     private struct Point: Identifiable {
         let date: Date
@@ -78,47 +79,73 @@ struct ExerciseProgressChart: View {
 
         Card {
             HStack {
-                Menu {
-                    Picker("Metric", selection: Binding(get: { metric }, set: { self.metric = $0 })) {
-                        ForEach(options) { Text($0.rawValue).tag($0) }
+                Button {
+                    overlay.choose("Chart", options: options.map { Choice($0, $0.rawValue) }, selected: metric) { picked in
+                        withAnimation(Motion.snappy) { self.metric = picked }
                     }
                 } label: {
-                    HStack(spacing: 4) {
-                        Text(metric.rawValue).font(.headline)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                    HStack(spacing: 6) {
+                        Text(metric.rawValue).font(.display(17, .bold)).foregroundStyle(Theme.chalk)
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ash)
                     }
                 }
-                .tint(.primary)
+                .buttonStyle(.pressable)
                 Spacer()
                 if let shown = selected ?? points.last {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(metric.format(shown.value, unit: unit)).font(.subheadline.weight(.semibold).monospacedDigit())
-                        Text(shown.date.formatted(date: .abbreviated, time: .omitted)).font(.caption2).foregroundStyle(.secondary)
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(metric.format(shown.value, unit: unit))
+                            .font(.number(18, .bold))
+                            .foregroundStyle(selected == nil ? Theme.chalk : Theme.signal)
+                            .contentTransition(.numericText())
+                        Text(shown.date.formatted(date: .abbreviated, time: .omitted))
+                            .font(.system(size: TypeScale.size(12))).foregroundStyle(Theme.ash)
                     }
+                    .animation(Motion.snappy, value: shown.date)
                 }
             }
 
             if points.count >= 2 {
+                let low = (points.map(\.value).min() ?? 0)
+                let high = (points.map(\.value).max() ?? 1)
+                let floor = low - (high - low) * 0.15
                 Chart(points) { p in
+                    AreaMark(x: .value("Date", p.date), yStart: .value("Floor", floor), yEnd: .value(metric.rawValue, p.value))
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(LinearGradient(colors: [Theme.signal.opacity(0.28), Theme.signal.opacity(0)],
+                                                        startPoint: .top, endPoint: .bottom))
                     LineMark(x: .value("Date", p.date), y: .value(metric.rawValue, p.value))
                         .interpolationMethod(.monotone)
+                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .foregroundStyle(Theme.signal)
                     PointMark(x: .value("Date", p.date), y: .value(metric.rawValue, p.value))
-                        .symbolSize(p.date == selected?.date ? 80 : 24)
+                        .symbolSize(p.date == selected?.date ? 110 : 22)
+                        .foregroundStyle(p.date == selected?.date ? Theme.chalk : Theme.signal)
                     if let selected {
                         RuleMark(x: .value("Selected", selected.date))
-                            .foregroundStyle(.white.opacity(0.25))
+                            .foregroundStyle(Theme.chalk.opacity(0.25))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     }
                 }
-                .chartYScale(domain: .automatic(includesZero: false))
+                .chartYScale(domain: floor...(high + (high - low) * 0.08 + 0.0001))
                 .chartXSelection(value: $selectedDate)
-                .foregroundStyle(Theme.accent)
-                .frame(height: 180)
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in
+                        AxisGridLine().foregroundStyle(Theme.rule)
+                        AxisValueLabel().foregroundStyle(Theme.ash)
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                        AxisValueLabel(format: .dateTime.month(.abbreviated).day()).foregroundStyle(Theme.ash)
+                    }
+                }
+                .frame(height: 190)
 
                 if let first = points.first, let last = points.last, first.value > 0 {
                     let change = (last.value - first.value) / first.value
                     Text("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% over \(points.count) sessions")
                         .font(.caption)
-                        .foregroundStyle(change >= 0 ? .green : .orange)
+                        .foregroundStyle(change >= 0 ? Theme.positiveText : Theme.ash)
                 }
             } else {
                 Text("Not enough sessions in this range.")
@@ -127,10 +154,7 @@ struct ExerciseProgressChart: View {
                     .frame(maxWidth: .infinity, minHeight: 80)
             }
 
-            Picker("Range", selection: $range) {
-                ForEach(ChartRange.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            SegmentedTabs(options: ChartRange.allCases.map { ($0, $0.rawValue) }, selection: $range, compact: true)
         }
     }
 }

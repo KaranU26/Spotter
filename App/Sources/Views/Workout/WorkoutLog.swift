@@ -15,7 +15,11 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
     @ViewBuilder var footer: Footer
 
     @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(\.keypad) private var keypad
+    @Environment(\.overlay) private var overlay
     @State private var previous: [String: [WorkoutSet]] = [:]
+    /// All-time bests before this workout, for flagging records as they happen.
+    @State private var bests: [String: ExerciseRecords] = [:]
     @State private var showPicker = false
     @State private var replacing: WorkoutExercise?
     @State private var pairing: WorkoutExercise?
@@ -27,11 +31,12 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         let workout = editor.workout
         let entries = workout.orderedExercises
         let letters = Superset.letters(for: entries.map(\.supersetGroup))
+        ScrollViewReader { proxy in
         List {
             header
 
             ForEach(entries) { entry in
-                ExerciseLogSection(entry: entry, previous: previous[entry.exerciseID] ?? [], editor: editor,
+                ExerciseLogSection(entry: entry, previous: previous[entry.exerciseID] ?? [], best: bests[entry.exerciseID], editor: editor,
                                    supersetLetter: entry.supersetGroup.flatMap { letters[$0] },
                                    onToggle: { set, prev in onToggle(set, entry, prev) },
                                    onAction: { handle($0, entry) })
@@ -41,44 +46,57 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
                 Button {
                     showPicker = true
                 } label: {
-                    Label("Add Exercise", systemImage: "plus")
-                        .frame(maxWidth: .infinity)
-                        .font(.headline)
+                    Label("Add exercise", systemImage: "plus")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primaryLarge)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
-                .controlSize(.large)
+                .listRowSeparator(.hidden)
                 footer
             }
         }
-        .listSectionSpacing(14)
+        .listSectionSpacing(16)
+        .inkList()
+        .onChange(of: keypad?.active?.scrollID) { _, id in
+            // Row ids are PersistentIdentifiers; scrollTo matches on the concrete type, not AnyHashable.
+            guard let row = id?.base as? PersistentIdentifier else { return }
+            // Wait for the keypad's inset to reach the list, then lift the row into the space above it.
+            Task {
+                try? await Task.sleep(for: .milliseconds(80))
+                withAnimation(Motion.snappy) { proxy.scrollTo(row, anchor: UnitPoint(x: 0.5, y: 0.75)) }
+            }
+        }
+        }
         .scrollDismissesKeyboard(.interactively)
-        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
+        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0, showsStart: false) }
         .task(id: workout.exercises.map(\.exerciseID)) {
             for id in Set(workout.exercises.map(\.exerciseID)) where previous[id] == nil {
-                previous[id] = Stats.previousSets(of: id, before: workout.startedAt, in: editor.context)
+                let sessions = Stats.sessions(of: id, in: editor.context).filter { $0.workout != workout }
+                previous[id] = sessions.first { $0.date < workout.startedAt }?.sets ?? []
+                let earlier = sessions.filter { $0.date < workout.startedAt }
+                if !earlier.isEmpty { bests[id] = ExerciseRecords(sets: earlier.flatMap(\.sets)) }
             }
         }
         .sheet(isPresented: $showPicker) {
-            ExercisePickerView { editor.add($0) }
+            ExercisePickerView { editor.add($0) }.overlayHost()
         }
         .sheet(item: $replacing) { entry in
-            ExercisePickerView(title: "Replace Exercise", allowsMultiple: false) { picked in
+            ExercisePickerView(title: "Replace Exercise", allowsMultiple: false, similarTo: entry.exerciseID) { picked in
                 if let info = picked.first { editor.replace(entry, with: info) }
             }
+            .overlayHost()
         }
         .sheet(item: $pairing) { entry in
-            SupersetPickerView(entry: entry, editor: editor)
+            SupersetPickerView(entry: entry, editor: editor).overlayHost()
         }
         .sheet(isPresented: $reordering) {
-            ReorderExercisesView(editor: editor)
+            ReorderExercisesView(editor: editor).overlayHost()
         }
         .sheet(item: $warmingUp) { entry in
-            WarmupView(entry: entry, editor: editor, previous: previous[entry.exerciseID] ?? [])
+            WarmupView(entry: entry, editor: editor, previous: previous[entry.exerciseID] ?? []).overlayHost()
         }
         .sheet(item: $plates) { entry in
-            PlateCalculatorView(targetKg: Self.plateTarget(entry, previous: previous[entry.exerciseID] ?? []))
+            PlateCalculatorView(targetKg: Self.plateTarget(entry, previous: previous[entry.exerciseID] ?? [])).overlayHost()
         }
     }
 
@@ -90,7 +108,13 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         case .reorder: reordering = true
         case .warmups: warmingUp = entry
         case .plates: plates = entry
-        case .remove: withAnimation { editor.remove(entry) }
+        case .remove:
+            let name = catalog.name(entry.exerciseID)
+            let snapshot = withAnimation(Motion.snappy) { editor.removeForUndo(entry) }
+            Haptics.remove()
+            overlay.toast("Removed \(name)", icon: "trash", actionTitle: "Undo", silent: true) {
+                withAnimation(Motion.snappy) { editor.restore(snapshot) }
+            }
         }
     }
 
@@ -108,65 +132,104 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
 struct ExerciseLogSection: View {
     @Bindable var entry: WorkoutExercise
     let previous: [WorkoutSet]
+    var best: ExerciseRecords?
     let editor: WorkoutEditor
     let supersetLetter: String?
     let onToggle: (WorkoutSet, WorkoutSet?) -> Void
     let onAction: (ExerciseAction) -> Void
 
     @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("rpeEnabled") private var rpeEnabled = false
+    @Environment(\.overlay) private var overlay
+    /// The figure demonstrating the lift, opened from the thumbnail.
+    @State private var showForm = false
 
     static let restOptions = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300]
 
     var body: some View {
         let info = catalog[entry.exerciseID]
         let tracking = info?.tracking ?? .weightReps
+        let done = entry.sets.filter(\.completed).count
         Section {
             HStack(spacing: 12) {
+                Button {
+                    withAnimation(Motion.response(reduceMotion)) { showForm.toggle() }
+                } label: {
+                    ExerciseThumbnail(info: info, size: 46)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: showForm ? "chevron.up" : "play.fill")
+                                .font(.system(size: 8, weight: .heavy))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 16, height: 16)
+                                .background(Theme.chalk, in: Circle())
+                                .offset(x: 3, y: 3)
+                        }
+                }
+                .buttonStyle(.pressable)
+                .disabled(info == nil)
+                .accessibilityLabel(showForm ? "Hide demonstration" : "Show demonstration")
+
                 NavigationLink(value: info) {
-                    HStack(spacing: 12) {
-                        ExerciseThumbnail(info: info, size: 44)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(catalog.name(entry.exerciseID))
-                                .font(.headline)
-                                .foregroundStyle(Theme.accent)
-                                .multilineTextAlignment(.leading)
-                            if let supersetLetter {
-                                SupersetTag(letter: supersetLetter)
-                            }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(catalog.name(entry.exerciseID))
+                            .font(.display(17, .bold))
+                            .foregroundStyle(Theme.chalk)
+                            .multilineTextAlignment(.leading)
+                        HStack(spacing: 8) {
+                            if let supersetLetter { SupersetTag(letter: supersetLetter) }
+                            Text("\(done) of \(entry.sets.count) set\(entry.sets.count == 1 ? "" : "s")")
+                                .font(.system(size: TypeScale.size(13), weight: .medium).monospacedDigit())
+                                .foregroundStyle(done > 0 && done == entry.sets.count ? Theme.signalText : Theme.ash)
+                                .contentTransition(.numericText())
                         }
                     }
                 }
                 .disabled(info == nil)
-                Spacer()
+                Spacer(minLength: 0)
                 menu(info: info, tracking: tracking)
             }
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             .listRowBackground(SupersetRowBackground(letter: supersetLetter))
 
-            TextField("Add notes", text: $entry.notes, axis: .vertical)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            if showForm, let info {
+                ExerciseAnimationView(info: info)
+                    .frame(height: 230)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.field + 4, style: .continuous))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
+                    .listRowBackground(Theme.iron)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+            }
+
+            TextField("Notes", text: $entry.notes, axis: .vertical)
+                .font(.system(size: TypeScale.size(15)))
+                .foregroundStyle(Theme.chalk.opacity(0.8))
 
             if editor.isLive, let suggestion = suggestion(info: info, tracking: tracking) {
                 SuggestionRow(suggestion: suggestion, applied: isApplied(suggestion)) {
-                    withAnimation { apply(suggestion) }
+                    withAnimation(Motion.snappy) { apply(suggestion) }
                 }
             }
 
             if editor.isLive {
-                Menu {
-                    Picker("Rest timer", selection: $entry.restSeconds) {
-                        ForEach(Self.restOptions, id: \.self) { s in
-                            Text(s == 0 ? "Off" : Durations.clock(s)).tag(s)
-                        }
-                    }
+                Button {
+                    overlay.choose("Rest timer", subtitle: "Starts when you tick a set of \(catalog.name(entry.exerciseID)).",
+                                   options: Self.restChoices, selected: entry.restSeconds, layout: .grid(columns: 5)) { entry.restSeconds = $0 }
                 } label: {
-                    Label(restLabel, systemImage: "timer")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.accent)
+                    HStack(spacing: 6) {
+                        Image(systemName: "timer")
+                        Text(restLabel)
+                    }
+                    .font(.system(size: TypeScale.size(13), weight: .semibold))
+                    .foregroundStyle(Theme.chalk)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Theme.steel, in: Capsule())
+                    .minimumHitTarget(width: false)
                 }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Rest timer, \(restLabel)")
             }
 
             SetHeaderRow(tracking: tracking, unit: unit, showRPE: rpeEnabled)
@@ -174,63 +237,79 @@ struct ExerciseLogSection: View {
             let sets = entry.orderedSets
             ForEach(Array(sets.enumerated()), id: \.element.persistentModelID) { index, set in
                 let prev = Self.matchingPrevious(for: index, in: sets, previous: previous)
-                SetRow(set: set, number: number(of: set, in: sets), tracking: tracking, previous: prev, showRPE: rpeEnabled) {
+                let setNumber = number(of: set, in: sets)
+                let slot = KeypadSlot(exerciseOrder: entry.order, setIndex: index,
+                                      title: "\(catalog.name(entry.exerciseID)), \(set.kind == .normal ? "set \(setNumber)" : set.kind.label.lowercased())",
+                                      equipment: info?.equipment,
+                                      complete: { toggle(set, prev, tracking: tracking) }, isCompleted: { set.completed })
+                SetRow(set: set, number: setNumber, tracking: tracking, previous: prev, showRPE: rpeEnabled, slot: slot,
+                       isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best)) {
                     dismissKeyboard()
-                    onToggle(set, prev)
+                    toggle(set, prev, tracking: tracking)
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
-                        withAnimation { editor.remove(set, from: entry) }
+                        let snapshot = withAnimation(Motion.snappy) { editor.removeForUndo(set, from: entry) }
+                        Haptics.remove()
+                        overlay.toast("Set deleted", icon: "trash", actionTitle: "Undo", silent: true) {
+                            withAnimation(Motion.snappy) { editor.restore(snapshot, in: entry) }
+                        }
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
+                    .tint(Theme.Plate.red)
                 }
             }
             .onMove { from, to in editor.moveSets(in: entry, from: from, to: to) }
 
             Button {
-                withAnimation { editor.addSet(to: entry) }
+                withAnimation(Motion.response(reduceMotion)) { editor.addSet(to: entry) }
             } label: {
-                Label("Add Set", systemImage: "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
+                Label("Add set", systemImage: "plus")
             }
-            .buttonStyle(.bordered)
-            .tint(.secondary)
+            .buttonStyle(.secondary)
+            .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 12, trailing: 12))
         }
     }
 
     private var restLabel: String {
-        let time = entry.restSeconds == 0 ? "Off" : Durations.clock(entry.restSeconds)
-        if supersetLetter != nil, !editor.isLastInSuperset(entry) { return "Rest timer: after superset" }
-        return "Rest timer: \(time)"
+        if supersetLetter != nil, !editor.isLastInSuperset(entry) { return "Rest after superset" }
+        return entry.restSeconds == 0 ? "Rest off" : "Rest \(Durations.clock(entry.restSeconds))"
     }
 
+    static let restChoices = restOptions.map { Choice($0, $0 == 0 ? "Off" : Durations.clock($0)) }
+
     private func menu(info: ExerciseInfo?, tracking: Tracking) -> some View {
-        Menu {
-            Button("Replace Exercise", systemImage: "arrow.triangle.2.circlepath") { onAction(.replace) }
+        Button {
+            var main: [MenuItem] = [.action("Replace exercise", icon: "arrow.triangle.2.circlepath",
+                                            subtitle: "See similar ones first") { onAction(.replace) }]
             if entry.supersetGroup == nil {
-                Button("Superset With…", systemImage: "link") { onAction(.superset) }
+                main.append(.action("Superset with…", icon: "link") { onAction(.superset) })
             } else {
-                Button("Add to Superset…", systemImage: "link") { onAction(.superset) }
-                Button("Remove From Superset", systemImage: "link.badge.plus") { onAction(.removeFromSuperset) }
+                main.append(.action("Add to superset…", icon: "link") { onAction(.superset) })
+                main.append(.action("Remove from superset", icon: "link.badge.plus") { onAction(.removeFromSuperset) })
             }
-            Button("Reorder Exercises", systemImage: "arrow.up.arrow.down") { onAction(.reorder) }
+            main.append(.action("Reorder exercises", icon: "arrow.up.arrow.down") { onAction(.reorder) })
+            var tools: [MenuItem] = []
             if tracking == .weightReps {
-                Divider()
-                Button("Warm-up Sets", systemImage: "flame") { onAction(.warmups) }
+                tools.append(.action("Warm-up sets", icon: "flame", subtitle: "Build up to your working weight") { onAction(.warmups) })
                 if info?.equipment == "barbell" || info?.equipment == "plate" {
-                    Button("Plate Calculator", systemImage: "circle.grid.2x1") { onAction(.plates) }
+                    tools.append(.action("Plate calculator", icon: "circle.grid.2x1", subtitle: "What to load on each side") { onAction(.plates) })
                 }
             }
-            Divider()
-            Button("Remove Exercise", systemImage: "trash", role: .destructive) { onAction(.remove) }
+            let remove: [MenuItem] = [.action("Remove exercise", icon: "trash", destructive: true) { onAction(.remove) }]
+            overlay.menu(catalog.name(entry.exerciseID), subtitle: info.map { "\($0.muscleName), \($0.equipmentName.lowercased())" },
+                         [main, tools, remove].filter { !$0.isEmpty })
         } label: {
             Image(systemName: "ellipsis")
-                .font(.headline)
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Theme.chalk)
+                .frame(width: 34, height: 34)
+                .background(Theme.steel, in: Circle())
+                .minimumHitTarget()
         }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Exercise options")
     }
 
     // MARK: Next-weight suggestion
@@ -256,6 +335,38 @@ struct ExerciseLogSection: View {
         for set in openWorkingSets {
             if let weight = s.weight { set.weight = weight }
             set.reps = s.reps
+        }
+    }
+
+    /// Ticks or unticks a set, and celebrates when it's a record.
+    private func toggle(_ set: WorkoutSet, _ prev: WorkoutSet?, tracking: Tracking) {
+        let wasDone = set.completed
+        onToggle(set, prev)
+        if wasDone { Haptics.select() }   // unticking
+        if set.completed, editor.isLive, Self.isRecord(set, tracking: tracking, best: best) {
+            Haptics.record()
+            overlay.toast("New record: \(catalog.name(entry.exerciseID)), \(SetText.describe(set, tracking: tracking, unit: unit))",
+                          icon: "trophy.fill", silent: true)
+        }
+    }
+
+    /// Beats every earlier session of this exercise. Needs some history, so a first try isn't a "record".
+    static func isRecord(_ set: WorkoutSet, tracking: Tracking, best: ExerciseRecords?) -> Bool {
+        guard set.completed, set.kind != .warmup, let best else { return false }
+        switch tracking {
+        case .weightReps, .weightedReps:
+            if let e1rm = set.estimatedOneRepMax, let old = best.bestOneRepMax, e1rm > old + 0.01 { return true }
+            if let w = set.weight, w > 0, let old = best.heaviest, w > old + 0.01 { return true }
+            return false
+        case .reps, .assistedReps:
+            guard let reps = set.reps, let old = best.mostReps else { return false }
+            return reps > old
+        case .duration:
+            guard let s = set.seconds, let old = best.longestHold else { return false }
+            return s > old
+        case .distanceDuration:
+            guard let d = set.distance, let old = best.longestDistance else { return false }
+            return d > old
         }
     }
 
@@ -295,11 +406,17 @@ struct SuggestionRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button(applied ? "Applied" : "Apply", action: onApply)
-                .font(.caption.weight(.semibold))
-                .buttonStyle(.bordered)
-                .tint(tint)
-                .disabled(applied)
+            Button(action: onApply) {
+                Text(applied ? "Applied" : "Apply")
+                    .font(.system(size: TypeScale.size(13), weight: .bold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .foregroundStyle(applied ? Theme.ash : Theme.ink)
+                    .background(applied ? Theme.steel : Theme.chalk, in: Capsule())
+                    .minimumHitTarget(width: false)
+            }
+            .buttonStyle(.pressable)
+            .disabled(applied)
         }
         .padding(.vertical, 2)
     }
@@ -320,13 +437,14 @@ struct SuggestionRow: View {
         }
     }
 
-    private var tint: Color { suggestion.kind == .repeatWeight ? .orange : .green }
+    private var tint: Color { suggestion.kind == .repeatWeight ? Theme.ash : Theme.signalText }
 }
 
 // MARK: Supersets
 
 enum SupersetStyle {
-    static let palette: [Color] = [.purple, .orange, .teal, .pink, .green, .yellow]
+    /// Plate colours in order: A red, B blue, C yellow, D green.
+    static let palette: [Color] = [Theme.Plate.red, Theme.Plate.blue, Theme.Plate.yellow, Theme.Plate.green]
 
     static func color(_ letter: String) -> Color {
         let i = Int((letter.unicodeScalars.first?.value ?? 65) - 65)
@@ -338,21 +456,21 @@ struct SupersetTag: View {
     let letter: String
 
     var body: some View {
-        Label("Superset \(letter)", systemImage: "link")
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(SupersetStyle.color(letter).opacity(0.2), in: Capsule())
-            .foregroundStyle(SupersetStyle.color(letter))
+        HStack(spacing: 4) {
+            Circle().fill(SupersetStyle.color(letter)).frame(width: 7, height: 7)
+            Text("Superset \(letter)")
+        }
+        .font(.system(size: TypeScale.size(12), weight: .bold))
+        .foregroundStyle(Theme.chalk)   // plate colours are too light for text; the dot carries the colour
     }
 }
 
-/// Card background with a coloured stripe on the left for superset members.
+/// Card background with a plate-coloured edge on the left for superset members.
 struct SupersetRowBackground: View {
     let letter: String?
 
     var body: some View {
-        Theme.card.overlay(alignment: .leading) {
+        Theme.iron.overlay(alignment: .leading) {
             if let letter {
                 SupersetStyle.color(letter).frame(width: 4)
             }
@@ -445,8 +563,8 @@ struct SetHeaderRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("SET").frame(width: 32)
-            Text(planning ? "TARGET" : "PREVIOUS").frame(maxWidth: .infinity)
+            Text("Set").frame(width: 32)
+            Text(planning ? "Target" : "Previous").frame(maxWidth: .infinity)
             let columns = SetColumns(tracking: tracking, unit: unit)
             Text(columns.first).frame(width: columns.second == nil ? 70 : 60)
             if let second = columns.second {
@@ -455,10 +573,10 @@ struct SetHeaderRow: View {
             if showRPE && !planning {
                 Text("RPE").frame(width: 40)
             }
-            Image(systemName: "checkmark").frame(width: 34).opacity(planning ? 0 : 1)
+            Image(systemName: "checkmark").frame(width: 40).opacity(planning ? 0 : 1)
         }
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(.secondary)
+        .font(.system(size: TypeScale.size(12), weight: .semibold))
+        .foregroundStyle(Theme.ash)
     }
 }
 
@@ -468,14 +586,14 @@ struct SetColumns {
     let second: String?
 
     init(tracking: Tracking, unit: WeightUnit) {
-        let weight = unit.rawValue.uppercased()
+        let weight = unit.rawValue
         switch tracking {
-        case .weightReps: first = weight; second = "REPS"
-        case .weightedReps: first = "+\(weight)"; second = "REPS"
-        case .assistedReps: first = "−\(weight)"; second = "REPS"
-        case .reps: first = "REPS"; second = nil
-        case .duration: first = "SEC"; second = nil
-        case .distanceDuration: first = unit.distanceUnit.uppercased(); second = "MIN"
+        case .weightReps: first = weight; second = "Reps"
+        case .weightedReps: first = "+\(weight)"; second = "Reps"
+        case .assistedReps: first = "−\(weight)"; second = "Reps"
+        case .reps: first = "Reps"; second = nil
+        case .duration: first = "Sec"; second = nil
+        case .distanceDuration: first = unit.distanceUnit; second = "Min"
         }
     }
 }
@@ -486,9 +604,13 @@ struct SetRow: View {
     let tracking: Tracking
     let previous: WorkoutSet?
     var showRPE = false
+    var slot: KeypadSlot?
+    var isRecord = false
     let onToggle: () -> Void
 
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.overlay) private var overlay
 
     var body: some View {
         HStack(spacing: 6) {
@@ -501,48 +623,102 @@ struct SetRow: View {
                 set.seconds = previous.seconds
                 set.distance = previous.distance
             } label: {
-                Text(previous.map { SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: .infinity)
+                ZStack {
+                    if isRecord {
+                        Label("Record", systemImage: "trophy.fill")
+                            .font(.system(size: TypeScale.size(12), weight: .heavy))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 9)
+                            .frame(minHeight: 24)
+                            .background(Theme.signal, in: Capsule())
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    } else {
+                        Text(previous.map { SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                            .font(.system(size: TypeScale.size(14)).monospacedDigit())
+                            .foregroundStyle(Theme.ash)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(previousLabel)
+            .accessibilityHint(previous == nil ? "" : "Copies it into this set")
 
-            SetFields(set: set, tracking: tracking, previous: previous)
+            SetFields(set: set, tracking: tracking, previous: previous, completed: set.completed, slot: slot)
 
             if showRPE {
                 RPEMenu(rpe: $set.rpe).frame(width: 40)
             }
 
-            Button(action: onToggle) {
-                Image(systemName: "checkmark")
-                    .font(.subheadline.weight(.bold))
-                    .frame(width: 34, height: 30)
-                    .background(set.completed ? Color.green : Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
-                    .foregroundStyle(set.completed ? .white : .secondary)
-            }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: set.completed)
+            TickButton(done: set.completed, number: number, action: onToggle)
         }
-        .listRowBackground(set.completed ? Color.green.opacity(0.16) : Theme.card)
+        .listRowBackground(
+            ZStack(alignment: .leading) {
+                Theme.iron
+                // Ticking wipes a chalk wash across the row from the left.
+                Theme.chalk.opacity(0.09)
+                    .scaleEffect(x: set.completed ? 1 : 0, anchor: .leading)
+            }
+            .animation(Motion.response(reduceMotion), value: set.completed)
+        )
+    }
+
+    /// What VoiceOver reads for the Previous column, including a record.
+    private var previousLabel: String {
+        let last = previous.map { "Previous: \(SetText.describe($0, tracking: tracking, unit: unit))" } ?? "No previous set"
+        return isRecord ? "Personal record. \(last)" : last
     }
 
     private var kindMenu: some View {
-        Menu {
-            Picker("Set type", selection: Binding(get: { set.kind }, set: { set.kind = $0 })) {
-                ForEach(SetKind.allCases, id: \.self) { kind in
-                    Text(kind.label).tag(kind)
-                }
+        Button {
+            overlay.choose("Set \(number)", subtitle: "What kind of set is this?", options: SetKind.choices,
+                           selected: set.kind, layout: .grid(columns: 2)) { kind in
+                withAnimation(Motion.snappy) { set.kind = kind }
             }
         } label: {
             Text(set.kind.badge ?? "\(number)")
-                .font(.subheadline.weight(.bold).monospacedDigit())
+                .font(.number(15, .bold))
                 .foregroundStyle(SetText.color(set.kind))
-                .frame(width: 30, height: 30)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .frame(width: 30, height: 34)
+                .background(set.completed ? Color.clear : Theme.steel.opacity(0.6),
+                            in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .minimumHitTarget(width: false)
         }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Set \(number), \(set.kind.label)")
+        .accessibilityHint("Changes the set type")
+    }
+}
+
+/// The tick at the end of a set row: steel when open, chalk when done, with a bounce and a haptic.
+struct TickButton: View {
+    let done: Bool
+    var number: Int? = nil
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(done ? Theme.chalk : Theme.steel)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 15, weight: .heavy))
+                    .foregroundStyle(done ? Theme.ink : Theme.ash)
+                    .symbolEffect(.bounce.up.byLayer, options: .speed(1.6), value: reduceMotion ? false : done)
+            }
+            .frame(width: 44, height: 34)
+            .scaleEffect(done ? 1 : 0.94)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.28, dampingFraction: 0.55), value: done)
+            .minimumHitTarget(width: false)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(number.map { "Set \($0) done" } ?? "Set done")
+        .accessibilityValue(done ? "Done" : "Not done")
+        .accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -551,29 +727,48 @@ struct SetFields: View {
     @Bindable var set: WorkoutSet
     let tracking: Tracking
     let previous: WorkoutSet?
+    var completed = false
+    var slot: KeypadSlot?
 
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
 
     var body: some View {
+        fields.environment(\.setCompleted, completed)
+    }
+
+    private func meta(_ column: Int, _ unitLabel: String, step: Double) -> KeypadMeta? {
+        slot?.meta(set, column: column, unit: unitLabel, step: step)
+    }
+
+    private var weightStep: Double { WeightStep.step(equipment: slot?.equipment, unit: unit) }
+
+    @ViewBuilder
+    private var fields: some View {
         switch tracking {
         case .weightReps, .weightedReps, .assistedReps:
             NumberField(value: Binding(get: { set.weight.map(unit.fromKg) }, set: { set.weight = $0.map(unit.toKg) }),
-                        placeholder: previous?.weight.map(unit.number) ?? "0", decimals: true)
+                        placeholder: previous?.weight.map(unit.number) ?? "0", decimals: true,
+                        keypad: meta(0, unit.rawValue, step: weightStep))
                 .frame(width: 60)
-            NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false)
+            NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
+                        keypad: meta(1, "reps", step: 1))
                 .frame(width: 50)
         case .reps:
-            NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false)
+            NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
+                        keypad: meta(0, "reps", step: 1))
                 .frame(width: 70)
         case .duration:
-            NumberField(value: intBinding(\.seconds), placeholder: previous?.seconds.map(String.init) ?? "0", decimals: false)
+            NumberField(value: intBinding(\.seconds), placeholder: previous?.seconds.map(String.init) ?? "0", decimals: false,
+                        keypad: meta(0, "sec", step: 5))
                 .frame(width: 70)
         case .distanceDuration:
             NumberField(value: Binding(get: { set.distance.map(unit.fromMetres) }, set: { set.distance = $0.map(unit.toMetres) }),
-                        placeholder: previous?.distance.map { WeightUnit.format(unit.fromMetres($0)) } ?? "0", decimals: true)
+                        placeholder: previous?.distance.map { WeightUnit.format(unit.fromMetres($0)) } ?? "0", decimals: true,
+                        keypad: meta(0, unit.distanceUnit, step: 0.5))
                 .frame(width: 60)
             NumberField(value: Binding(get: { set.seconds.map { Double($0) / 60 } }, set: { set.seconds = $0.map { Int(($0 * 60).rounded()) } }),
-                        placeholder: previous?.seconds.map { WeightUnit.format(Double($0) / 60) } ?? "0", decimals: true)
+                        placeholder: previous?.seconds.map { WeightUnit.format(Double($0) / 60) } ?? "0", decimals: true,
+                        keypad: meta(1, "min", step: 1))
                 .frame(width: 50)
         }
     }
@@ -586,24 +781,27 @@ struct SetFields: View {
 /// RPE 6–10 in half steps, or none.
 struct RPEMenu: View {
     @Binding var rpe: Double?
+    @Environment(\.overlay) private var overlay
 
     static let values: [Double] = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10]
 
+    static let choices: [Choice<Double?>] = values.reversed().map { Choice(Optional($0), WeightUnit.format($0), detail: meaning($0)) }
+        + [Choice(nil, "–", detail: "None")]
+
     var body: some View {
-        Menu {
-            Picker("RPE", selection: $rpe) {
-                Text("None").tag(Double?.none)
-                ForEach(Self.values, id: \.self) { value in
-                    Text("\(WeightUnit.format(value))  \(Self.meaning(value))").tag(Double?.some(value))
-                }
-            }
+        Button {
+            overlay.choose("How hard was it?", subtitle: "RPE: 10 means nothing left in the tank.", options: Self.choices,
+                           selected: rpe, layout: .grid(columns: 3)) { rpe = $0 }
         } label: {
             Text(rpe.map { WeightUnit.format($0) } ?? "–")
-                .font(.subheadline.weight(.semibold).monospacedDigit())
-                .frame(width: 40, height: 30)
-                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
-                .foregroundStyle(rpe == nil ? .secondary : .primary)
+                .font(.number(15, .semibold))
+                .frame(width: 40, height: 34)
+                .background(Theme.steel.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .foregroundStyle(rpe == nil ? Theme.ash : Theme.chalk)
+                .minimumHitTarget(width: false)
         }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(rpe.map { "RPE \(WeightUnit.format($0))" } ?? "Set RPE")
     }
 
     static func meaning(_ value: Double) -> String {
@@ -626,6 +824,87 @@ struct NumberField: View {
     @Binding var value: Double?
     let placeholder: String
     let decimals: Bool
+    /// When set and the logger's keypad is available, the field uses the keypad instead of the system keyboard.
+    var keypad: KeypadMeta?
+
+    @Environment(\.keypad) private var keypadController
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    var body: some View {
+        // The logger's keypad is a custom panel VoiceOver can't type into, so with VoiceOver on every field is
+        // a real text field (system keyboard, braille and dictation all work).
+        if let keypadController, let keypad, !voiceOver {
+            KeypadNumberField(value: $value, placeholder: placeholder, decimals: decimals, meta: keypad, controller: keypadController)
+        } else {
+            SystemNumberField(value: $value, placeholder: placeholder, decimals: decimals,
+                              name: keypad.map { "Set \(($0.order.dropFirst().first ?? 0) + 1), \($0.unit)" })
+        }
+    }
+}
+
+/// A number field that opens the logger's keypad.
+private struct KeypadNumberField: View {
+    @Binding var value: Double?
+    let placeholder: String
+    let decimals: Bool
+    let meta: KeypadMeta
+    let controller: KeypadController
+
+    @Environment(\.setCompleted) private var completed
+
+    var body: some View {
+        let active = controller.activeID == meta.id
+        let shown = active ? (controller.text.isEmpty ? nil : controller.text) : value.map(KeypadController.format)
+        Button {
+            controller.focus(field)
+        } label: {
+            Text(shown ?? placeholder)
+                .font(.number(17, .semibold))
+                .foregroundStyle(shown == nil ? Theme.ash.opacity(0.7) : Theme.chalk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 34)
+                .background(active ? Theme.steel : completed ? Color.clear : Theme.steel.opacity(0.6),
+                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.signal.opacity(active ? 1 : 0), lineWidth: 2))
+                .animation(Motion.snappy, value: active)
+                .minimumHitTarget(width: false)
+        }
+        .buttonStyle(.plain)
+        .onAppear { controller.register(field) }
+        .onDisappear { controller.unregister(meta.id) }
+        .accessibilityLabel("Set \((meta.order.dropFirst().first ?? 0) + 1), \(meta.unit)")
+        .accessibilityValue(shown ?? "empty")
+        .accessibilityHint("Opens the number pad")
+        // Switch Control and Full Keyboard Access can step the value without the pad.
+        .accessibilityAdjustableAction { direction in
+            let current = value ?? Double(placeholder.replacingOccurrences(of: ",", with: ".")) ?? 0
+            switch direction {
+            case .increment: value = current + meta.step
+            case .decrement: value = max(0, current - meta.step)
+            @unknown default: break
+            }
+        }
+    }
+
+    private var field: KeypadController.Field {
+        KeypadController.Field(id: meta.id, order: meta.order, scrollID: meta.scrollID, title: meta.title, unit: meta.unit,
+                               decimals: decimals, step: meta.step, value: $value,
+                               placeholder: Double(placeholder.replacingOccurrences(of: ",", with: ".")),
+                               complete: meta.complete, isCompleted: meta.isCompleted)
+    }
+}
+
+/// Number entry with the system keyboard, for places without the keypad.
+struct SystemNumberField: View {
+    @Binding var value: Double?
+    let placeholder: String
+    let decimals: Bool
+    /// What VoiceOver calls the field, e.g. "Set 2, kg".
+    var name: String? = nil
 
     @State private var text = ""
     /// What the field showed before the user started editing it.
@@ -633,14 +912,29 @@ struct NumberField: View {
     /// Set while the next edit should replace `committed` rather than add to it.
     @State private var replacing: String?
     @FocusState private var focused: Bool
+    @Environment(\.setCompleted) private var completed
+
+    /// Steel while open, clear once the set is ticked so the numbers read as logged.
+    private var fill: Color {
+        if focused { return Theme.steel }
+        return completed ? .clear : Theme.steel.opacity(0.6)
+    }
 
     var body: some View {
         TextField(placeholder, text: $text)
             .keyboardType(decimals ? .decimalPad : .numberPad)
+            .accessibilityLabel(name ?? placeholder)
             .multilineTextAlignment(.center)
-            .font(.body.weight(.semibold).monospacedDigit())
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(focused ? 0.14 : 0.07), in: RoundedRectangle(cornerRadius: 8))
+            .font(.number(17, .semibold))
+            .foregroundStyle(Theme.chalk)
+            .frame(minHeight: 34)
+            .background(fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Theme.chalk.opacity(focused ? 0.5 : 0), lineWidth: 1.5))
+            .animation(Motion.snappy, value: focused)
+            .animation(Motion.snappy, value: completed)
+            .minimumHitTarget(width: false)
+            .onTapGesture { focused = true }
             .focused($focused)
             .onAppear {
                 text = Self.format(value)
@@ -697,36 +991,144 @@ struct NumberField: View {
     }
 }
 
-/// Countdown shown at the bottom of the logger while resting.
+/// Countdown shown at the bottom of the logger while resting: a draining ring, the time, and controls.
 struct RestTimerBar: View {
     @Environment(WorkoutSession.self) private var session
+    @Environment(\.overlay) private var overlay
 
     var body: some View {
         if let end = session.restEnd {
-            HStack(spacing: 12) {
-                Button("−15") { session.adjustRest(by: -15) }
-                    .buttonStyle(.bordered)
-                Spacer()
-                VStack(spacing: 2) {
-                    Text(timerInterval: Date.now...end, countsDown: true)
-                        .font(.title2.bold().monospacedDigit())
-                    TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                        ProgressView(value: max(session.restRemaining, 0), total: max(session.restTotal, 1))
-                            .tint(Theme.accent)
-                            .frame(width: 120)
+            HStack(spacing: 14) {
+                Button {
+                    overlay.present { RestStage() }
+                } label: {
+                    HStack(spacing: 14) {
+                        ring
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(timerInterval: Date.now...end, countsDown: true)
+                                .font(.number(26, .heavy))
+                                .foregroundStyle(Theme.chalk)
+                            Text("Rest").font(.system(size: TypeScale.size(12), weight: .semibold)).foregroundStyle(Theme.ash)
+                        }
                     }
+                    .contentShape(Rectangle())
                 }
-                Spacer()
-                Button("+15") { session.adjustRest(by: 15) }
-                    .buttonStyle(.bordered)
+                .buttonStyle(.pressable)
+                .accessibilityHint("Shows what's next")
+                Spacer(minLength: 4)
+                RestStepButton(label: "−15") { session.adjustRest(by: -15) }
+                    .accessibilityLabel("15 seconds less")
+                RestStepButton(label: "+15") { session.adjustRest(by: 15) }
+                    .accessibilityLabel("15 seconds more")
                 Button("Skip") { session.skipRest() }
-                    .buttonStyle(.borderedProminent)
+                    .font(.system(size: TypeScale.size(15), weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 58, height: 44)
+                    .background(Theme.chalk, in: Capsule())
+                    .buttonStyle(.pressable)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
+            .padding(.vertical, 10)
+            .glassEffect(.regular.tint(Theme.iron.opacity(0.88)), in: Capsule())
             .padding(.horizontal, 12)
-            .padding(.bottom, 4)
+            .padding(.bottom, 6)
         }
     }
+}
+
+extension RestTimerBar {
+    private var ring: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+            let fraction = max(session.restRemaining, 0) / max(session.restTotal, 1)
+            ZStack {
+                Circle().stroke(Theme.steel, lineWidth: 5)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(Theme.signal, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 42, height: 42)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Rest, full size: the next exercise performs on the stage behind a big countdown.
+struct RestStage: View {
+    @Environment(WorkoutSession.self) private var session
+    @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(\.overlay) private var overlay
+    @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
+
+    var body: some View {
+        let next = session.upNext
+        let info = next.flatMap { catalog[$0.entry.exerciseID] }
+        VStack(spacing: 14) {
+            Stage(info: info, height: 250) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let end = session.restEnd {
+                        Text(timerInterval: Date.now...end, countsDown: true)
+                            .font(.number(56, .heavy))
+                            .foregroundStyle(Theme.chalk)
+                    } else {
+                        Text("Go").font(.number(56, .heavy)).foregroundStyle(Theme.signal)
+                    }
+                    if let next {
+                        Text("Up next").font(.system(size: TypeScale.size(14), weight: .semibold)).foregroundStyle(Theme.signalText)
+                            .padding(.top, 4)
+                        Text(catalog.name(next.entry.exerciseID)).font(.display(22, .heavy)).foregroundStyle(Theme.chalk)
+                        Text(target(next.set, number: next.number, tracking: info?.tracking ?? .weightReps))
+                            .font(.system(size: TypeScale.size(15)).monospacedDigit()).foregroundStyle(Theme.ash)
+                    } else {
+                        Text("Every set is done. Finish when you're ready.").font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+            }
+
+            HStack(spacing: 10) {
+                Button("−15 s") { session.adjustRest(by: -15) }.buttonStyle(.secondary)
+                Button("+15 s") { session.adjustRest(by: 15) }.buttonStyle(.secondary)
+                Button(session.restEnd == nil ? "Close" : "Skip rest") {
+                    session.skipRest()
+                    overlay.dismiss()
+                }
+                .buttonStyle(.primary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+        .onChange(of: session.restEnd == nil) { _, ended in
+            _ = ended   // WorkoutSession plays the rest-over haptic
+        }
+    }
+
+    private func target(_ set: WorkoutSet, number: Int, tracking: Tracking) -> String {
+        let label = set.kind == .normal ? "Set \(number)" : set.kind.label
+        let hasValues = set.weight != nil || set.reps != nil || set.seconds != nil || set.distance != nil
+        return hasValues ? "\(label), \(SetText.describe(set, tracking: tracking, unit: unit))" : label
+    }
+}
+
+private struct RestStepButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: TypeScale.size(14), weight: .bold).monospacedDigit())
+                .foregroundStyle(Theme.chalk)
+                .frame(width: 46, height: 44)
+                .background(Theme.steel, in: Capsule())
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the set the fields belong to is ticked.
+    @Entry var setCompleted = false
 }

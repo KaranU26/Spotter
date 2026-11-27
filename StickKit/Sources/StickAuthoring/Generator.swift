@@ -215,12 +215,34 @@ public enum Generator {
                 let h = try hand(k.hand)
                 props.append(.kettlebell(handle: h.wrist, along: h.elbow))
             }
+            if let f = spec.flatHands {
+                let palm = f.palm?.value ?? [0, -1, 0], fingers = f.fingers?.value ?? [0.25, 0, 1]
+                guard simd_length(palm) > 0.1, simd_length(fingers) > 0.1,
+                      abs(simd_dot(simd_normalize(palm), simd_normalize(fingers))) < 0.5 else {
+                    throw GeneratorError.invalid("flatHands: palm and fingers must be roughly at right angles")
+                }
+                func mirror(_ v: SIMD3<Float>) -> SIMD3<Float> { [-v.x, v.y, v.z] }
+                if f.hand == nil || f.hand == "left" {
+                    props.append(.flatHand(wrist: Joint.wristL.rawValue, palm: palm, fingers: fingers))
+                }
+                if f.hand == nil || f.hand == "right" {
+                    // A single right hand is written as given; a pair mirrors the left.
+                    props.append(.flatHand(wrist: Joint.wristR.rawValue, palm: f.hand == nil ? mirror(palm) : palm,
+                                           fingers: f.hand == nil ? mirror(fingers) : fingers))
+                }
+                if let h = f.hand, h != "left", h != "right" {
+                    throw GeneratorError.invalid("flatHands hand must be \"left\" or \"right\", not \"\(h)\"")
+                }
+            }
             if let c = spec.cable {
                 let end = try anchor(c.to)
                 props.append(.link(from: .fixed(c.from.value), to: end, shape: .cylinder, width: 0.012, thickness: 0.012, color: .frame))
                 props.append(.cylinder(a: c.from.value - [0.025, 0, 0], b: c.from.value + [0.025, 0, 0], radius: 0.045, color: .steel))
                 if c.handle == true, case let .point(i, offset) = end {
-                    props.append(.link(from: .point(i, offset: offset - [0.09, 0, 0]), to: .point(i, offset: offset + [0.09, 0, 0]),
+                    let raw = c.handleAxis?.value ?? [1, 0, 0]
+                    guard simd_length(raw) > 1e-4 else { throw GeneratorError.invalid("cable handleAxis must not be zero") }
+                    let half = simd_normalize(raw) * 0.09
+                    props.append(.link(from: .point(i, offset: offset - half), to: .point(i, offset: offset + half),
                                        shape: .capsule, width: 0.03, thickness: 0.03, color: .steel))
                 }
             }
@@ -244,6 +266,9 @@ public enum Generator {
             }
             if let b = spec.plyoBox {
                 props += StaticProps.plyoBox(height: b.height ?? 0.45, x: b.x ?? 0, z: b.z ?? 0.4)
+            }
+            if let a = spec.assistMachine {
+                props += StaticProps.assistMachine(z: a.z ?? -0.8)
             }
             if let t = spec.cableTower {
                 props += StaticProps.cableTower(x: t.x ?? 0, z: t.z ?? -0.6)
@@ -425,6 +450,24 @@ public enum StaticProps {
             .box(center: [x, 0.35, z - 0.04], size: [0.28, 0.55, 0.14], yaw: 0, color: .accent),
             .cylinder(a: [x - 0.12, 0.65, z - 0.04], b: [x - 0.12, 2.15, z - 0.04], radius: 0.01, color: .steel),
             .cylinder(a: [x + 0.12, 0.65, z - 0.04], b: [x + 0.12, 2.15, z - 0.04], radius: 0.01, color: .steel),
+        ]
+    }
+
+    /// Assisted pull-up / dip machine. The knee pad hangs off the left knee (centred between both knees)
+    /// and a lever runs from a pivot low on the column up to its underside, so the pad lifts with the body.
+    public static func assistMachine(z: Float) -> [Prop] {
+        let knee = Joint.kneeL.rawValue
+        let padOffset = SIMD3<Float>(-0.09, -0.085, -0.13)   // under the knees and shins, which point back
+        return [
+            .box(center: [0, 1.1, z], size: [0.08, 2.2, 0.08], yaw: 0, color: .frame),           // column
+            .box(center: [0, 0.025, z + 0.3], size: [0.7, 0.05, 1.0], yaw: 0, color: .frame),     // base
+            .box(center: [0, 0.42, z - 0.11], size: [0.30, 0.55, 0.13], yaw: 0, color: .accent),  // weight stack
+            .cylinder(a: [-0.11, 0.70, z - 0.11], b: [-0.11, 1.9, z - 0.11], radius: 0.01, color: .steel),
+            .cylinder(a: [0.11, 0.70, z - 0.11], b: [0.11, 1.9, z - 0.11], radius: 0.01, color: .steel),
+            .attachedBox(at: .point(knee, offset: padOffset), size: [0.40, 0.05, 0.34], yaw: 0, color: .pad),
+            .link(from: .fixed([0, 0.42, z + 0.05]), to: .point(knee, offset: padOffset + [0, -0.03, -0.12]),
+                  shape: .slab, width: 0.07, thickness: 0.05, color: .frame),                    // lever
+            .box(center: [0, 0.42, z + 0.05], size: [0.16, 0.08, 0.08], yaw: 0, color: .steel),   // pivot
         ]
     }
 

@@ -11,7 +11,8 @@
     "Straighten your elbows to push the dumbbells back.",
     "Bend your elbows to lower them under control."
   ],
-  duration: 2.6,
+  duration: 2.8,
+  thumbnail: 1.2,
   // Neutral grip; the handle is tilted to sit across the forearm mid-swing (the axis can't rotate).
   props: [{ dumbbells: { axis: [0, 0.5, -0.87] } }],
 
@@ -19,7 +20,7 @@
     bent: {
       hips: [0, 0.88, -0.14],
       torso: 60,
-      head: -25,
+      head: -10,                    // neutral neck, eyes on the floor a little ahead
       ankle: [0.13, 0.08, 0],
       knees: [0.15, 0, 1],
       arm: { dir: [0.12, -1, -0.2], bend: 80, toward: [0, 0, 1] },   // forearm hangs about vertical
@@ -35,6 +36,7 @@
     { at: 0.3, pose: "bent" },
     { at: 1.1, pose: "straight" },
     { at: 1.35, pose: "straight" },
-    { at: 2.3, pose: "bent" },
+    { at: 2.5, pose: "bent" },   // lower under control
+
   ],
 }

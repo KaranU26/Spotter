@@ -16,14 +16,14 @@ struct Recap {
     var activeDays: Int = 0
 
     @MainActor
-    init(_ workouts: [Workout], catalog: ExerciseCatalog, bodyweight: Double, context: ModelContext?, countRecords: Bool = true) {
+    /// `history` is every finished workout; pass it to count records (one in-memory pass, no fetches).
+    init(_ workouts: [Workout], catalog: ExerciseCatalog, bodyweight: Double, history: [Workout]? = nil) {
         let finished = workouts.filter(\.isFinished)
         self.workouts = finished.count
         duration = finished.reduce(0) { $0 + $1.duration }
         volume = finished.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }
         var perExercise: [String: Int] = [:]
         var perGroup: [MuscleGroup: Int] = [:]
-        var improved: Set<String> = []
         for workout in finished {
             for entry in workout.exercises {
                 let n = entry.sets.filter { $0.completed && $0.kind != .warmup }.count
@@ -31,12 +31,9 @@ struct Recap {
                 perExercise[entry.exerciseID, default: 0] += n
                 if let info = catalog[entry.exerciseID] { perGroup[info.group, default: 0] += n }
             }
-            if countRecords, let context {
-                improved.formUnion(Stats.newRecords(in: workout, context: context).map(\.exerciseID))
-            }
         }
         // Exercises that set a new best at least once, not every record type on every day.
-        records = improved.count
+        records = history.map { Stats.improvedExercises(in: finished, history: $0).count } ?? 0
         topExercises = perExercise.sorted { $0.value > $1.value }.prefix(3).map { ($0.key, $0.value) }
         topGroup = perGroup.max { $0.value < $1.value }?.key
         activeDays = Set(finished.map { Calendar.current.startOfDay(for: $0.startedAt) }).count
@@ -87,7 +84,8 @@ struct CalendarView: View {
                                previous: workouts.filter {
                                    calendar.isDate($0.startedAt, equalTo: calendar.date(byAdding: .month, value: -1, to: month) ?? month,
                                                    toGranularity: .month)
-                               })
+                               },
+                               history: workouts)
             }
             .padding(16)
         }
@@ -111,16 +109,18 @@ struct CalendarView: View {
             Button {
                 shift(-1)
             } label: {
-                Image(systemName: "chevron.left").frame(width: 36, height: 36)
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Previous month")
             Spacer()
             Text(month.formatted(.dateTime.month(.wide).year())).font(.headline)
             Spacer()
             Button {
                 shift(1)
             } label: {
-                Image(systemName: "chevron.right").frame(width: 36, height: 36)
+                Image(systemName: "chevron.right").frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Next month")
             .disabled(calendar.isDate(month, equalTo: .now, toGranularity: .month))
         }
     }
@@ -157,7 +157,7 @@ struct CalendarView: View {
                     VStack(spacing: 3) {
                         Text("\(d)")
                             .font(.subheadline.weight(trained ? .bold : .regular).monospacedDigit())
-                            .foregroundStyle(trained ? Color.white : isToday ? Theme.accent : .secondary)
+                            .foregroundStyle(trained ? Theme.chalk : isToday ? Theme.signalText : Theme.ash)
                         Circle()
                             .fill(trained ? Theme.accent : .clear)
                             .frame(width: 5, height: 5)
@@ -179,15 +179,16 @@ struct MonthRecapCard: View {
     let month: Date
     let workouts: [Workout]
     let previous: [Workout]
+    /// Every finished workout, oldest first, for counting records.
+    let history: [Workout]
 
     @Environment(ExerciseCatalog.self) private var catalog
-    @Environment(\.modelContext) private var context
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage(BodyWeight.key) private var bodyweight = 0.0
 
     var body: some View {
-        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, context: context)
-        let before = Recap(previous, catalog: catalog, bodyweight: bodyweight, context: nil, countRecords: false)
+        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, history: history)
+        let before = Recap(previous, catalog: catalog, bodyweight: bodyweight)
         Card {
             Text("\(month.formatted(.dateTime.month(.wide))) recap").font(.headline)
             if recap.workouts == 0 {
@@ -210,7 +211,7 @@ struct MonthRecapCard: View {
                     Label("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% volume vs last month",
                           systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
                         .font(.subheadline)
-                        .foregroundStyle(change >= 0 ? .green : .orange)
+                        .foregroundStyle(change >= 0 ? Theme.positiveText : Theme.ash)
                 }
                 if !recap.topExercises.isEmpty {
                     Divider()
@@ -243,7 +244,7 @@ struct YearRecapView: View {
     var body: some View {
         let calendar = Calendar.current
         let workouts = allWorkouts.filter { calendar.component(.year, from: $0.startedAt) == year }
-        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, context: context)
+        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, history: allWorkouts)
         let perMonth = (1...12).map { m in
             (month: calendar.date(from: DateComponents(year: year, month: m, day: 1)) ?? .now,
              count: workouts.filter { calendar.component(.month, from: $0.startedAt) == m }.count)

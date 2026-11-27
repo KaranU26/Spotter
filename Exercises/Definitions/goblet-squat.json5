@@ -1,18 +1,30 @@
-// Goblet squat: one kettlebell held in front of the chest with both hands.
-// Both wrists share one spot so a single bell (on the left hand) reads as held by both.
+// Goblet squat: one kettlebell held by the horns against the chest, bell hanging below the hands.
+// The stock kettlebell prop hangs along the forearm (out in front when the forearms point up), so the
+// bell is built from pieces anchored to the wrists with world offsets: it always hangs straight down.
+//   handle: a bar 6 cm above the wrists that the fists grip;
+//   horns:  steel posts from the handle ends down to the bell (boxes, so the hands don't grab them);
+//   bell:   a zero-length capsule (a sphere, 19 cm across) 10 cm below the wrists, on the midline.
 {
   name: "Goblet Squat",
   equipment: "kettlebell",
   muscle: "quadriceps",
   secondary: ["glutes", "adductors", "abdominals"],
   instructions: [
-    "Hold a kettlebell by the horns against your chest, elbows down.",
+    "Hold a kettlebell by the horns close to your chest, elbows down.",
     "Stand with feet a little wider than hips, toes slightly out.",
-    "Sit down between your heels, elbows brushing the inside of your knees.",
-    "Drive up through mid-foot to standing, chest tall."
+    "Sit down between your heels to at least parallel, chest tall and elbows inside your knees.",
+    "Drive up through your whole foot to standing."
   ],
-  duration: 2.8,
-  props: [{ kettlebell: { hand: "left" } }],
+  duration: 3.0,
+  thumbnail: 1.7,
+  props: [
+    { link: { from: { joint: "wristL", offset: [0.005, 0.06, 0] }, to: { joint: "wristR", offset: [-0.005, 0.06, 0] },
+              shape: "capsule", width: 0.028, color: "steel" } },
+    { attachedBox: { at: { joint: "wristL", offset: [0.005, -0.005, 0] }, size: [0.026, 0.13, 0.026], color: "steel" } },
+    { attachedBox: { at: { joint: "wristR", offset: [-0.005, -0.005, 0] }, size: [0.026, 0.13, 0.026], color: "steel" } },
+    { link: { from: { joint: "wristL", offset: [-0.07, -0.10, 0] }, to: { joint: "wristR", offset: [0.07, -0.10, 0] },
+              shape: "capsule", width: 0.19, color: "accent" } },
+  ],
 
   poses: {
     top: {
@@ -21,25 +33,23 @@
       ankle: [0.18, 0.08, 0],
       toe: [0.23, 0.04, 0.13],   // wider stance, toes out
       knees: [0.4, 0, 1],
-      // The bell hangs off the left wrist along the forearm. Both wrists sit 5 cm left of the
-      // midline so that, with the left forearm angled in, the bell lands on the midline at the chest.
-      hand: { chest: [0.05, -0.05, 0.24] },
-      handR: { chest: [0.05, -0.05, 0.24] },   // R values are not mirrored: same spot as the left
-      elbows: [0, -1, -0.3],     // elbows tucked down
+      // Hands 14 cm apart in front of the lower chest; the bell hangs just clear of the sternum.
+      hand: { chest: [0.07, -0.05, 0.25] },
+      elbows: [0.1, -1, -0.2],   // elbows tucked down
     },
     bottom: {
       extends: "top",
-      hips: [0, 0.42, -0.17],
-      torso: 28,                 // the counterweight in front lets the torso stay fairly upright
-      head: -15,
+      hips: [0, 0.41, -0.17],    // thighs just below level
+      torso: 26,                 // the counterweight in front lets the torso stay upright
+      head: -10,
     },
   },
 
   timeline: [
     { at: 0, pose: "top" },
-    { at: 0.35, pose: "top" },
-    { at: 1.45, pose: "bottom" },
+    { at: 0.30, pose: "top" },
     { at: 1.60, pose: "bottom" },
-    { at: 2.50, pose: "top" },
+    { at: 1.80, pose: "bottom" },
+    { at: 2.75, pose: "top" },
   ],
 }

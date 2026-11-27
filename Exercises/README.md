@@ -31,8 +31,8 @@ from both the three-quarter and side views.
 | thigh / shin | 0.43 / 0.42 → full reach hip→ankle **0.85** |
 | foot (ankle→toe) | 0.14 |
 | hip joints | ±0.10 from the hip centre |
-| pelvis → chest → neck → head | built up the torso: pelvis = hips + 0.06·up, chest = pelvis + 0.31·up, neck = chest + 0.16·up, head = neck + 0.16 |
-| shoulders | chest + 0.10·up, ±0.19 to the sides |
+| pelvis → spine → chest → neck → head | built up the torso: pelvis = hips + 0.06·up, spine = pelvis + 0.13·up, chest = spine + 0.18·up′ (up′ is bent by `spine`), neck = chest + 0.16·up′, head = neck + 0.16 |
+| shoulders | chest + 0.10·up′, ±0.19 to the sides, then moved by `scapula` |
 | radii | torso 0.15, thigh 0.086, shin 0.068, upper arm 0.06, forearm 0.052, head 0.128, foot 0.052 |
 
 Standing defaults: hips `[0, 0.925, 0]`, ankles `[0.125, 0.08, 0]`, shoulders at y ≈ 1.40, wrists hang at y ≈ 0.87.
@@ -47,7 +47,10 @@ poses: {
   top: {
     hips: [0, 0.925, 0],       // point midway between the hip joints
     torso: 0,                  // pitch: 0 upright, +90 face-down flat (head → +z), -90 face-up flat (head → -z)
-    head: 0,                   // pitch relative to the torso, + tips the chin down
+    spine: 0,                  // upper back's extra bend at the mid-back: + rounds forward (a crunch), - arches
+    head: 0,                   // pitch relative to the upper torso, + tips the chin down
+    scapula: [0, 0],           // shoulder blades [up, forward] in metres: [0.05, 0] shrug, [0, -0.035] squeeze back,
+                               // [0, 0.045] spread (top of a push-up). Range up -0.03…0.07, forward -0.05…0.06. `scapulaR` for one side
     ankle: [0.12, 0.08, 0],    // left ankle target (IK); setting it without `toe` re-derives a forward foot
     toe: [0.16, 0.04, 0.13],   // optional
     knees: [0.15, 0, 1],       // world direction the knee bends towards
@@ -65,7 +68,10 @@ poses: {
 - **`arm`** sets the upper-arm direction and elbow bend directly. Use it when the forearm should swing in
   an arc: curls, raises, flyes, triceps extensions. `dir` and `toward` are torso-space [out, up, forward].
 - A pose sets either `hand` or `arm` (per side), never both.
-- The torso only pitches (no twist or side-bend). Skip moves that need rotation (Russian twists, side planks).
+- The torso only pitches and bends forward or back at the mid-back (`spine`); there's no twist or side-bend.
+  Skip moves that need rotation (Russian twists, side planks).
+- Shoulder blades move with `scapula`. `hand: { world }` targets stay put and the elbow adjusts; a straight arm
+  on a fixed bar needs the body moved by the same amount (e.g. a dead hang with blades up hangs 3 cm lower).
 
 ## Timeline
 
@@ -98,7 +104,9 @@ Held equipment follows the hands. Everything else is stored once.
 | `dumbbells` | `{ dumbbells: { axis: [1, 0, 0] } }` | one per hand; axis is the handle direction for the left hand |
 | `dumbbell` | `{ dumbbell: { hand: "right", axis: [0, 0, 1] } }` | one hand only |
 | `kettlebell` | `{ kettlebell: { hand: "left" } }` | bell hangs away from the elbow; for two hands put both wrists on one spot |
-| `cable` | `{ cable: { from: [0, 2.1, 0.5], to: { joint: "wristL" }, handle: true } }` | line from a pulley to a hand; pair with `cableTower` |
+| `cable` | `{ cable: { from: [0, 2.1, 0.5], to: { joint: "wristL" }, handle: true } }` | line from a pulley to a hand; pair with `cableTower`. `handle: true` draws a bar at the hand, side to side unless `handleAxis` says otherwise (`[0, 1, 0]` = upright, neutral grip) |
+| `flatHands` | `{ flatHands: { palm: [0, -1, 0], fingers: [0.25, 0, 1], hand: "left" } }` | open hands instead of fists, turned at the wrist (defaults: flat on the floor, fingers forward; both hands, mirrored). The wrist joint stays put: about 5 cm above the floor for a palm on the floor. With a `barbell`, the bar rests on the finger pads and the fingers hook round it (front-squat rack) |
+| `assistMachine` | `{ assistMachine: { z: -0.85 } }` | assisted pull-up / dip machine: column and weight stack at z, and a knee pad on a lever that rides under the knees (kneel with thighs down, shins level behind) |
 | `flatBench` | `{ flatBench: { z: -0.25, height: 0.44, length: 1.2 } }` | along z |
 | `inclineBench` | `{ inclineBench: { angle: 30, z: 0.1, seatHeight: 0.45 } }` | seat at z, back pad rises towards -z |
 | `uprightBench` | `{ uprightBench: { z: 0 } }` | seat at z, back towards -z |
@@ -114,7 +122,7 @@ Held equipment follows the hands. Everything else is stored once.
 
 Anchors: `[x, y, z]` is fixed; `{ joint: "wristL", offset: [x, y, z] }` moves with a joint
 (offset is in world space). Joints: `head neck chest pelvis shoulderL elbowL wristL shoulderR elbowR wristR
-hipL kneeL ankleL toeL hipR kneeR ankleR toeR`.
+hipL kneeL ankleL toeL hipR kneeR ankleR toeR spine`.
 
 Colours: `body head accent steel frame pad`. Machines: `frame` for steel tubes, `pad` for upholstery,
 `accent` (blue) for weight plates and stacks, `steel` for bars and pins.

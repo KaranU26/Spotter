@@ -1,4 +1,5 @@
 import MetalKit
+import simd
 import QuartzCore
 import SwiftUI
 
@@ -20,6 +21,8 @@ public final class StickMTKView: MTKView {
     public var animation: StickAnimation?
     /// 1 = real time, 0 = paused.
     public var playbackSpeed: Float = 1
+    public var backdrop: Backdrop = .stage
+    public var highlight: MuscleHighlight = .none
     /// Seconds into the loop.
     public private(set) var playhead: Double = 0
 
@@ -61,13 +64,21 @@ public final class StickMTKView: MTKView {
         let now = CACurrentMediaTime()
         let dt = Float(min(now - lastFrame, 0.1))
         lastFrame = now
-        if idleSpin != 0, now - lastInteraction > 2.5 {
-            camera.yaw += idleSpin * dt
+        // Turn slowly while left alone. After a drag, wait a few seconds, then ease back into the turn
+        // so it never jerks.
+        if idleSpin != 0 {
+            let idle = Float(now - lastInteraction)
+            let ease = simd_smoothstep(3.5, 5.5, idle)
+            camera.yaw += idleSpin * dt * ease
         }
         var scene = stickScene
         if let animation {
             playhead = (playhead + Double(dt * playbackSpeed)).truncatingRemainder(dividingBy: Double(animation.duration))
-            scene.shapes = animation.shapes(at: playhead)
+            let frame = animation.scene(named: scene.name, at: playhead)
+            scene.shapes = frame.shapes
+            scene.pose = frame.pose
+            scene.grips = frame.grips
+            scene.flatHands = frame.flatHands
         }
 
         guard
@@ -78,7 +89,8 @@ public final class StickMTKView: MTKView {
             let encoder = commands.makeRenderCommandEncoder(descriptor: pass)
         else { return }
         renderer.encode(scene, camera: camera, drawableSize: drawableSize,
-                        outlinePixels: outlinePoints * screenScale, into: encoder)
+                        outlinePixels: outlinePoints * screenScale, backdrop: backdrop,
+                        highlight: highlight, into: encoder)
         encoder.endEncoding()
         commands.present(drawable)
         commands.commit()
@@ -154,6 +166,8 @@ public struct StickView {
     public var outlinePoints: Float
     public var idleSpin: Float
     public var playbackSpeed: Float
+    public var backdrop: Backdrop = .stage
+    public var highlight: MuscleHighlight = .none
 
     public init(scene: StickScene, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5, idleSpin: Float = 0.35) {
         self.scene = scene
@@ -166,7 +180,10 @@ public struct StickView {
 
     /// `name` identifies the exercise; changing it re-aims the camera.
     public init(animation: StickAnimation, name: String, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5,
-                idleSpin: Float = 0.35, playbackSpeed: Float = 1) {
+                idleSpin: Float = 0.35, playbackSpeed: Float = 1, backdrop: Backdrop = .stage,
+                highlight: MuscleHighlight = .none) {
+        self.backdrop = backdrop
+        self.highlight = highlight
         self.scene = StickScene(name: name, shapes: [], focus: animation.focus)
         self.animation = animation
         self.camera = camera
@@ -197,6 +214,8 @@ public struct StickView {
         view.outlinePoints = outlinePoints
         view.idleSpin = idleSpin
         view.playbackSpeed = playbackSpeed
+        view.backdrop = backdrop
+        view.highlight = highlight
     }
 }
 

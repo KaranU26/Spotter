@@ -1,56 +1,82 @@
 // Sumo deadlift from the floor: wide stance, toes out, hands inside the knees,
 // hips lower and torso more upright than the conventional deadlift.
+// As in deadlift.json5 the bar runs straight up over mid-foot (z 0.09) and the hand targets sit a
+// fist's length above the bar so the arms stay their full length. The knees point out over the toes,
+// which keeps the shins close to vertical from the side and out of the bar's path.
 {
   name: "Sumo Deadlift",
   equipment: "barbell",
   muscle: "glutes",
   secondary: ["quadriceps", "hamstrings", "adductors", "lower_back"],
   instructions: [
-    "Take a wide stance with toes turned out and the bar over mid-foot.",
-    "Grip the bar inside your knees, hips low and chest up.",
-    "Push your knees out and the floor away, keeping the bar close as you stand.",
-    "Lock out with hips through, then lower the same way."
+    "Take a wide stance with toes turned out and the bar over mid-foot, touching your shins.",
+    "Grip the bar inside your knees with hips low, chest up and back flat.",
+    "Push your knees out and the floor away, keeping the bar close as you stand tall without leaning back.",
+    "Lower by sending your hips back and knees out, bar close to your legs."
   ],
-  duration: 3.2,
+  duration: 3.4,
+  thumbnail: 0.2,
   props: [{ barbell: {} }],
 
   poses: {
     floor: {
-      hips: [0, 0.44, -0.19],
-      torso: 46,                     // more upright than the conventional pull (60)
-      head: -25,
+      hips: [0, 0.505, -0.21],
+      torso: 45,                     // more upright than the conventional pull (68)
+      head: -15,
       ankle: [0.32, 0.08, 0],
-      toe: [0.40, 0.04, 0.11],       // toes out about 35°
-      knees: [0.7, 0, 0.7],          // knees track out over the toes
-      // Bar resting on the plates (r 0.225) over mid-foot, hands at shoulder width inside the knees.
-      hand: { world: [0.17, 0.225, 0.07] },
+      toe: [0.42, 0.04, 0.10],       // toes out about 45°
+      knees: [0.9, 0, 0.45],         // knees pushed out over the toes
+      // Bar on the floor (plates r 0.225) over mid-foot, hands at shoulder width inside the knees.
+      hand: { world: [0.17, 0.29, 0.09] },
       elbows: [0.2, 0, -1],
     },
     // Bar passing the knees; keeps the hands and hips in step (see deadlift.json5).
     knees: {
       extends: "floor",
-      hips: [0, 0.62, -0.13],
-      torso: 35,
-      head: -15,
-      hand: { world: [0.17, 0.50, 0.08] },
+      hips: [0, 0.70, -0.15],
+      torso: 34,
+      head: -10,
+      hand: { world: [0.17, 0.545, 0.09] },
     },
+    // Bar sliding up the thighs as the hips come through, arms at full length (see deadlift.json5).
+    thighs: {
+      extends: "floor",
+      hips: [0, 0.80, -0.056],
+      torso: 22,
+      head: -6,
+      hand: { world: [0.17, 0.69, 0.09] },
+    },
+    hips: {
+      extends: "floor",
+      hips: [0, 0.87, 0.018],
+      torso: 10,
+      head: -3,
+      hand: { world: [0.17, 0.786, 0.09] },
+    },
+    // Lockout: hips and knees extended (with the feet 32 cm out the hips stop at 0.895), standing tall,
+    // shoulders over the hips, no lean back.
     lockout: {
       extends: "floor",
-      // With the ankles 32 cm out the hips can't reach full standing height.
-      hips: [0, 0.89, 0],
-      torso: -3,
+      hips: [0, 0.895, 0],
+      torso: 0,
       head: 0,
-      hand: { world: [0.17, 0.83, 0.10] },
+      hand: { world: [0.17, 0.823, 0.085] },
     },
   },
 
+  // Middle keys are passed through without stopping: "in" to the first, linear between, "out" of the
+  // last. Lowering runs the same keys backwards: hips back first, knees bend once the bar is past them.
   timeline: [
     { at: 0, pose: "floor" },
-    { at: 0.4, pose: "floor" },
-    { at: 0.95, pose: "knees", ease: "in" },
-    { at: 1.5, pose: "lockout", ease: "out" },
-    { at: 1.9, pose: "lockout" },
-    { at: 2.45, pose: "knees", ease: "in" },
-    { at: 3.0, pose: "floor", ease: "out" },
+    { at: 0.40, pose: "floor" },
+    { at: 0.88, pose: "knees", ease: "in" },
+    { at: 1.04, pose: "thighs", ease: "linear" },
+    { at: 1.20, pose: "hips", ease: "linear" },
+    { at: 1.55, pose: "lockout", ease: "out" },
+    { at: 1.95, pose: "lockout" },
+    { at: 2.30, pose: "hips", ease: "in" },
+    { at: 2.46, pose: "thighs", ease: "linear" },
+    { at: 2.62, pose: "knees", ease: "linear" },
+    { at: 3.15, pose: "floor", ease: "out" },
   ],
 }

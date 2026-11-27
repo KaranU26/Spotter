@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// The full-screen logger for the workout in progress.
 struct ActiveWorkoutView: View {
@@ -8,9 +9,10 @@ struct ActiveWorkoutView: View {
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("bodyweight") private var bodyweight = 0.0
 
-    @State private var confirmDiscard = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.overlay) private var overlay
     @State private var showFinish = false
-    @State private var noSetsAlert = false
+    @State private var keypad = KeypadController()
 
     var body: some View {
         NavigationStack {
@@ -28,30 +30,40 @@ struct ActiveWorkoutView: View {
             session.toggle(set, in: entry, previous: previous)
         }) {
             Section {
-                TextField("Workout name", text: $workout.name)
-                    .font(.title3.bold())
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Duration").font(.caption).foregroundStyle(.secondary)
-                        Text(workout.startedAt, style: .timer).font(.headline.monospacedDigit()).foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 18) {
+                    TextField("Workout name", text: $workout.name)
+                        .font(.display(28, .heavy))
+                        .foregroundStyle(Theme.chalk)
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(workout.startedAt, style: .timer)
+                                .font(.number(22, .bold))
+                                .foregroundStyle(Theme.signalText)
+                            Text("Duration").font(.system(size: TypeScale.size(13), weight: .medium)).foregroundStyle(Theme.ash)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        StatTile(title: "Volume", value: unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)), size: 22)
+                        StatTile(title: "Sets", value: "\(workout.completedSets.count)", size: 22)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    StatTile(title: "Volume", value: unit.formatTotal(workout.volume(catalog, bodyweight: bodyweight)))
-                    StatTile(title: "Sets", value: "\(workout.completedSets.count)")
+                    .animation(Motion.snappy, value: workout.completedSets.count)
                 }
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
+                .listRowBackground(Color.clear)
             }
         } footer: {
             Button(role: .destructive) {
-                confirmDiscard = true
+                confirmDiscard()
             } label: {
-                Text("Discard Workout").frame(maxWidth: .infinity)
+                Text("Discard workout")
+                    .font(.system(size: TypeScale.size(15), weight: .semibold))
+                    .foregroundStyle(Theme.Plate.red)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
             }
-            .buttonStyle(.bordered)
-            .tint(.red)
+            .buttonStyle(.pressable)
             .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 0))
             .listRowBackground(Color.clear)
         }
-        .navigationTitle("Log Workout")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -63,34 +75,50 @@ struct ActiveWorkoutView: View {
                 .accessibilityLabel("Minimise")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Finish") {
+                Button {
                     dismissKeyboard()
-                    if session.hasCompletedSets { showFinish = true } else { noSetsAlert = true }
+                    keypad.close()
+                    if session.hasCompletedSets {
+                        showFinish = true
+                    } else {
+                        overlay.confirm("No completed sets", message: "Tick off at least one set to save this workout.",
+                                        confirm: "Discard workout", destructive: true, cancel: "Keep logging") { session.discard() }
+                    }
+                } label: {
+                    Text("Finish").font(.system(size: TypeScale.size(16), weight: .bold)).foregroundStyle(Theme.ink)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
+                .tint(Theme.chalk)
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { dismissKeyboard() }
             }
         }
+        .environment(\.keypad, keypad)
         .safeAreaInset(edge: .bottom) {
-            if session.restEnd != nil { RestTimerBar() }
+            ZStack {
+                if keypad.active != nil {
+                    KeypadPanel(controller: keypad, restEnd: session.restEnd)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+                } else if session.restEnd != nil {
+                    RestTimerBar()
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(Motion.response(reduceMotion), value: session.restEnd == nil)
+            .animation(Motion.response(reduceMotion), value: keypad.active == nil)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keypad.close()
         }
         .sheet(isPresented: $showFinish) {
-            FinishWorkoutView(workout: workout)
+            FinishWorkoutView(workout: workout).overlayHost()
         }
-        .alert("Discard this workout?", isPresented: $confirmDiscard) {
-            Button("Cancel", role: .cancel) {}
-            Button("Discard Workout", role: .destructive) { session.discard() }
-        } message: {
-            Text("Everything logged in this workout will be deleted.")
-        }
-        .alert("No completed sets", isPresented: $noSetsAlert) {
-            Button("Keep Logging", role: .cancel) {}
-            Button("Discard Workout", role: .destructive) { session.discard() }
-        } message: {
-            Text("Tick off at least one set to save this workout.")
-        }
+    }
+
+    private func confirmDiscard() {
+        overlay.confirm("Discard this workout?", message: "Everything logged in this workout will be deleted.",
+                        confirm: "Discard workout", destructive: true) { session.discard() }
     }
 }

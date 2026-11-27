@@ -58,10 +58,10 @@ enum PlateMath {
     static func color(_ plate: Double, unit: WeightUnit) -> Color {
         let kg = unit.toKg(plate)
         switch kg {
-        case 24...: return .red
-        case 19...: return .blue
-        case 14...: return .yellow
-        case 9...: return .green
+        case 24...: return Theme.Plate.red
+        case 19...: return Theme.Plate.blue
+        case 14...: return Theme.Plate.yellow
+        case 9...: return Theme.Plate.green
         case 4.5...: return Color(white: 0.9)
         case 2...: return Color(white: 0.35)
         default: return Color(white: 0.6)
@@ -77,6 +77,7 @@ struct PlateCalculatorView: View {
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @State private var target: Double?
     @State private var barKg = PlateMath.defaultBar
+    @Environment(\.overlay) private var overlay
 
     var body: some View {
         let bar = unit.fromKg(barKg)
@@ -92,9 +93,10 @@ struct PlateCalculatorView: View {
                             .frame(width: 100)
                         Text(unit.rawValue).foregroundStyle(.secondary)
                     }
-                    Picker("Bar", selection: $barKg) {
-                        ForEach(PlateMath.bars(for: unit), id: \.kg) { Text($0.label).tag($0.kg) }
+                    ValueRow(title: "Bar", value: PlateMath.bars(for: unit).first { abs($0.kg - barKg) < 0.01 }?.label ?? "") {
+                        overlay.choose("Bar", options: PlateMath.bars(for: unit).map { Choice($0.kg, $0.label) }, selected: barKg) { barKg = $0 }
                     }
+                    .listRowInsets(EdgeInsets())
                 }
                 Section {
                     BarDiagram(plates: load.plates, unit: unit)
@@ -121,6 +123,7 @@ struct PlateCalculatorView: View {
                     }
                 }
             }
+            .inkList()
             .navigationTitle("Plate Calculator")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -239,6 +242,7 @@ struct WarmupView: View {
                     }
                 }
             }
+            .inkList()
             .navigationTitle("Warm-up Sets")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

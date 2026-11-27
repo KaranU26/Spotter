@@ -18,10 +18,12 @@
   poses: {
     hang: {
       // Hands straight above the shoulders, 0.54 up: arms just short of locked.
-      hips: [0, 1.24, 0.01],
+      // Dead hang: blades elevated and rotated up, so the body hangs 3 cm lower.
+      hips: [0, 1.21, 0.01],
+      scapula: [0.03, 0],
       torso: -2,
-      ankle: [0.07, 0.44, -0.12],
-      toe: [0.07, 0.35, -0.02],
+      ankle: [0.07, 0.41, -0.12],
+      toe: [0.07, 0.32, -0.02],
       knees: [0, -0.2, 1],
       hand: { world: [0.20, 2.25, 0] },
       elbows: [0.25, -1, 1.2],      // elbows forward, under the bar
@@ -29,11 +31,12 @@
     top: {
       extends: "hang",
       // Body further behind the bar than a pull-up so the elbows can come in front.
-      hips: [0, 1.63, -0.07],
+      hips: [0, 1.68, -0.07],
       torso: -10,
       head: -8,
-      ankle: [0.07, 0.83, -0.22],
-      toe: [0.07, 0.74, -0.12],
+      scapula: [-0.02, -0.03],      // blades pulled down and back
+      ankle: [0.07, 0.88, -0.22],
+      toe: [0.07, 0.79, -0.12],
     },
   },
 

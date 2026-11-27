@@ -9,11 +9,12 @@
   secondary: [],
   instructions: [
     "Sit with the balls of your feet on the block and the pad snug on your lower thighs.",
-    "Release the safety and let your heels drop as low as they go.",
-    "Push up onto your toes as high as you can.",
-    "Pause, then lower your heels slowly."
+    "Release the safety and let your heels drop as low as they go, pausing in the stretch.",
+    "Push up onto the balls of your feet as high as you can.",
+    "Squeeze for a moment, then lower your heels slowly."
   ],
-  duration: 2.4,
+  duration: 2.8,
+  thumbnail: 1.15,
   props: [
     { box: { center: [0, 0.025, 0.20], size: [0.60, 0.05, 1.00], color: "frame" } },   // base
     { box: { center: [0, 0.22, 0.0], size: [0.08, 0.44, 0.08], color: "frame" } },     // seat post
@@ -35,7 +36,7 @@
     down: {
       hips: [0, 0.60, 0],
       torso: 8,                    // leaning slightly over the knees
-      ankle: [0.13, 0.146, 0.412], // β = -10°: heels below the toes
+      ankle: [0.13, 0.134, 0.415], // β = -15°: heels well below the toes for a full stretch
       toe: [0.15, 0.17, 0.55],     // ball of the foot on the block (top 0.12 + foot radius)
       knees: [0.1, 0.3, 1],
       hand: { world: [0.26, 0.56, 0.12] },   // hands on the seat edge
@@ -43,15 +44,16 @@
     },
     up: {
       extends: "down",
-      ankle: [0.13, 0.218, 0.418], // β = 20°: heels up 7 cm
+      ankle: [0.13, 0.240, 0.429], // β = 30°: heels up 11 cm
+      toe: [0.15, 0.17, 0.55],     // ball of the foot stays on the block (setting ankle resets toe)
     },
   },
 
   timeline: [
     { at: 0, pose: "down" },
-    { at: 0.3, pose: "down" },
-    { at: 1.0, pose: "up" },
+    { at: 0.35, pose: "down" },
+    { at: 1.00, pose: "up" },
     { at: 1.35, pose: "up" },
-    { at: 2.15, pose: "down" },
+    { at: 2.45, pose: "down" },
   ],
 }

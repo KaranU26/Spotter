@@ -1,76 +1,75 @@
 import SwiftUI
 
-/// Small label + value tile.
+/// Big number with a small label under it.
 struct StatTile: View {
     let title: String
     let value: String
     var systemImage: String?
+    var size: CGFloat = 20
+    var tint: Color = Theme.chalk
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value)
+                .font(.number(size, .bold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .contentTransition(.numericText())
             HStack(spacing: 4) {
-                if let systemImage { Image(systemName: systemImage) }
+                if let systemImage { Image(systemName: systemImage).foregroundStyle(Theme.signal) }
                 Text(title)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            Text(value)
-                .font(.headline.monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            .font(.system(size: TypeScale.size(13), weight: .medium))
+            .foregroundStyle(Theme.ash)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Rounded grey capsule tag, e.g. "Barbell".
+/// Small capsule tag, e.g. "Barbell".
 struct TagLabel: View {
     let text: String
     var highlighted = false
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(highlighted ? Theme.accent.opacity(0.2) : Color.white.opacity(0.08), in: Capsule())
-            .foregroundStyle(highlighted ? Theme.accent : .secondary)
+            .font(.system(size: TypeScale.size(13), weight: .semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(highlighted ? Theme.chalk : Theme.steel, in: Capsule())
+            .foregroundStyle(highlighted ? Theme.ink : Theme.chalk)
     }
 }
 
-/// Filter chip with a menu of options.
+/// Filter chip that opens an in-app list of options.
 struct FilterMenu: View {
     let title: String
     let options: [String]
     let label: (String) -> String
     @Binding var selection: String?
 
+    @Environment(\.overlay) private var overlay
+
     var body: some View {
-        Menu {
-            Button("All") { selection = nil }
-            Divider()
-            ForEach(options, id: \.self) { option in
-                Button {
-                    selection = option
-                } label: {
-                    if selection == option {
-                        Label(label(option), systemImage: "checkmark")
-                    } else {
-                        Text(label(option))
-                    }
-                }
+        Button {
+            let choices = [Choice<String?>(nil, "All")] + options.map { Choice(Optional($0), label($0)) }
+            overlay.choose(title, options: choices, selected: selection) { value in
+                withAnimation(Motion.snappy) { selection = value }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Text(selection.map(label) ?? title)
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
             }
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(selection == nil ? Color.white.opacity(0.08) : Theme.accent.opacity(0.22), in: Capsule())
-            .foregroundStyle(selection == nil ? Color.primary : Theme.accent)
+            .font(.system(size: TypeScale.size(14), weight: .semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(selection == nil ? Color.clear : Theme.chalk, in: Capsule())
+            .overlay(Capsule().strokeBorder(selection == nil ? Theme.ash.opacity(0.45) : Color.clear, lineWidth: 1))
+            .foregroundStyle(selection == nil ? Theme.chalk : Theme.ink)
         }
+        .buttonStyle(.pressable)
     }
 }
 
@@ -80,31 +79,93 @@ struct Card<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) { content }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .cardSurface()
     }
 }
 
-/// Exercise name + summary line, with thumbnail.
+/// Exercise name and what it works, with thumbnail.
 struct ExerciseRow: View {
     let info: ExerciseInfo
     var subtitle: String?
+    var thumbnail: CGFloat = 48
 
     var body: some View {
-        HStack(spacing: 12) {
-            ExerciseThumbnail(info: info, size: 48)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 14) {
+            ExerciseThumbnail(info: info, size: thumbnail)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(info.name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.primary)
-                Text(subtitle ?? "\(info.isCustom ? "Custom · " : "")\(info.equipmentName) · \(info.muscleName)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: TypeScale.size(16), weight: .semibold))
+                    .foregroundStyle(Theme.chalk)
+                if let subtitle {
+                    Text(subtitle).font(.system(size: TypeScale.size(14))).foregroundStyle(Theme.ash)
+                } else {
+                    ExerciseMeta(info: info)
+                }
             }
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// "Chest  Barbell": muscle in light grey, equipment dimmer. Custom exercises say so.
+struct ExerciseMeta: View {
+    let info: ExerciseInfo
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(info.muscleName).foregroundStyle(Theme.chalk.opacity(0.7))
+            Text(info.equipmentName).foregroundStyle(Theme.ash)
+            if info.isCustom { Text("Custom").foregroundStyle(Theme.signalText) }
+        }
+        .font(.system(size: TypeScale.size(14)))
+        .lineLimit(1)
+    }
+}
+
+/// Monday-first week of dots: filled for days trained, ringed for today.
+struct WeekStrip: View {
+    let workouts: [Workout]
+    var streak: Int
+
+    var body: some View {
+        let calendar = Calendar.current
+        let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        let trained = Set(workouts.map { calendar.startOfDay(for: $0.startedAt) })
+        HStack(spacing: 0) {
+            ForEach(days, id: \.self) { day in
+                let done = trained.contains(calendar.startOfDay(for: day))
+                let today = calendar.isDateInToday(day)
+                VStack(spacing: 7) {
+                    Text(day.formatted(.dateTime.weekday(.narrow)))
+                        .font(.system(size: TypeScale.size(12), weight: .semibold))
+                        .foregroundStyle(today ? Theme.chalk : Theme.ash)
+                    ZStack {
+                        Circle().fill(done ? Theme.signal : Theme.steel)
+                        if today && !done { Circle().strokeBorder(Theme.chalk, lineWidth: 2) }
+                        if done {
+                            Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.ink)
+                        }
+                    }
+                    .frame(width: 26, height: 26)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))), \(done ? "trained" : "rest")")
+            }
+            VStack(alignment: .trailing, spacing: 1) {
+                Text("\(streak)")
+                    .font(.number(26, .heavy))
+                    .foregroundStyle(streak > 0 ? Theme.signal : Theme.ash)
+                    .contentTransition(.numericText())
+                Text("week streak")
+                    .font(.system(size: TypeScale.size(12), weight: .medium))
+                    .foregroundStyle(Theme.ash)
+            }
+            .padding(.leading, 12)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

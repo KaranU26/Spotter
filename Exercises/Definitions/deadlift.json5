@@ -1,4 +1,7 @@
 // Conventional barbell deadlift, starting from the floor.
+// The bar travels straight up over mid-foot (z 0.09, the ankle at 0) and stays just in front of the
+// shins and thighs. Hand targets sit a fist's length (~7.5 cm) above the bar: the grip hangs the bar
+// below the wrist, and on the floor the plates stop it, so the arms stay their full length.
 {
   name: "Deadlift",
   equipment: "barbell",
@@ -6,50 +9,76 @@
   secondary: ["glutes", "lower_back", "traps", "forearms"],
   instructions: [
     "Stand with the bar over mid-foot, hands just outside your legs.",
-    "Hinge down, bend your knees until your shins touch the bar, back flat.",
-    "Push the floor away and keep the bar against your legs as you stand.",
-    "Lock out with hips through, then lower the same way."
+    "Hinge down and bend your knees until your shins touch the bar; chest up, back flat, shoulders just in front of the bar.",
+    "Brace, push the floor away and keep the bar against your legs as you stand tall, without leaning back.",
+    "Lower by pushing your hips back first, then bend your knees once the bar passes them."
   ],
-  duration: 3.2,
+  duration: 3.4,
+  thumbnail: 0.2,
   props: [{ barbell: {} }],
 
   poses: {
+    // Set-up: shins nearly vertical against the bar, hips above the knees, shoulders a few centimetres
+    // in front of the bar, arms straight and vertical, flat back, neck neutral.
     floor: {
-      hips: [0, 0.52, -0.31],
-      torso: 60,
-      head: -25,
+      hips: [0, 0.665, -0.29],
+      torso: 68,
+      head: -15,
       ankle: [0.13, 0.08, 0],
       knees: [0.15, 0, 1],
-      // Bar resting on the plates (plate radius 22.5 cm), over mid-foot.
-      hand: { world: [0.24, 0.225, 0.05] },
+      hand: { world: [0.24, 0.296, 0.09] },
       elbows: [0.2, 0, -1],
     },
-    // Bar passing the knees. Without this middle key the hips and the bar move out of step
-    // and the arms come up short (the generator warns about it).
+    // Bar just past the knees: shins vertical (knees back out of the bar's way), back angle barely
+    // changed from the floor. Lowering passes through here too: hips back first with soft knees,
+    // and only then do the knees bend.
     knees: {
       extends: "floor",
-      hips: [0, 0.67, -0.24],
-      torso: 47,
-      head: -15,
-      hand: { world: [0.23, 0.51, 0.06] },
+      hips: [0, 0.86, -0.24],
+      torso: 56,
+      head: -10,
+      hand: { world: [0.23, 0.578, 0.09] },
     },
+    // Bar sliding up the thighs as the hips come through. Each key keeps the arms at full length with the
+    // shoulders a little in front of the bar; spaced ~18° of torso apart so the straight blends between
+    // them don't leave the hands short (the shoulders travel on an arc).
+    thighs: {
+      extends: "floor",
+      hips: [0, 0.89, -0.162],
+      torso: 40,
+      head: -8,
+      hand: { world: [0.228, 0.707, 0.09] },
+    },
+    hips: {
+      extends: "floor",
+      hips: [0, 0.915, -0.066],
+      torso: 22,
+      head: -4,
+      hand: { world: [0.225, 0.805, 0.09] },
+    },
+    // Lockout: hips and knees extended, standing tall with the shoulders over the hips; no lean back.
     lockout: {
       extends: "floor",
-      hips: [0, 0.93, 0],
-      torso: -3,                 // slight lean back at the top
+      hips: [0, 0.925, 0],
+      torso: 0,
       head: 0,
-      hand: { world: [0.22, 0.87, 0.07] },
+      hand: { world: [0.22, 0.853, 0.085] },   // arms straight, bar against the upper thighs
     },
   },
 
-  // "in" into the middle key and "out" of it keep the bar moving through the knees without a stop.
+  // Middle keys are passed through without stopping: "in" to the first, linear between, "out" of the
+  // last. Lowering runs the same keys backwards: hips back first, knees bend once the bar is past them.
   timeline: [
     { at: 0, pose: "floor" },
-    { at: 0.4, pose: "floor" },
-    { at: 0.95, pose: "knees", ease: "in" },
-    { at: 1.5, pose: "lockout", ease: "out" },
-    { at: 1.9, pose: "lockout" },
-    { at: 2.45, pose: "knees", ease: "in" },
-    { at: 3.0, pose: "floor", ease: "out" },
+    { at: 0.40, pose: "floor" },
+    { at: 0.88, pose: "knees", ease: "in" },
+    { at: 1.04, pose: "thighs", ease: "linear" },
+    { at: 1.20, pose: "hips", ease: "linear" },
+    { at: 1.55, pose: "lockout", ease: "out" },
+    { at: 1.95, pose: "lockout" },
+    { at: 2.30, pose: "hips", ease: "in" },
+    { at: 2.46, pose: "thighs", ease: "linear" },
+    { at: 2.62, pose: "knees", ease: "linear" },
+    { at: 3.15, pose: "floor", ease: "out" },
   ],
 }

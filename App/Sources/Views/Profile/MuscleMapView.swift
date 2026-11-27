@@ -22,13 +22,13 @@ struct BodyDiagram: View {
                 ctx.translateBy(x: offset.width, y: offset.height)
                 ctx.scaleBy(x: s, y: s)
                 for part in Silhouette.parts {
-                    ctx.fill(part, with: .color(Color(white: 0.2)))
+                    ctx.fill(part, with: .color(MuscleMapData.silhouette))
                 }
                 for region in front ? MuscleRegions.front : MuscleRegions.back {
-                    let color = colors[region.muscle] ?? Color(white: 0.3)
+                    let color = colors[region.muscle] ?? MuscleMapData.idle
                     for path in region.paths {
                         ctx.fill(path, with: .color(color))
-                        ctx.stroke(path, with: .color(.black.opacity(0.35)), lineWidth: 0.6)
+                        ctx.stroke(path, with: .color(MuscleMapData.seam), lineWidth: 0.6)
                     }
                 }
             }
@@ -145,10 +145,7 @@ struct MuscleMapView: View {
         let recovery = MuscleLoad.recovery(entries)
         ScrollView {
             VStack(spacing: 16) {
-                Picker("Mode", selection: $mode) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                SegmentedTabs(options: Mode.allCases.map { ($0, $0.rawValue) }, selection: $mode)
 
                 Card {
                     BodyDiagram(colors: mode == .sets ? MuscleMapData.setColors(sets) : MuscleMapData.recoveryColors(recovery))
@@ -233,7 +230,7 @@ struct MuscleMapCard: View {
         } label: {
             Card {
                 HStack {
-                    Text("Muscles · this week").font(.headline)
+                    Text("Muscles worked this week").font(.display(17, .bold))
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                 }
@@ -256,7 +253,7 @@ struct MuscleMapCard: View {
                         if !fatigued.isEmpty {
                             Label("Recovering: \(fatigued.prefix(2).map(Muscles.name).joined(separator: ", "))", systemImage: "bolt.heart")
                                 .font(.caption)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Theme.signalText)
                                 .padding(.top, 4)
                         }
                     }
@@ -288,10 +285,15 @@ enum MuscleMapData {
         return entries
     }
 
+    static let silhouette = Theme.adaptive(light: 0xE4E4E7, dark: 0x333336)
+    static let idle = Theme.adaptive(light: 0xCDCDD2, dark: 0x4D4D52)
+    static let seam = Theme.adaptive(light: 0xFFFFFF, dark: 0x000000).opacity(0.5)
+
+    /// Grey for untrained, then the accent getting stronger towards the weekly target.
     static func setColor(_ sets: Double) -> Color {
-        guard sets > 0 else { return Color(white: 0.3) }
+        guard sets > 0 else { return idle }
         let t = min(sets / MuscleMapView.weeklyTarget, 1)
-        return Color(hue: 0.6, saturation: 0.35 + 0.55 * t, brightness: 0.45 + 0.5 * t)
+        return Theme.signal.opacity(0.3 + 0.7 * t)
     }
 
     static func setColors(_ sets: [String: Double]) -> [String: Color] {
@@ -299,7 +301,7 @@ enum MuscleMapData {
     }
 
     static func recoveryColor(_ recovered: Double) -> Color {
-        if recovered >= 0.8 { return Color(white: 0.32) }
+        if recovered >= 0.8 { return idle }
         // Orange (recovering) to red (fatigued).
         let t = (0.8 - recovered) / 0.8
         return Color(hue: 0.09 - 0.09 * t, saturation: 0.85, brightness: 0.95 - 0.15 * t)
@@ -312,8 +314,8 @@ enum MuscleMapData {
     static func recoveryLabel(_ recovered: Double) -> String {
         switch recovered {
         case 0.8...: "Ready"
-        case 0.5..<0.8: "Recovering · \(Int(recovered * 100))%"
-        default: "Fatigued · \(Int(recovered * 100))%"
+        case 0.5..<0.8: "Recovering, \(Int(recovered * 100))%"
+        default: "Fatigued, \(Int(recovered * 100))%"
         }
     }
 }

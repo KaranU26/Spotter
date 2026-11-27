@@ -9,10 +9,11 @@
   instructions: [
     "Hold a dumbbell in each hand and rest your back foot on a bench behind you.",
     "Stand tall with your front foot far enough forward to sink straight down.",
-    "Lower until your back knee nearly touches the floor, front knee over the toes.",
-    "Drive through the front heel to stand back up."
+    "Lower under control until your back knee is just off the floor, front knee tracking over your toes.",
+    "Drive through your whole front foot to stand back up."
   ],
-  duration: 2.8,
+  duration: 3.0,
+  thumbnail: 1.7,
   // Box 45 cm high; its front edge is at z -0.525, just in front of the rear ankle.
   props: [{ dumbbells: { axis: [0, 0, 1] } }, { plyoBox: { height: 0.45, z: -0.75 } }],
 
@@ -37,9 +38,9 @@
 
   timeline: [
     { at: 0, pose: "top" },
-    { at: 0.35, pose: "top" },
-    { at: 1.40, pose: "bottom" },
-    { at: 1.55, pose: "bottom" },
-    { at: 2.50, pose: "top" },
+    { at: 0.30, pose: "top" },
+    { at: 1.60, pose: "bottom" },
+    { at: 1.80, pose: "bottom" },
+    { at: 2.75, pose: "top" },
   ],
 }

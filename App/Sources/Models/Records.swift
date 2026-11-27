@@ -72,6 +72,16 @@ enum SetKind: String, CaseIterable, Codable {
         }
     }
 
+    /// What it means, for the set type picker.
+    var explanation: String {
+        switch self {
+        case .normal: "Counts toward volume and records"
+        case .warmup: "Lighter prep, left out of records"
+        case .drop: "Drop the weight and keep going"
+        case .failure: "Taken until no more reps"
+        }
+    }
+
     /// Letter shown instead of the set number.
     var badge: String? {
         switch self {

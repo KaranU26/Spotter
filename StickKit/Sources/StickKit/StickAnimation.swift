@@ -55,6 +55,28 @@ public enum Prop: Sendable, Equatable {
     case attachedBox(at: Anchor, size: SIMD3<Float>, yaw: Float, color: PaletteColor)
     /// Kettlebell held at `handle`, hanging away from `along` (normally the elbow).
     case kettlebell(handle: Int, along: Int)
+    /// An open, flat hand at a wrist instead of a fist: the palm faces `palm` (down on the floor in a
+    /// push-up, up under the bar in a front rack) and the fingers point along `fingers`. World directions.
+    case flatHand(wrist: Int, palm: SIMD3<Float>, fingers: SIMD3<Float>)
+
+    /// A dumbbell's handle as held this frame. A handle in the plane the arm bends in (hammer curls,
+    /// kickbacks) stays at right angles to the forearm as the elbow bends, like a real neutral grip;
+    /// any other handle just stays across the forearm.
+    static func handleAxis(point: Int, axis: SIMD3<Float>, points p: [SIMD3<Float>]) -> SIMD3<Float> {
+        let a = simd_normalize(axis)
+        let arm: (Int, Int)? = point == Joint.wristL.rawValue ? (Joint.shoulderL.rawValue, Joint.elbowL.rawValue)
+            : point == Joint.wristR.rawValue ? (Joint.shoulderR.rawValue, Joint.elbowR.rawValue) : nil
+        guard let (s, e) = arm else { return a }
+        let fore = p[point] - p[e], upper = p[e] - p[s]
+        guard simd_length(fore) > 1e-4, simd_length(upper) > 1e-4 else { return a }
+        let f = simd_normalize(fore)
+        let hinge = simd_cross(simd_normalize(upper), f)
+        if simd_length(hinge) > 0.15, abs(simd_dot(a, simd_normalize(hinge))) < 0.5 {
+            return simd_normalize(simd_cross(simd_normalize(hinge), f))
+        }
+        let across = a - f * simd_dot(a, f)
+        return simd_length(across) > 0.2 ? simd_normalize(across) : a
+    }
 
     /// Animated points this prop reads, for validating files.
     var pointIndices: [Int] {
@@ -68,6 +90,7 @@ public enum Prop: Sendable, Equatable {
         case let .link(from, to, _, _, _, _): return anchor(from) + anchor(to)
         case let .attachedBox(at, _, _, _): return anchor(at)
         case let .kettlebell(handle, along): return [handle, along]
+        case let .flatHand(wrist, _, _): return [wrist]
         }
     }
 
@@ -79,7 +102,7 @@ public enum Prop: Sendable, Equatable {
                                      axis: simd_length(axis) > 1e-4 ? axis : [1, 0, 0],
                                      plateRadius: plateRadius)
         case let .dumbbell(point, axis):
-            return Equipment.dumbbell(center: p[point], axis: axis)
+            return Equipment.dumbbell(center: p[point], axis: Self.handleAxis(point: point, axis: axis, points: p))
         case let .box(center, size, yaw, color):
             return [.box(center: center, size: size, yaw: yaw, color: color.rgba)]
         case let .cylinder(a, b, radius, color):
@@ -95,13 +118,15 @@ public enum Prop: Sendable, Equatable {
             return [.box(center: at.resolve(p), size: size, yaw: yaw, color: color.rgba)]
         case let .kettlebell(handle, along):
             return Equipment.kettlebell(handle: p[handle], hangingAwayFrom: p[along])
+        case .flatHand:
+            return []
         }
     }
 }
 
 /// One looping rep: point positions sampled at even times over `duration`, plus props.
 ///
-/// The first 18 points are the skeleton in `Joint` order; any after that are extra
+/// The first 19 points are the skeleton in `Joint` order; any after that are extra
 /// animated points for props (a sled, a cable handle). The last frame flows back into the first.
 public struct StickAnimation: Sendable {
     public var duration: Float
@@ -113,7 +138,7 @@ public struct StickAnimation: Sendable {
         precondition(!frames.isEmpty, "an animation needs at least one frame")
         precondition(duration > 0)
         let count = frames[0].count
-        precondition(count >= Joint.allCases.count, "the first 18 points must be the skeleton")
+        precondition(count >= Joint.allCases.count, "the first points must be the skeleton")
         precondition(frames.allSatisfy { $0.count == count }, "every frame needs the same number of points")
         precondition(props.allSatisfy { $0.pointIndices.allSatisfy { $0 < count } }, "a prop refers to a point that doesn't exist")
         self.duration = duration
@@ -234,6 +259,14 @@ public struct StickAnimation: Sendable {
     }
 
     public func scene(named name: String, at time: Double) -> StickScene {
-        StickScene(name: name, shapes: shapes(at: time), focus: focus)
+        let p = points(at: time)
+        let pose = Pose(points: Array(p.prefix(Joint.allCases.count)))
+        guard let model = BodyModel.athlete else {
+            return StickScene(name: name, shapes: shapes(at: time), focus: focus, pose: pose)
+        }
+        // The athlete's fists close around the equipment; movable props shift to meet them.
+        let (grips, flat, propPoints) = Grip.solve(points: p, props: props, fistReach: model.fistReach)
+        let shapes = Stickman.shapes(for: pose) + props.flatMap { $0.shapes(points: propPoints) }
+        return StickScene(name: name, shapes: shapes, focus: focus, pose: pose, grips: grips, flatHands: flat)
     }
 }

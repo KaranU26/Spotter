@@ -19,28 +19,38 @@ struct CustomExerciseEditor: View {
     @State private var animationID: String?
     @State private var notes = ""
     @State private var loaded = false
+    @Environment(\.overlay) private var overlay
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Exercise name", text: $name).font(.headline)
+                    TextField("Exercise name", text: $name)
+                        .font(.display(20, .heavy))
+                        .foregroundStyle(Theme.chalk)
+                        .padding(.vertical, 6)
                 }
                 Section {
-                    Picker("Equipment", selection: $equipment) {
-                        ForEach(Muscles.equipment, id: \.self) { Text(Muscles.equipmentName($0)).tag($0) }
+                    ValueRow(title: "Equipment", value: Muscles.equipmentName(equipment)) {
+                        overlay.choose("Equipment", options: Muscles.equipment.map { Choice($0, Muscles.equipmentName($0)) },
+                                       selected: equipment, layout: .grid(columns: 2)) { equipment = $0 }
                     }
-                    Picker("Primary muscle", selection: $muscle) {
-                        ForEach(Muscles.all, id: \.self) { Text(Muscles.name($0)).tag($0) }
+                    .listRowInsets(EdgeInsets())
+                    ValueRow(title: "Primary muscle", value: Muscles.name(muscle)) {
+                        overlay.choose("Primary muscle", options: Muscles.all.map { Choice($0, Muscles.name($0)) },
+                                       selected: muscle, layout: .grid(columns: 2)) { muscle = $0 }
                     }
+                    .listRowInsets(EdgeInsets())
                     NavigationLink {
                         MultiMusclePicker(selection: $secondary, excluding: muscle)
                     } label: {
                         LabeledContent("Other muscles", value: secondary.isEmpty ? "None" : secondary.sorted().map(Muscles.name).joined(separator: ", "))
                     }
-                    Picker("Logged as", selection: $tracking) {
-                        ForEach(Tracking.allCases) { Text($0.label).tag($0) }
+                    ValueRow(title: "Logged as", value: tracking.label) {
+                        overlay.choose("Logged as", subtitle: "Which numbers you enter for each set.",
+                                       options: Tracking.allCases.map { Choice($0, $0.label) }, selected: tracking) { tracking = $0 }
                     }
+                    .listRowInsets(EdgeInsets())
                 }
                 Section {
                     NavigationLink {
@@ -64,6 +74,7 @@ struct CustomExerciseEditor: View {
                         .lineLimit(3...8)
                 }
             }
+            .inkList()
             .navigationTitle(existing == nil ? "New Exercise" : "Edit Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -124,6 +135,7 @@ struct MultiMusclePicker: View {
                 }
             }
         }
+        .inkList()
         .navigationTitle("Other Muscles")
     }
 }
@@ -165,7 +177,14 @@ struct AnimationChooser: View {
                 .buttonStyle(.plain)
             }
         }
-        .searchable(text: $search)
+        .safeAreaInset(edge: .top) {
+            SearchField(prompt: "Search animations", text: $search)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Theme.ink)
+        }
+        .inkList()
+        .inkList()
         .navigationTitle("Animation")
     }
 }

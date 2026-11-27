@@ -6,12 +6,13 @@
   muscle: "chest",
   secondary: ["shoulders"],
   instructions: [
-    "Lie on the bench holding dumbbells over your chest, palms facing each other.",
-    "With a slight bend in your elbows, open your arms wide in an arc.",
-    "Stop when your elbows reach shoulder height and you feel a stretch.",
-    "Squeeze your chest to bring the dumbbells back together."
+    "Lie on the bench, feet flat, dumbbells over your chest with palms facing each other.",
+    "Keep a slight bend in your elbows and lock it in for the whole rep.",
+    "Slowly open your arms in a wide arc until your hands are about level with your chest.",
+    "Squeeze your chest to bring the dumbbells back together over your chest."
   ],
-  duration: 2.8,
+  duration: 3.2,
+  thumbnail: 2.0,
   props: [{ dumbbells: { axis: [0, 0, 1] } }, { flatBench: { z: -0.25 } }],   // neutral grip
 
   poses: {
@@ -20,20 +21,22 @@
       torso: -88,
       ankle: [0.24, 0.08, 0.50],
       knees: [0.3, 0.6, 1],
+      scapula: [-0.01, -0.03],     // blades pinched back and down, held the whole rep
       arm: { dir: [-0.05, 0, 1], bend: 15, toward: [-1, 0, 0] },   // straight up, forearms bowed inwards
     },
     open: {
       extends: "top",
-      // Out to the side, a little below the shoulder; the soft bend lifts the hands.
-      arm: { dir: [1, 0.08, -0.2], bend: 20, toward: [0, 0, 1] },
+      // Out to the side, elbows a little below the shoulders and angled slightly towards the hips
+      // (about 75° from the torso, easier on the shoulders than a T); the soft bend lifts the hands.
+      arm: { dir: [1, -0.25, -0.18], bend: 28, toward: [0, 0, 1] },
     },
   },
 
   timeline: [
     { at: 0, pose: "top" },
     { at: 0.3, pose: "top" },
-    { at: 1.4, pose: "open" },
-    { at: 1.55, pose: "open" },
-    { at: 2.55, pose: "top" },
+    { at: 1.9, pose: "open" },      // slow, controlled opening
+    { at: 2.1, pose: "open" },      // brief stretch
+    { at: 3.0, pose: "top" },
   ],
 }

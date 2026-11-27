@@ -1,11 +1,13 @@
 import simd
 
-/// The three primitive meshes everything is built from.
+/// The primitive meshes everything is built from.
 /// Capsule doubles as a sphere when both ends are the same point.
 public enum ShapeKind: Int, Sendable, CaseIterable {
     case capsule
     case cylinder
     case box
+    /// Ellipsoid with independent radii on each local axis (`half`). Muscles.
+    case ellipsoid
 }
 
 /// One primitive instance in world space (metres, Y up, the figure faces +Z).
@@ -24,6 +26,10 @@ public struct Shape: Sendable {
     /// Capsules only: radius at the `a` end relative to the `b` end.
     public var taper: Float
     public var color: SIMD4<Float>
+    /// Which muscle this shape is, so an exercise can highlight the ones it works. Not sent to the GPU.
+    public var tag: MuscleTag = .none
+    /// Part of the shape-built figure; skipped when the skinned athlete is drawn instead.
+    public var isFigure = false
 
     public init(kind: ShapeKind, center: SIMD3<Float>, rotation: simd_float3x3, half: SIMD3<Float>, taper: Float = 1, color: SIMD4<Float>) {
         self.kind = kind
@@ -61,6 +67,12 @@ public struct Shape: Sendable {
         let z = simd_cross(x, y)
         return Shape(kind: .capsule, center: (a + b) * 0.5, rotation: simd_float3x3(columns: (x, y, z)),
                      half: [width, length * 0.5, depth], taper: taper, color: color)
+    }
+
+    /// Ellipsoid centred at `center`, with `radii` along the columns of `frame` (x, y, z).
+    /// `color.w` scales its outline: muscles use thin lines so they read as definition, not cartoon.
+    public static func ellipsoid(_ center: SIMD3<Float>, frame: simd_float3x3, radii: SIMD3<Float>, color: SIMD4<Float>) -> Shape {
+        Shape(kind: .ellipsoid, center: center, rotation: frame, half: radii, color: color)
     }
 
     public static func sphere(_ p: SIMD3<Float>, radius: Float, color: SIMD4<Float>) -> Shape {
@@ -121,21 +133,120 @@ public struct StickScene: Sendable {
     public var shapes: [Shape]
     /// Point the orbit camera circles around.
     public var focus: SIMD3<Float>
+    /// The figure's joints, when it has one; the renderer poses the skinned athlete from them.
+    public var pose: Pose?
+    /// Where each fist (left, right) closes around a handle this frame.
+    public var grips: [HandGrip?]
+    /// Hands (left, right) open and flat this frame, turned so the palm and fingers face the given ways.
+    public var flatHands: [FlatHand?]
+    /// Open both hands where they are, relaxed, instead of making fists (an anatomy chart).
+    public var relaxedHands: Bool
 
-    public init(name: String, shapes: [Shape], focus: SIMD3<Float> = [0, 0.85, 0]) {
+    public init(name: String, shapes: [Shape], focus: SIMD3<Float> = [0, 0.85, 0], pose: Pose? = nil, grips: [HandGrip?] = [nil, nil],
+                flatHands: [FlatHand?] = [nil, nil], relaxedHands: Bool = false) {
         self.name = name
         self.shapes = shapes
         self.focus = focus
+        self.pose = pose
+        self.grips = grips
+        self.flatHands = flatHands
+        self.relaxedHands = relaxedHands
     }
 }
 
 /// Flat colour set, in display (sRGB) values.
+/// The figure's muscle groups.
+public enum MuscleTag: UInt8, Sendable, CaseIterable {
+    case none, chest, abs, obliques, lats, upperBack, lowerBack, traps, shoulders, biceps, triceps, forearms
+    case glutes, quads, hamstrings, adductors, abductors, calves
+
+    /// Maps a catalog muscle name ("quadriceps", "upper_back", …) to the figure's groups.
+    public static func from(_ name: String) -> [MuscleTag] {
+        switch name {
+        case "chest": [.chest]
+        case "abdominals": [.abs, .obliques]
+        case "lats": [.lats]
+        case "upper_back": [.upperBack, .traps]
+        case "lower_back": [.lowerBack]
+        case "traps": [.traps]
+        case "shoulders": [.shoulders]
+        case "biceps": [.biceps]
+        case "triceps": [.triceps]
+        case "forearms": [.forearms]
+        case "glutes": [.glutes]
+        case "quadriceps": [.quads]
+        case "hamstrings": [.hamstrings]
+        case "adductors": [.adductors]
+        case "abductors": [.abductors, .glutes]
+        case "calves": [.calves]
+        default: []
+        }
+    }
+}
+
+/// Which muscles to colour: the main ones fully, the helpers in a lighter tint.
+public struct MuscleHighlight: Sendable, Equatable {
+    public var primary: Set<MuscleTag>
+    public var secondary: Set<MuscleTag>
+    public var color: SIMD3<Float>
+
+    public init(primary: Set<MuscleTag>, secondary: Set<MuscleTag> = [], color: SIMD3<Float> = [0.96, 0.38, 0.16]) {
+        self.primary = primary
+        self.secondary = secondary.subtracting(primary)
+        self.color = color
+    }
+
+    public static let none = MuscleHighlight(primary: [])
+    public var isEmpty: Bool { primary.isEmpty && secondary.isEmpty }
+
+    /// The colour a muscle with this tag should be drawn, or nil to keep its own.
+    func color(for tag: MuscleTag, base: SIMD4<Float>) -> SIMD4<Float>? {
+        guard tag != .none else { return nil }
+        if primary.contains(tag) { return SIMD4(color, base.w) }
+        if secondary.contains(tag) { return SIMD4(simd_mix(SIMD3(base.x, base.y, base.z), color, SIMD3<Float>(repeating: 0.5)), base.w) }
+        return nil
+    }
+}
+
+/// What the figure stands in front of: a vertical gradient with a soft spotlight, and the floor grid.
+public struct Backdrop: Sendable, Equatable {
+    public var top: SIMD3<Float>
+    public var bottom: SIMD3<Float>
+    /// Strength of the spotlight behind the figure.
+    public var glow: Float
+    /// Floor grid colour (drawn faintly).
+    public var line: SIMD3<Float>
+    /// Replaces `Palette.accent` (plates, weight stacks) when set.
+    public var accent: SIMD3<Float>?
+
+    public init(top: SIMD3<Float>, bottom: SIMD3<Float>, glow: Float, line: SIMD3<Float>, accent: SIMD3<Float>? = nil) {
+        self.top = top
+        self.bottom = bottom
+        self.glow = glow
+        self.line = line
+        self.accent = accent
+    }
+
+    /// A dark stage under a spotlight.
+    public static let stage = Backdrop(top: [0.105, 0.110, 0.122], bottom: [0.050, 0.053, 0.060], glow: 0.085, line: [1, 1, 1])
+    /// A light photo studio: pale grey sweep, darker floor lines.
+    public static let studio = Backdrop(top: [0.900, 0.902, 0.910], bottom: [0.800, 0.804, 0.815], glow: 0.07, line: [0, 0, 0],
+                                         accent: [0.17, 0.17, 0.19])
+}
+
 public enum Palette {
     public static let body: SIMD4<Float> = [0.94, 0.945, 0.955, 1]
     public static let head: SIMD4<Float> = [0.66, 0.68, 0.72, 1]
-    public static let accent: SIMD4<Float> = [0.16, 0.47, 0.98, 1]
+    /// Plate yellow, matching the app's Theme.signal.
+    public static let accent: SIMD4<Float> = [1.0, 0.78, 0.17, 1]
     public static let steel: SIMD4<Float> = [0.64, 0.67, 0.72, 1]
     public static let frame: SIMD4<Float> = [0.36, 0.38, 0.42, 1]
     public static let pad: SIMD4<Float> = [0.25, 0.265, 0.29, 1]
     public static let outline: SIMD4<Float> = [0.075, 0.08, 0.095, 1]
+    /// The athlete's skin: a cool mid-light grey, like an anatomy illustration.
+    public static let skin: SIMD4<Float> = [0.80, 0.81, 0.83, 1]
+    /// Eyes and hair.
+    public static let hair: SIMD4<Float> = [0.22, 0.22, 0.24, 1]
+    /// Training shorts.
+    public static let shorts: SIMD4<Float> = [0.22, 0.225, 0.24, 1]
 }

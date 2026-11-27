@@ -8,14 +8,29 @@
   instructions: [
     "Sit with your feet on the plate, knees slightly bent, and grab the handle.",
     "Sit tall with your arms extended in front of you.",
-    "Pull the handle to your belly, driving your elbows back.",
-    "Squeeze your shoulder blades, then let your arms extend under control."
+    "Pull the handle to your lower ribs, driving your elbows back.",
+    "Squeeze your shoulder blades without leaning back, then let your arms extend under control."
   ],
   duration: 2.8,
   props: [
     { cableTower: { z: 1.25 } },
-    // Pulley at foot-plate height; the cable runs between the feet to the handle.
-    { cable: { from: [0, 0.42, 1.18], to: { joint: "wristL", offset: [-0.08, 0, 0] }, handle: true } },
+    // Pulley at foot-plate height; the cable runs between the feet to the V-handle's nose, 10 cm in front of
+    // the hands (wrists at x ±0.08).
+    { cable: { from: [0, 0.42, 1.18], to: { joint: "wristL", offset: [-0.08, 0, 0.10] } } },
+    // V-handle: an upright grip in each hand (neutral grip, palms facing); the frame runs from the ends of
+    // both grips to the nose.
+    { link: { from: { joint: "wristL", offset: [0, -0.055, 0] }, to: { joint: "wristL", offset: [0, 0.055, 0] },
+              shape: "capsule", width: 0.03, color: "steel" } },
+    { link: { from: { joint: "wristR", offset: [0, -0.055, 0] }, to: { joint: "wristR", offset: [0, 0.055, 0] },
+              shape: "capsule", width: 0.03, color: "steel" } },
+    { link: { from: { joint: "wristL", offset: [0, 0.055, 0] }, to: { joint: "wristL", offset: [-0.08, 0, 0.10] },
+              shape: "capsule", width: 0.025, color: "steel" } },
+    { link: { from: { joint: "wristL", offset: [0, -0.055, 0] }, to: { joint: "wristL", offset: [-0.08, 0, 0.10] },
+              shape: "capsule", width: 0.025, color: "steel" } },
+    { link: { from: { joint: "wristR", offset: [0, 0.055, 0] }, to: { joint: "wristL", offset: [-0.08, 0, 0.10] },
+              shape: "capsule", width: 0.025, color: "steel" } },
+    { link: { from: { joint: "wristR", offset: [0, -0.055, 0] }, to: { joint: "wristL", offset: [-0.08, 0, 0.10] },
+              shape: "capsule", width: 0.025, color: "steel" } },
     { box: { center: [0, 0.38, -0.12], size: [0.32, 0.06, 0.80], color: "pad" } },   // seat, top at 0.41
     { box: { center: [0, 0.20, -0.12], size: [0.08, 0.30, 0.08] } },                  // seat post
     { box: { center: [0, 0.04, 0.45], size: [0.12, 0.08, 1.60] } },                   // floor rail to the tower
@@ -31,12 +46,14 @@
       ankle: [0.17, 0.32, 0.74],
       toe: [0.17, 0.46, 0.76],   // feet upright against the plates
       knees: [0.1, 1, 0.3],      // legs nearly straight, knees up
-      hand: { world: [0.08, 0.80, 0.56] },   // arms extended, hands together on the V-handle
+      scapula: [0, 0.03],        // blades let forward with the handle for a stretch, shoulders down
+      hand: { world: [0.08, 0.80, 0.60] },   // arms extended, hands together on the V-handle
       elbows: [0.2, -1, 0],
     },
     pulled: {
       extends: "reach",
-      torso: -3,                 // upright, a touch back
+      torso: 0,                  // tall and upright, no leaning back
+      scapula: [0, -0.035],      // blades squeezed together, no shrug
       hand: { world: [0.08, 0.80, 0.22] },   // handle at the belly
       elbows: [0.3, -0.3, -1],   // elbows driven back
     },

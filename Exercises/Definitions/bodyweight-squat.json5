@@ -7,11 +7,12 @@
   tracking: "reps",
   instructions: [
     "Stand with feet shoulder width apart, toes slightly out.",
-    "Sit down and back, raising your arms in front of you for balance.",
-    "Go to just below parallel, chest up and knees over your toes.",
-    "Drive up through your heels to standing, arms back down."
+    "Bend hips and knees together, raising your arms in front of you for balance.",
+    "Lower to at least parallel, chest up and knees tracking over your toes.",
+    "Drive up through your whole foot to standing, arms back down."
   ],
-  duration: 2.6,
+  duration: 2.8,
+  thumbnail: 1.55,
 
   poses: {
     top: {
@@ -22,21 +23,30 @@
       knees: [0.3, 0, 1],
       arm: { dir: [0.1, -1, 0], bend: 5 },
     },
+    // Halfway down: arms already swinging up, so they rise smoothly instead of flicking forward.
+    mid: {
+      extends: "top",
+      hips: [0, 0.68, -0.10],
+      torso: 20,
+      arm: { dir: [0.07, -0.25, 0.97], bend: 5 },
+    },
     bottom: {
       extends: "top",
       hips: [0, 0.40, -0.18],
-      torso: 40,
-      head: -20,
-      // In torso space; with the torso at 40° this points the arms level and straight ahead.
-      arm: { dir: [0.03, 0.64, 0.77], bend: 0 },
+      torso: 38,
+      head: -12,
+      // In torso space; with the torso at 38° this points the arms level and straight ahead.
+      arm: { dir: [0.03, 0.61, 0.79], bend: 0 },
     },
   },
 
   timeline: [
     { at: 0, pose: "top" },
     { at: 0.30, pose: "top" },
-    { at: 1.30, pose: "bottom" },
-    { at: 1.45, pose: "bottom" },
-    { at: 2.35, pose: "top" },
+    { at: 0.90, pose: "mid", ease: "in" },
+    { at: 1.45, pose: "bottom", ease: "out" },
+    { at: 1.65, pose: "bottom" },
+    { at: 2.10, pose: "mid", ease: "in" },
+    { at: 2.55, pose: "top", ease: "out" },
   ],
 }
