@@ -82,6 +82,7 @@ struct MeasurementsView: View {
         }
         .background(Theme.background)
         .navigationTitle("Body")
+        .task { await HealthSync.shared.importBodyWeights(context: context) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -301,7 +302,14 @@ struct MeasurementDetailView: View {
                     }
                 }
                 .onDelete { offsets in
-                    for i in offsets { context.delete(entries[i]) }
+                    for i in offsets {
+                        let measurement = entries[i]
+                        if measurement.kind == .weight, !measurement.fromHealth {
+                            let syncID = measurement.healthSyncID
+                            Task { await HealthSync.shared.deleteWeight(syncID: syncID) }
+                        }
+                        context.delete(measurement)
+                    }
                     context.saveOrLog()
                     if kind == .weight { BodyWeight.sync(context) }
                 }
@@ -361,7 +369,9 @@ struct LogMeasurementsView: View {
 
     private func save() {
         for (kind, shown) in values where shown > 0 {
-            context.insert(BodyMeasurement(date: date, kind: kind, value: kind.store(shown, unit)))
+            let measurement = BodyMeasurement(date: date, kind: kind, value: kind.store(shown, unit))
+            context.insert(measurement)
+            Task { await HealthSync.shared.save(measurement) }
         }
         context.saveOrLog()
         BodyWeight.sync(context)

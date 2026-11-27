@@ -66,6 +66,11 @@ struct EditWorkoutView: View {
                     editor.removeUnfinished()
                     workout.endedAt = workout.startedAt.addingTimeInterval(max(minutes ?? 1, 1) * 60)
                     context.saveOrLog()
+                    let workout = self.workout, context = self.context
+                    Task {
+                        await HealthSync.shared.resave(workout)
+                        context.saveOrLog()
+                    }
                     dismiss()
                 }
                 .bold()

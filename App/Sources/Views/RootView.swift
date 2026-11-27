@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 struct RootView: View {
@@ -37,7 +38,42 @@ struct RootView: View {
         // kills the app in the background.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active, context.autosaveEnabled { context.saveOrLog() }
+            if phase == .background { WidgetSync.update(context: context, catalog: catalog, session: session) }
+            if phase == .active { Task { await HealthSync.shared.importBodyWeights(context: context) } }
         }
+        .onChange(of: session.isActive) {
+            WidgetSync.update(context: context, catalog: catalog, session: session)
+        }
+        .task {
+            WidgetSync.update(context: context, catalog: catalog, session: session)
+        }
+        .onOpenURL(perform: handle)
+    }
+
+    @Environment(ExerciseCatalog.self) private var catalog
+
+    /// lift://open, lift://start, lift://start?routine=<uuid> (from widgets).
+    private func handle(_ url: URL) {
+        guard url.scheme == LiftLink.scheme else { return }
+        tab = .workout
+        guard url.host == "start", !session.isActive else {
+            if session.isActive { session.isExpanded = true }
+            return
+        }
+        let routineID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first { $0.name == "routine" }?.value.flatMap(UUID.init(uuidString:))
+        if let routineID, let routine = Routines.find(routineID, in: context) {
+            session.start(routine)
+        } else {
+            session.startEmpty()
+        }
+    }
+}
+
+enum Routines {
+    @MainActor
+    static func find(_ id: UUID, in context: ModelContext) -> Routine? {
+        try? context.fetch(FetchDescriptor<Routine>(predicate: #Predicate { $0.uuid == id })).first
     }
 }
 

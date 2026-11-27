@@ -175,8 +175,10 @@ struct WorkoutDetailView: View {
         .alert("Delete this workout?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete Workout", role: .destructive) {
+                let healthID = workout.healthID
                 context.delete(workout)
                 context.saveOrLog()
+                Task { await HealthSync.shared.delete(healthID: healthID) }
                 dismiss()
             }
         } message: {

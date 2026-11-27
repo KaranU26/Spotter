@@ -23,7 +23,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-      # Shared with the widget extension (Live Activity attributes).
+      # Shared with the widget extension (Live Activity attributes, widget snapshot).
       - path: Shared
       # Baked exercise animations + catalog.json, copied into the app as a "Baked" folder.
       - path: ../Exercises/Baked
@@ -37,11 +37,25 @@ targets:
     scheme:
       testTargets:
         - LiftTests
+    info:
+      path: Config/Lift-Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.example.lift
+            CFBundleURLSchemes: [lift]
+    entitlements:
+      path: Config/Lift.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.example.lift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.lift
         PRODUCT_NAME: Lift
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Lift reads your body weight so bodyweight exercises and your weight chart stay up to date.
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Lift saves your finished workouts and the weigh-ins you log to Apple Health.
         INFOPLIST_KEY_CFBundleDisplayName: Lift
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -65,7 +79,7 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Lift.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lift"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
-  # Lock Screen and Dynamic Island workout timer.
+  # Home and Lock Screen widgets, and the Lock Screen / Dynamic Island workout timer.
   LiftWidgets:
     type: app-extension
     platform: iOS
@@ -78,6 +92,10 @@ targets:
         CFBundleDisplayName: Lift
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Config/LiftWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.example.lift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.lift.widgets

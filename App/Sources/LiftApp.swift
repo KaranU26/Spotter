@@ -1,26 +1,32 @@
 import SwiftData
 import SwiftUI
 
-@main
-struct LiftApp: App {
-    let container: ModelContainer
-    @State private var catalog: ExerciseCatalog
-    @State private var session: WorkoutSession
-
-    init() {
-        let container: ModelContainer
+/// The app's long-lived objects, shared by the UI and by Siri / Shortcuts actions
+/// (which can run with no window on screen).
+@MainActor
+enum AppServices {
+    static let container: ModelContainer = {
         do {
-            container = try ModelContainer(for: Schema(AppSchema.models))
+            return try ModelContainer(for: Schema(AppSchema.models))
         } catch {
             fatalError("Couldn't open the workout database: \(error)")
         }
-        self.container = container
+    }()
+
+    static let catalog: ExerciseCatalog = {
         let catalog = ExerciseCatalog()
         catalog.reloadCustom(from: container.mainContext)
         BodyWeight.migrateSetting(container.mainContext)
-        _catalog = State(initialValue: catalog)
-        _session = State(initialValue: WorkoutSession(context: container.mainContext, catalog: catalog))
-    }
+        return catalog
+    }()
+
+    static let session = WorkoutSession(context: container.mainContext, catalog: catalog)
+}
+
+@main
+struct LiftApp: App {
+    @State private var catalog = AppServices.catalog
+    @State private var session = AppServices.session
 
     var body: some Scene {
         WindowGroup {
@@ -30,7 +36,7 @@ struct LiftApp: App {
                 .tint(Theme.accent)
                 .preferredColorScheme(.dark)
         }
-        .modelContainer(container)
+        .modelContainer(AppServices.container)
     }
 }
 

@@ -11,6 +11,8 @@ final class Workout {
     var startedAt: Date
     var endedAt: Date?
     var notes: String = ""
+    /// UUID of the matching workout in Apple Health, once saved there.
+    var healthID: UUID?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var exercises: [WorkoutExercise] = []
 
@@ -143,6 +145,8 @@ final class Routine {
     var lastStartedAt: Date?
     /// Folder name; nil is "My Routines".
     var folder: String?
+    /// Stable id for widgets and Siri. Assigned on first use (see `stableID()`).
+    var uuid: UUID?
     /// Position within its folder.
     var order: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \RoutineExercise.routine)
@@ -153,6 +157,13 @@ final class Routine {
     }
 
     var orderedExercises: [RoutineExercise] { exercises.sorted { $0.order < $1.order } }
+
+    func stableID() -> UUID {
+        if let uuid { return uuid }
+        let new = UUID()
+        uuid = new
+        return new
+    }
 }
 
 @Model

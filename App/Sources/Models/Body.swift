@@ -84,12 +84,18 @@ final class BodyMeasurement {
     var kindRaw: String
     /// kg for weight, % for body fat, cm for lengths.
     var value: Double
+    /// Read from Apple Health (another app or a scale wrote it), so never written back there.
+    var fromHealth: Bool = false
 
-    init(date: Date, kind: MeasurementKind, value: Double) {
+    init(date: Date, kind: MeasurementKind, value: Double, fromHealth: Bool = false) {
         self.date = date
         self.kindRaw = kind.rawValue
         self.value = value
+        self.fromHealth = fromHealth
     }
+
+    /// Identifies this weigh-in in Apple Health.
+    var healthSyncID: String { "lift-\(kindRaw)-\(Int(date.timeIntervalSince1970))" }
 
     var kind: MeasurementKind { MeasurementKind(rawValue: kindRaw) ?? .weight }
 }

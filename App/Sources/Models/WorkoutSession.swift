@@ -216,6 +216,11 @@ final class WorkoutSession {
         context.saveOrLog()
         close()
         justFinished = workout
+        let context = self.context
+        Task {
+            await HealthSync.shared.save(workout)
+            context.saveOrLog()
+        }
         return workout
     }
 

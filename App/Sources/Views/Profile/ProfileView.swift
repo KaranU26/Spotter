@@ -129,6 +129,9 @@ struct SettingsView: View {
     @AppStorage("rpeEnabled") private var rpeEnabled = false
     @AppStorage(PlateMath.barKey) private var barWeight = PlateMath.defaultBar
     @State private var confirmReset = false
+    @AppStorage(HealthSync.enabledKey) private var healthEnabled = false
+    @State private var offerBackfill = 0
+    @State private var healthMessage: String?
 
     var body: some View {
         Form {
@@ -164,6 +167,16 @@ struct SettingsView: View {
             } footer: {
                 Text("RPE adds a column for how hard each set felt (10 = nothing left). The barbell weight is used by the plate and warm-up calculators.")
             }
+            if HealthSync.shared.isAvailable {
+                Section {
+                    Toggle("Sync with Apple Health", isOn: Binding(get: { healthEnabled }, set: setHealth))
+                } header: {
+                    Text("Apple Health")
+                } footer: {
+                    Text("Saves finished workouts and the weigh-ins you log here, and reads body weight from other apps and smart scales.")
+                }
+            }
+            DataTransferSection()
             Section("Library") {
                 LabeledContent("Exercises", value: "\(catalog.exercises.count)")
                 LabeledContent("Animations", value: "Real-time 3D, drawn on device")
@@ -178,6 +191,20 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .alert("Add past workouts to Health?", isPresented: Binding(get: { offerBackfill > 0 }, set: { if !$0 { offerBackfill = 0 } })) {
+            Button("Not Now", role: .cancel) {}
+            Button("Add \(offerBackfill)") {
+                Task {
+                    let saved = await HealthSync.shared.backfill(context: context)
+                    healthMessage = "Added \(saved) workout\(saved == 1 ? "" : "s") to Apple Health."
+                }
+            }
+        } message: {
+            Text("You have \(offerBackfill) finished workout\(offerBackfill == 1 ? "" : "s") that aren't in Apple Health yet.")
+        }
+        .alert(healthMessage ?? "", isPresented: Binding(get: { healthMessage != nil }, set: { if !$0 { healthMessage = nil } })) {
+            Button("OK") {}
+        }
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -201,6 +228,26 @@ struct SettingsView: View {
             }
         } message: {
             Text("This can't be undone.")
+        }
+    }
+}
+
+extension SettingsView {
+    /// Turning on asks Health for permission, imports weigh-ins and offers to add past workouts.
+    func setHealth(_ on: Bool) {
+        guard on else {
+            healthEnabled = false
+            return
+        }
+        Task {
+            guard await HealthSync.shared.requestAuthorization() else {
+                healthMessage = "Apple Health isn't available right now."
+                return
+            }
+            healthEnabled = true
+            await HealthSync.shared.importBodyWeights(context: context)
+            let pending = (try? context.fetchCount(FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt != nil && $0.healthID == nil }))) ?? 0
+            offerBackfill = pending
         }
     }
 }

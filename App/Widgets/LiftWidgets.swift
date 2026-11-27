@@ -6,10 +6,12 @@ import WidgetKit
 struct LiftWidgetsBundle: WidgetBundle {
     var body: some Widget {
         WorkoutLiveActivity()
+        ProgressWidget()
+        LockScreenWidget()
     }
 }
 
-private let accent = Color(red: 0.18, green: 0.49, blue: 0.98)
+let accent = Color(red: 0.18, green: 0.49, blue: 0.98)
 
 /// The workout in progress on the Lock Screen and in the Dynamic Island:
 /// elapsed time, current exercise, and a countdown while resting.

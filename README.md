@@ -9,7 +9,7 @@ their base exercise's file).
 
 | Folder | What's in it |
 |---|---|
-| `App/` | The iPhone app (SwiftUI + SwiftData, iOS 26.1+) and its Lock Screen widget extension (`Widgets/`). `project.yml` generates the Xcode project. |
+| `App/` | The iPhone app (SwiftUI + SwiftData, iOS 26.1+) and its widget extension (`Widgets/`: Live Activity, Home and Lock Screen widgets). `Shared/` is compiled into both. `project.yml` generates the Xcode project, Info.plist and entitlements. |
 | `StickKit/` | Swift package: the Metal renderer, `.stk` format and player, `StickView` (ships in the app), plus Mac-only authoring tools. |
 | `Exercises/Definitions/` | One JSON5 file per exercise: key poses, timing, equipment, muscles, how-to. **Edit these.** |
 | `Exercises/Baked/` | Generated `.stk` files + `catalog.json`, bundled into the app. Don't edit by hand. |
@@ -45,7 +45,8 @@ Run the tests (format, IK, and per-exercise checks for reach, floor contact, siz
 cd StickKit && swift test
 ```
 
-Run the app's logic tests (next-weight suggestions, muscle recovery, plate and warm-up calculators):
+Run the app's logic tests (next-weight suggestions, muscle recovery, plate and warm-up calculators, CSV import/export
+and exercise-name matching):
 
 ```bash
 cd App && xcodebuild test -project Lift.xcodeproj -scheme Lift -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
@@ -83,5 +84,24 @@ cd App && xcodebuild test -project Lift.xcodeproj -scheme Lift -destination 'pla
   most-trained exercises) and a yearly recap.
 - **Profile**: totals, week streak, 12-week volume / workouts / duration chart, muscle map, links to Body,
   Calendar, Recap and Settings. Settings: kg/lb, default rest, RPE on/off, bar weight. Debug builds can add sample history.
+- **Widgets**: Home Screen (small: week streak and this week's days; medium: adds last workout and a Start button for
+  the routine you're due) and Lock Screen (circular weekly goal, rectangular, inline). They read a small JSON snapshot
+  the app writes to the shared App Group whenever data changes.
+- **Apple Health** (Settings, off by default): saves finished workouts as Traditional Strength Training, including
+  edits and deletions; offers to add past workouts when first turned on; saves weigh-ins logged in Lift and imports
+  body weight from scales and other apps.
+- **Siri and Shortcuts**: "Start a workout in Lift", "Start Push Day in Lift", "Log my weight in Lift",
+  "How's my training week in Lift". Routines show up as Shortcuts parameters.
+- **Import and export** (Settings › Your data): export every set as CSV in Hevy's column layout; import CSV
+  exports from Strong (kg or lb, comma or semicolon files) or Hevy. The preview matches exercise names to the
+  library, lets you fix matches, creates custom exercises for the rest and skips workouts already in Lift.
+- **Deep links**: `lift://open`, `lift://start` and `lift://start?routine=<id>` (used by the widgets).
 
-Everything is stored on the device; there's no account or sync.
+Everything is stored on the device; there's no account or cloud sync. An Apple Watch app and iCloud sync are
+planned but not built.
+
+### Running on a real iPhone
+
+The Simulator runs without signing. A real device needs your development team set on the Lift and LiftWidgets
+targets, because HealthKit and the App Group (`group.com.example.lift`) are signed capabilities. If you change the
+bundle IDs, change the App Group in `App/project.yml` and `WidgetSnapshot.appGroup` to match.
