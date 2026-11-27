@@ -107,6 +107,8 @@ struct ExerciseAnimationView: View {
     let info: ExerciseInfo
     var outline: Float = 1.6
     var speed: Float = 1
+    /// Turn slowly round the figure. Off holds the exercise's chosen angle (no plate drifting in front of the face).
+    var spin = true
 
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.colorScheme) private var scheme
@@ -118,7 +120,7 @@ struct ExerciseAnimationView: View {
     var body: some View {
         if let animation = catalog.animation(for: info) {
             StickView(animation: animation, name: info.id, camera: animation.camera(yaw: info.cameraYaw, pitch: info.cameraPitch),
-                      outlinePoints: outline, idleSpin: reduceMotion ? 0 : Self.spin, playbackSpeed: speed, backdrop: .forScheme(scheme),
+                      outlinePoints: outline, idleSpin: reduceMotion || !spin ? 0 : Self.spin, playbackSpeed: speed, backdrop: .forScheme(scheme),
                       highlight: .none)
         } else {
             ZStack {

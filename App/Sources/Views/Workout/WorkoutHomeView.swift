@@ -32,10 +32,10 @@ struct WorkoutHomeView: View {
     var body: some View {
         let folders = RoutineFolders.all(stored: storedFolders, routines: routines)
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                WeekProgressCard(workouts: Array(finished.prefix(120)), streak: Stats.streak(finished))
-                WeekDateStrip(workouts: Array(finished.prefix(400)))
+            VStack(alignment: .leading, spacing: 34) {
+                // Today's workout leads, with Start on the first screen; the week is a strip under it.
                 hero
+                ThisWeekStrip(workouts: Array(finished.prefix(60)), streak: Stats.streak(finished))
                 if !routines.isEmpty || !folders.isEmpty {
                     routinesSection(folders: folders)
                 }
@@ -78,72 +78,75 @@ struct WorkoutHomeView: View {
     private var hero: some View {
         if session.isActive, let workout = session.workout {
             let current = workout.orderedExercises.first { $0.sets.contains { !$0.completed } } ?? workout.orderedExercises.last
-            Stage(info: current.flatMap { catalog[$0.exerciseID] }, height: 230) {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            LiveDot()
-                            Text(workout.startedAt, style: .timer)
-                                .font(.number(15, .semibold))
-                                .foregroundStyle(Theme.signalText)
-                        }
-                        Text(workout.name).font(.display(26, .heavy)).foregroundStyle(Theme.chalk).lineLimit(2)
-                        Text("\(workout.completedSets.count) of \(workout.exercises.flatMap(\.sets).count) sets done")
-                            .font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
+            let done = workout.completedSets.count, total = workout.exercises.flatMap(\.sets).count
+            VStack(alignment: .leading, spacing: 18) {
+                HeroStage(info: current.flatMap { catalog[$0.exerciseID] },
+                          caption: current.map { "Now: \(catalog.name($0.exerciseID))" })
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        LiveDot()
+                        Text(workout.startedAt, style: .timer)
+                            .font(.number(15, .semibold))
+                            .foregroundStyle(Theme.signalText)
                     }
-                    Button("Resume workout") { session.isExpanded = true }
-                        .buttonStyle(.primaryLarge)
+                    Text(workout.name).font(.display(34, .heavy)).foregroundStyle(Theme.chalk)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                    Text("\(done) of \(total) sets done")
+                        .font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
+                    ProgressView(value: Double(done), total: Double(max(total, 1)))
+                        .tint(Theme.signal)
+                        .padding(.top, 4)
+                        .accessibilityHidden(true)
                 }
-                .padding(20)
+                Button("Resume workout") { session.isExpanded = true }
+                    .buttonStyle(.primaryLarge)
             }
         } else if let routine = upNext {
             let first = routine.orderedExercises.first
-            Stage(info: first.flatMap { catalog[$0.exerciseID] }, height: 240) {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(lastDone(routine))
-                            .font(.system(size: TypeScale.size(14), weight: .semibold))
-                            .foregroundStyle(Theme.signalText)
-                        Text(routine.name).font(.display(28, .heavy)).foregroundStyle(Theme.chalk).lineLimit(2)
-                        Text(summary(routine)).font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
-                    }
-                    HStack(spacing: 10) {
-                        Button("Start \(routine.name)") { start(routine) }
-                            .buttonStyle(.primaryLarge)
-                        Button {
-                            session.startEmpty()
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 18, weight: .bold))
-                                .frame(width: 52, height: 52)
-                                .background(Theme.steel, in: Circle())
-                                .foregroundStyle(Theme.chalk)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel("Start empty workout")
-                    }
+            VStack(alignment: .leading, spacing: 18) {
+                HeroStage(info: first.flatMap { catalog[$0.exerciseID] },
+                          caption: first.map { "First up: \(catalog.name($0.exerciseID))" })
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(lastDone(routine))
+                        .font(.system(size: TypeScale.size(14), weight: .semibold))
+                        .foregroundStyle(Theme.signalText)
+                    Text(routine.name).font(.display(34, .heavy)).foregroundStyle(Theme.chalk)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                    Text(summary(routine)).font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
                 }
-                .padding(20)
+                HStack(spacing: 10) {
+                    Button("Start \(routine.name)") { start(routine) }
+                        .buttonStyle(.primaryLarge)
+                    Button {
+                        session.startEmpty()
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .bold))
+                            .frame(width: 54, height: 54)
+                            .background(Theme.steel, in: Circle())
+                            .foregroundStyle(Theme.chalk)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel("Start empty workout")
+                }
             }
         } else {
-            Stage(info: catalog["back-squat"] ?? catalog.exercises.first, height: 240) {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(finished.isEmpty ? "Log your first workout" : "Start a workout")
-                            .font(.display(26, .heavy)).foregroundStyle(Theme.chalk)
-                        Text(finished.isEmpty ? "Add exercises as you go, or save a routine you repeat, like Push, Pull or Legs."
-                                              : "Add exercises as you go, or save a routine to start it in one tap next time.")
-                            .font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    VStack(spacing: 10) {
-                        Button("Start empty workout") { session.startEmpty() }
-                            .buttonStyle(.primaryLarge)
-                        Button("New routine") { creating = true }
-                            .buttonStyle(.secondary)
-                    }
+            VStack(alignment: .leading, spacing: 18) {
+                HeroStage(info: catalog["back-squat"] ?? catalog.exercises.first, caption: nil)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(finished.isEmpty ? "Log your first workout" : "Start a workout")
+                        .font(.display(30, .heavy)).foregroundStyle(Theme.chalk)
+                    Text(finished.isEmpty ? "Add exercises as you go, or save a routine you repeat, like Push, Pull or Legs."
+                                          : "Add exercises as you go, or save a routine to start it in one tap next time.")
+                        .font(.system(size: TypeScale.size(15))).foregroundStyle(Theme.ash)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(20)
+                VStack(spacing: 10) {
+                    Button("Start empty workout") { session.startEmpty() }
+                        .buttonStyle(.primaryLarge)
+                    Button("New routine") { creating = true }
+                        .buttonStyle(.secondary)
+                }
             }
         }
     }
@@ -682,135 +685,130 @@ struct ReorderItemsView: View {
 }
 
 
+// MARK: Hero stage
+
+/// The 3D athlete large at the top of Home, held at the exercise's own angle, with what it's showing.
+struct HeroStage: View {
+    let info: ExerciseInfo?
+    let caption: String?
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            if let info {
+                ExerciseAnimationView(info: info, outline: 1.5, spin: false)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else {
+                LinearGradient(colors: [Theme.stageTop, Theme.stageFloor], startPoint: .top, endPoint: .bottom)
+            }
+            if let caption {
+                Text(caption)
+                    .font(.system(size: TypeScale.size(13), weight: .semibold))
+                    .foregroundStyle(Theme.chalk)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Theme.raised.opacity(0.88), in: Capsule())
+                    .padding(14)
+            }
+        }
+        // Tall enough to be the hero, short enough that Start stays on the first screen of a small iPhone.
+        .containerRelativeFrame(.vertical) { height, _ in min(340, max(240, height * 0.36)) }
+        .frame(maxWidth: .infinity)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Theme.rule.opacity(0.6)))
+    }
+}
+
 // MARK: This week
 
-/// Near-black card: this week's workouts against a goal, as a ring, plus the streak.
-struct WeekProgressCard: View {
+/// The week as seven days: trained days are ticked, today is ringed. The streak sits beside it and the
+/// weekly goal underneath; tap the goal to change it.
+struct ThisWeekStrip: View {
     let workouts: [Workout]
     let streak: Int
 
     @AppStorage("weeklyGoal") private var goal = 3
     @Environment(\.overlay) private var overlay
-    /// The page's scheme; the card itself always renders dark.
-    @Environment(\.colorScheme) private var pageScheme
 
     var body: some View {
-        let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
-        let done = workouts.filter { $0.startedAt >= start }.count
-        let fraction = min(Double(done) / Double(max(goal, 1)), 1)
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(done >= goal ? "Weekly goal done" : "This week's training")
-                    .font(.display(22, .heavy))
-                    .foregroundStyle(Theme.chalk)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(pageScheme == .dark ? Color(hex: 0xFFC72C) : Color(hex: 0xEE4B14), in: Circle())
-                    Text(streak > 0 ? "\(streak)-week streak" : "Start a streak this week")
-                        .font(.system(size: TypeScale.size(14), weight: .semibold))
-                        .foregroundStyle(Theme.chalk.opacity(0.85))
+        let calendar = Calendar.current
+        let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        let thisWeek = workouts.filter { $0.startedAt >= start }
+        let trained = Set(thisWeek.map { calendar.startOfDay(for: $0.startedAt) })
+        let done = thisWeek.count
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("This week").font(.display(20, .bold)).foregroundStyle(Theme.chalk)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if streak > 0 {
+                    HStack(spacing: 5) {
+                        Image(systemName: "flame.fill").foregroundStyle(Theme.signal).accessibilityHidden(true)
+                        Text("\(streak)-week streak").foregroundStyle(Theme.chalk)
+                    }
+                    .font(.system(size: TypeScale.size(14), weight: .semibold))
                 }
             }
-            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
+                    dayCell(day, trained: trained.contains(calendar.startOfDay(for: day)), calendar: calendar)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(daysLabel(days, trained: trained, calendar: calendar))
             Button {
                 overlay.choose("Weekly goal", subtitle: "How many workouts a week you're aiming for.",
                                options: (1...7).map { Choice($0, "\($0)") }, selected: goal, layout: .grid(columns: 4)) { goal = $0 }
             } label: {
-                ZStack {
-                    Circle().stroke(Theme.chalk.opacity(0.14), lineWidth: 9)
-                    Circle()
-                        .trim(from: 0, to: fraction)
-                        .stroke(Theme.chalk, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Circle().fill(Theme.chalk.opacity(0.08)).padding(14)
-                    VStack(spacing: -2) {
-                        Text("\(done)").font(.number(28, .heavy)).foregroundStyle(Theme.chalk)
-                            .contentTransition(.numericText())
-                        Text("of \(goal)").font(.system(size: TypeScale.size(12), weight: .medium)).foregroundStyle(Theme.ash)
-                    }
+                HStack(spacing: 6) {
+                    Text(done >= goal ? "Goal done, \(done) workout\(done == 1 ? "" : "s") so far"
+                                      : "\(done) of \(goal) workouts")
+                        .foregroundStyle(done >= goal ? Theme.chalk : Theme.ash)
+                    Spacer(minLength: 8)
+                    Text("Goal \(goal) a week").foregroundStyle(Theme.ash)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Theme.ash)
                 }
-                .frame(width: 104, height: 104)
-                .animation(Motion.snappy, value: fraction)
+                .font(.system(size: TypeScale.size(15), weight: .medium))
+                .minimumHitTarget(width: false)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("\(done) of \(goal) workouts this week")
-            .accessibilityHint("Change weekly goal")
+            .accessibilityHint("Changes the weekly goal")
         }
-        .padding(22)
-        .background(Theme.hero, in: RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous))
-        // Always light-on-dark, in both themes.
-        .environment(\.colorScheme, .dark)
     }
-}
 
-/// Month and a week of days; today is a filled pill, trained days carry a dot. Arrows step through weeks.
-struct WeekDateStrip: View {
-    let workouts: [Workout]
-    @State private var offset = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let calendar = Calendar.current
-        let base = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
-        let start = calendar.date(byAdding: .weekOfYear, value: offset, to: base) ?? base
-        let days = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
-        let trained = Set(workouts.map { calendar.startOfDay(for: $0.startedAt) })
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(start.formatted(.dateTime.month(.wide).year()))
-                    .font(.display(17, .bold))
-                    .foregroundStyle(Theme.chalk)
-                    .contentTransition(.numericText())
-                Spacer()
-                arrow("chevron.left", by: -1).accessibilityLabel("Previous week")
-                arrow("chevron.right", by: 1).disabled(offset >= 0).opacity(offset >= 0 ? 0.35 : 1)
-                    .accessibilityLabel("Next week")
-            }
-            HStack(spacing: 0) {
-                ForEach(days, id: \.self) { day in
-                    let today = calendar.isDateInToday(day)
-                    let done = trained.contains(calendar.startOfDay(for: day))
-                    VStack(spacing: 8) {
-                        Text(day.formatted(.dateTime.weekday(.narrow)))
-                            .font(.system(size: TypeScale.size(12), weight: .semibold))
-                            .foregroundStyle(today ? Theme.ink.opacity(0.7) : Theme.ash)
-                        Text(day.formatted(.dateTime.day(.twoDigits)))
-                            .font(.number(16, .bold))
-                            .foregroundStyle(today ? Theme.ink : Theme.chalk)
-                        Circle()
-                            .fill(done ? Theme.signal : Color.clear)
-                            .frame(width: 6, height: 6)
-                    }
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background {
-                        if today { Capsule().fill(Theme.chalk).padding(.horizontal, 4) }
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(done ? "trained" : "no workout")")
+    private func dayCell(_ day: Date, trained: Bool, calendar: Calendar) -> some View {
+        let today = calendar.isDateInToday(day)
+        let future = day > .now && !today
+        return VStack(spacing: 8) {
+            Text(day.formatted(.dateTime.weekday(.narrow)))
+                .font(.system(size: TypeScale.size(12), weight: .semibold))
+                .foregroundStyle(today ? Theme.chalk : Theme.ash)
+            ZStack {
+                if trained {
+                    Circle().fill(Theme.signal)
+                    Image(systemName: "checkmark").font(.system(size: 14, weight: .heavy)).foregroundStyle(Theme.ink)
+                } else {
+                    Circle().fill(future ? Color.clear : Theme.steel.opacity(0.7))
+                    if today { Circle().strokeBorder(Theme.chalk, lineWidth: 2) }
+                    if future { Circle().strokeBorder(Theme.steel, lineWidth: 1.5) }
+                    Text(day.formatted(.dateTime.day()))
+                        .font(.number(14, .bold))
+                        .foregroundStyle(today ? Theme.chalk : Theme.ash)
                 }
             }
-            .id(offset)
-            .transition(.opacity)
+            .frame(width: 38, height: 38)
         }
     }
 
-    private func arrow(_ icon: String, by step: Int) -> some View {
-        Button {
-            Haptics.select()
-            withAnimation(Motion.response(reduceMotion)) { offset += step }
-        } label: {
-            Image(systemName: icon)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.chalk)
-                .frame(width: 32, height: 32)
-                .overlay(Circle().strokeBorder(Theme.ash.opacity(0.45), lineWidth: 1))
-                .minimumHitTarget()
-        }
-        .buttonStyle(.pressable)
+    private func daysLabel(_ days: [Date], trained: Set<Date>, calendar: Calendar) -> String {
+        let names = days.filter { trained.contains(calendar.startOfDay(for: $0)) }.map { $0.formatted(.dateTime.weekday(.wide)) }
+        return names.isEmpty ? "No workouts yet this week" : "Trained on " + names.formatted(.list(type: .and))
     }
 }
