@@ -56,14 +56,47 @@ final class WorkoutEditor {
         normalizeSupersets()
     }
 
-    func replace(_ entry: WorkoutExercise, with info: ExerciseInfo) {
-        entry.exerciseID = info.id
-        for set in entry.sets where !set.completed || !isLive {
-            set.weight = nil
-            set.reps = nil
-            set.seconds = nil
-            set.distance = nil
+    /// Swaps an exercise for another.
+    /// - Live, with sets already ticked: those stay logged as the old exercise. The new one is inserted right after it, in the
+    ///   same superset, and takes over the unticked sets with their values cleared (or one empty set if every set was ticked).
+    /// - Live, nothing ticked: swaps in place and clears the values.
+    /// - Editing a finished workout: swaps in place, keeping the numbers when both exercises are tracked the same way
+    ///   (`previousTracking == info.tracking`), clearing them otherwise (including when the old exercise is unknown).
+    func replace(_ entry: WorkoutExercise, with info: ExerciseInfo, previousTracking: Tracking?) {
+        guard isLive else {
+            entry.exerciseID = info.id
+            if previousTracking != info.tracking {
+                for set in entry.sets { clearValues(set) }
+            }
+            return
         }
+        guard entry.sets.contains(where: \.completed) else {
+            entry.exerciseID = info.id
+            for set in entry.sets { clearValues(set) }
+            return
+        }
+        let open = entry.orderedSets.filter { !$0.completed }
+        let new = WorkoutExercise(exerciseID: info.id, order: 0, restSeconds: entry.restSeconds, supersetGroup: entry.supersetGroup)
+        for set in open {
+            entry.sets.removeAll { $0 == set }
+            clearValues(set)
+            new.sets.append(set)
+        }
+        if new.sets.isEmpty { new.sets = [WorkoutSet(order: 0)] }
+        renumberSets(entry)
+        renumberSets(new)
+        var list = workout.orderedExercises
+        if let i = list.firstIndex(of: entry) { list.insert(new, at: i + 1) } else { list.append(new) }
+        workout.exercises.append(new)
+        reorder(list)
+    }
+
+    private func clearValues(_ set: WorkoutSet) {
+        set.weight = nil
+        set.reps = nil
+        set.seconds = nil
+        set.distance = nil
+        set.rpe = nil
     }
 
     // MARK: Sets

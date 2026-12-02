@@ -116,7 +116,7 @@ struct ActiveWorkoutBar: View {
                 if let end = session.restEnd {
                     HStack(spacing: 5) {
                         Image(systemName: "timer")
-                        Text(timerInterval: Date.now...end, countsDown: true)
+                        Text(timerInterval: end.countdownRange(), countsDown: true)
                             .monospacedDigit()
                     }
                     .font(.system(size: TypeScale.size(14), weight: .bold))

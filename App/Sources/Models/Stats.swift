@@ -21,11 +21,14 @@ struct ExerciseRecords {
     /// Metres.
     var longestDistance: Double?
 
-    init(sets: [WorkoutSet]) {
+    /// For assisted exercises `weight` is the assistance (more is easier), so it never counts as a weight record.
+    init(sets: [WorkoutSet], tracking: Tracking) {
         let working = sets.filter { $0.completed && $0.kind != .warmup }
-        heaviest = working.compactMap(\.weight).filter { $0 > 0 }.max()
-        bestOneRepMax = working.compactMap(\.estimatedOneRepMax).max()
-        bestSetVolume = working.map(\.volume).filter { $0 > 0 }.max()
+        if tracking != .assistedReps {
+            heaviest = working.compactMap(\.weight).filter { $0 > 0 }.max()
+            bestOneRepMax = working.compactMap(\.estimatedOneRepMax).max()
+            bestSetVolume = working.map(\.volume).filter { $0 > 0 }.max()
+        }
         mostReps = working.compactMap(\.reps).max()
         longestHold = working.compactMap(\.seconds).max()
         longestDistance = working.compactMap(\.distance).filter { $0 > 0 }.max()
@@ -68,13 +71,13 @@ enum Stats {
     }
 
     /// Records this workout set, compared with every earlier session of the same exercises.
-    static func newRecords(in workout: Workout, context: ModelContext) -> [PersonalRecord] {
+    static func newRecords(in workout: Workout, context: ModelContext, tracking: (String) -> Tracking) -> [PersonalRecord] {
         var records: [PersonalRecord] = []
         for entry in workout.orderedExercises {
             let earlier = sessions(of: entry.exerciseID, in: context).filter { $0.date < workout.startedAt }
             guard !earlier.isEmpty else { continue }   // first time doing it isn't a "record"
-            let before = ExerciseRecords(sets: earlier.flatMap(\.sets))
-            let now = ExerciseRecords(sets: entry.sets)
+            let before = ExerciseRecords(sets: earlier.flatMap(\.sets), tracking: tracking(entry.exerciseID))
+            let now = ExerciseRecords(sets: entry.sets, tracking: tracking(entry.exerciseID))
             func check(_ kind: PersonalRecord.Kind, _ new: Double?, _ old: Double?) {
                 if let new, new > (old ?? 0) + 0.0001 { records.append(PersonalRecord(exerciseID: entry.exerciseID, kind: kind, value: new)) }
             }
@@ -91,7 +94,8 @@ enum Stats {
 
     /// Exercises that set a new best (by `newRecords`' rules) in any of `workouts`, worked out in one pass over
     /// `history` (all finished workouts) with no database fetches: cheap enough to run while drawing a view.
-    static func improvedExercises(in workouts: [Workout], history: [Workout]) -> Set<String> {
+    static func improvedExercises(in workouts: [Workout], history: [Workout],
+                                  tracking: (String) -> Tracking) -> Set<String> {
         let wanted = Set(workouts.map(\.persistentModelID))
         guard !wanted.isEmpty else { return [] }
         struct Best { var heaviest = 0.0, oneRepMax = 0.0, setVolume = 0.0, reps = 0, hold = 0 }
@@ -107,7 +111,7 @@ enum Stats {
             for workout in group where wanted.contains(workout.persistentModelID) {
                 for entry in workout.exercises {
                     guard let old = best[entry.exerciseID] else { continue }   // first time isn't a record
-                    let now = ExerciseRecords(sets: entry.sets)
+                    let now = ExerciseRecords(sets: entry.sets, tracking: tracking(entry.exerciseID))
                     func beats(_ new: Double?, _ old: Double) -> Bool { (new ?? 0) > old + 0.0001 }
                     if beats(now.heaviest, old.heaviest) || beats(now.bestOneRepMax, old.oneRepMax)
                         || beats(now.bestSetVolume, old.setVolume)
@@ -119,7 +123,7 @@ enum Stats {
             }
             for workout in group {
                 for entry in workout.exercises where entry.sets.contains(where: \.completed) {
-                    let r = ExerciseRecords(sets: entry.sets)
+                    let r = ExerciseRecords(sets: entry.sets, tracking: tracking(entry.exerciseID))
                     var b = best[entry.exerciseID] ?? Best()
                     b.heaviest = max(b.heaviest, r.heaviest ?? 0)
                     b.oneRepMax = max(b.oneRepMax, r.bestOneRepMax ?? 0)

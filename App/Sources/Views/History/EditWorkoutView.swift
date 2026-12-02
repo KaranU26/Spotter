@@ -3,38 +3,52 @@ import SwiftUI
 import UIKit
 
 /// Fix a finished workout: name, notes, date and length, and every exercise and set.
-/// Changes stay unsaved (autosave paused) until Save; Cancel rolls them back.
+/// Edits happen in a private copy (`WorkoutEditSession`); nothing is saved until Save, and Cancel discards them.
 struct EditWorkoutView: View {
     let workout: Workout
+    /// A message for the screen underneath, when the editor closes because of an error (this sheet's own overlay goes
+    /// away with it).
+    struct ExitMessage: Equatable {
+        let text: String
+        let icon: String
+    }
+    var onExit: (ExitMessage) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var editor: WorkoutEditor?
+    @State private var session: WorkoutEditSession?
     @State private var minutes: Double?
+    @State private var initialMinutes: Double?
     @Environment(\.overlay) private var overlay
     @State private var keypad = KeypadController()
 
     var body: some View {
         NavigationStack {
-            if let editor {
-                content(editor)
+            if let session {
+                content(session)
             }
         }
         .interactiveDismissDisabled()
         .onAppear {
-            guard editor == nil else { return }
-            context.saveOrLog()
-            context.autosaveEnabled = false
-            editor = WorkoutEditor(workout: workout, context: context, isLive: false)
-            minutes = (workout.duration / 60).rounded()
+            guard session == nil else { return }
+            do {
+                try context.save()
+            } catch {
+                onExit(ExitMessage(text: "Couldn't open this workout. Try again.", icon: "exclamationmark.triangle"))
+                dismiss()
+                return
+            }
+            guard let made = WorkoutEditSession(editing: workout, container: context.container) else { dismiss(); return }
+            session = made
+            minutes = (made.workout.duration / 60).rounded()
+            initialMinutes = minutes
         }
-        .onDisappear { context.autosaveEnabled = true }
     }
 
-    private func content(_ editor: WorkoutEditor) -> some View {
-        @Bindable var workout = workout
-        return WorkoutLogList(editor: editor, onToggle: { set, entry, previous in
-            editor.toggle(set, in: entry, previous: previous)
+    private func content(_ session: WorkoutEditSession) -> some View {
+        @Bindable var workout = session.workout
+        return WorkoutLogList(editor: session.editor, onToggle: { set, entry, previous in
+            session.editor.toggle(set, in: entry, previous: previous)
         }) {
             Section {
                 TextField("Workout name", text: $workout.name)
@@ -72,10 +86,10 @@ struct EditWorkoutView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") {
-                    guard context.hasChanges else { return dismiss() }
+                    guard session.hasChanges || minutes != initialMinutes else { return dismiss() }
                     overlay.confirm("Discard your changes?", message: "The workout goes back to how it was.",
                                     confirm: "Discard changes", destructive: true, cancel: "Keep editing") {
-                        context.rollback()
+                        session.discard()
                         dismiss()
                     }
                 }
@@ -83,14 +97,17 @@ struct EditWorkoutView: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     dismissKeyboard()
-                    editor.removeUnfinished()
-                    workout.endedAt = workout.startedAt.addingTimeInterval(max(minutes ?? 1, 1) * 60)
-                    context.saveOrLog()
-                    let workout = self.workout, context = self.context
-                    Task {
-                        await HealthSync.shared.resave(workout)
-                        context.saveOrLog()
+                    do {
+                        try session.save(durationMinutes: minutes)
+                    } catch WorkoutEditSession.EditError.workoutGone {
+                        onExit(ExitMessage(text: "This workout was deleted.", icon: "trash"))
+                        dismiss()
+                        return
+                    } catch {
+                        overlay.toast("Couldn't save your changes. Try again.", icon: "exclamationmark.triangle")
+                        return
                     }
+                    Task { await session.resaveToHealth() }
                     dismiss()
                 }
                 .bold()

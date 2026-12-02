@@ -282,3 +282,11 @@ nonisolated final class RestNotificationDelegate: NSObject, UNUserNotificationCe
         notification.request.identifier == "rest" ? [.sound] : [.banner, .sound]
     }
 }
+
+extension Date {
+    /// From `now` until this date, for `Text(timerInterval:)`. Once this date has passed it's the empty range at this date
+    /// (the text shows 0:00), because `now...self` would trap with the lower bound above the upper.
+    func countdownRange(from now: Date = .now) -> ClosedRange<Date> {
+        min(now, self)...self
+    }
+}

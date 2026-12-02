@@ -33,7 +33,7 @@ struct Recap {
             }
         }
         // Exercises that set a new best at least once, not every record type on every day.
-        records = history.map { Stats.improvedExercises(in: finished, history: $0).count } ?? 0
+        records = history.map { Stats.improvedExercises(in: finished, history: $0, tracking: { catalog[$0]?.tracking ?? .weightReps }).count } ?? 0
         topExercises = perExercise.sorted { $0.value > $1.value }.prefix(3).map { ($0.key, $0.value) }
         topGroup = perGroup.max { $0.value < $1.value }?.key
         activeDays = Set(finished.map { Calendar.current.startOfDay(for: $0.startedAt) }).count
@@ -285,7 +285,8 @@ struct YearRecapView: View {
                         Text("Favourite exercises").font(.headline)
                         ForEach(recap.topExercises, id: \.id) { item in
                             let best = ExerciseRecords(sets: workouts.flatMap(\.exercises)
-                                .filter { $0.exerciseID == item.id }.flatMap(\.sets))
+                                .filter { $0.exerciseID == item.id }.flatMap(\.sets),
+                                                     tracking: catalog[item.id]?.tracking ?? .weightReps)
                             HStack(spacing: 10) {
                                 ExerciseThumbnail(info: catalog[item.id], size: 40)
                                 VStack(alignment: .leading, spacing: 2) {

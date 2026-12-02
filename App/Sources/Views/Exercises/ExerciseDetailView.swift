@@ -168,7 +168,7 @@ struct ExerciseDetailView: View {
     }
 
     private var bestFact: (label: String, value: String) {
-        let records = ExerciseRecords(sets: sessions.flatMap(\.sets))
+        let records = ExerciseRecords(sets: sessions.flatMap(\.sets), tracking: info.tracking)
         switch info.tracking {
         case .weightReps, .weightedReps:
             return ("Best", records.heaviest.map(unit.format) ?? "Not yet")
@@ -209,7 +209,7 @@ struct ExerciseDetailView: View {
 
     @ViewBuilder
     private var summary: some View {
-        let records = ExerciseRecords(sets: sessions.flatMap(\.sets))
+        let records = ExerciseRecords(sets: sessions.flatMap(\.sets), tracking: info.tracking)
         Card {
             Text("Personal records").font(.display(17, .bold))
             if sessions.isEmpty {

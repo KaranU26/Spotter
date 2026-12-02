@@ -146,6 +146,14 @@ final class WorkoutSet {
     }
 }
 
+extension WorkoutSet {
+    /// Still part of a workout: not deleted, and its exercise not removed from the workout.
+    var isAttached: Bool {
+        guard !isDeleted, modelContext != nil, let exercise, !exercise.isDeleted, exercise.workout != nil else { return false }
+        return true
+    }
+}
+
 /// A saved plan that can be started as a workout.
 @Model
 final class Routine {

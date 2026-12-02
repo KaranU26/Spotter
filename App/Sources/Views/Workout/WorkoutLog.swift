@@ -74,7 +74,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
                 let sessions = Stats.sessions(of: id, in: editor.context).filter { $0.workout != workout }
                 previous[id] = sessions.first { $0.date < workout.startedAt }?.sets ?? []
                 let earlier = sessions.filter { $0.date < workout.startedAt }
-                if !earlier.isEmpty { bests[id] = ExerciseRecords(sets: earlier.flatMap(\.sets)) }
+                if !earlier.isEmpty { bests[id] = ExerciseRecords(sets: earlier.flatMap(\.sets), tracking: catalog[id]?.tracking ?? .weightReps) }
             }
         }
         .sheet(isPresented: $showPicker) {
@@ -82,7 +82,9 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         }
         .sheet(item: $replacing) { entry in
             ExercisePickerView(title: "Replace Exercise", allowsMultiple: false, similarTo: entry.exerciseID) { picked in
-                if let info = picked.first { editor.replace(entry, with: info) }
+                if let info = picked.first {
+                    editor.replace(entry, with: info, previousTracking: catalog[entry.exerciseID]?.tracking)
+                }
             }
             .overlayHost()
         }
@@ -102,7 +104,9 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
 
     private func handle(_ action: ExerciseAction, _ entry: WorkoutExercise) {
         switch action {
-        case .replace: replacing = entry
+        case .replace:
+            keypad?.close()
+            replacing = entry
         case .superset: pairing = entry
         case .removeFromSuperset: withAnimation { editor.removeFromSuperset(entry) }
         case .reorder: reordering = true
@@ -111,6 +115,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         case .remove:
             let name = catalog.name(entry.exerciseID)
             let snapshot = withAnimation(Motion.snappy) { editor.removeForUndo(entry) }
+            keypad?.closeIfDetached()
             Haptics.remove()
             overlay.toast("Removed \(name)", icon: "trash", actionTitle: "Undo", silent: true) {
                 withAnimation(Motion.snappy) { editor.restore(snapshot) }
@@ -144,6 +149,7 @@ struct ExerciseLogSection: View {
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("rpeEnabled") private var rpeEnabled = false
     @Environment(\.overlay) private var overlay
+    @Environment(\.keypad) private var keypad
     /// The figure demonstrating the lift, opened from the thumbnail.
     @State private var showForm = false
 
@@ -242,16 +248,20 @@ struct ExerciseLogSection: View {
                 let slot = KeypadSlot(exerciseOrder: entry.order, setIndex: index,
                                       title: "\(catalog.name(entry.exerciseID)), \(set.kind == .normal ? "set \(setNumber)" : set.kind.label.lowercased())",
                                       equipment: info?.equipment,
-                                      complete: { toggle(set, prev, tracking: tracking) }, isCompleted: { set.completed })
+                                      complete: { toggle(set, Self.currentPrevious(for: set, in: entry, previous: previous), tracking: tracking) },
+                                      isCompleted: { set.completed },
+                                      previousKey: prev.map { "\($0.persistentModelID)" } ?? "none",
+                                      currentPrevious: { Self.currentPrevious(for: set, in: entry, previous: previous) })
                 SetRow(set: set, number: setNumber, tracking: tracking, previous: prev, showRPE: rpeEnabled, slot: slot,
                        isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best),
                        restEnd: editor.isLive && session.restAfterSet == set.persistentModelID ? session.restEnd : nil) {
                     dismissKeyboard()
-                    toggle(set, prev, tracking: tracking)
+                    toggle(set, Self.currentPrevious(for: set, in: entry, previous: previous), tracking: tracking)
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
                         let snapshot = withAnimation(Motion.snappy) { editor.removeForUndo(set, from: entry) }
+                        keypad?.closeIfDetached()
                         Haptics.remove()
                         overlay.toast("Set deleted", icon: "trash", actionTitle: "Undo", silent: true) {
                             withAnimation(Motion.snappy) { editor.restore(snapshot, in: entry) }
@@ -374,6 +384,14 @@ struct ExerciseLogSection: View {
 
     /// Last session's set to compare with: the n-th warm-up against the n-th warm-up,
     /// the n-th working set against the n-th working set.
+    /// The previous set matching `set` as the entry is now, for closures that run after the row was rendered (a set above
+    /// may have been deleted since).
+    static func currentPrevious(for set: WorkoutSet, in entry: WorkoutExercise, previous: [WorkoutSet]) -> WorkoutSet? {
+        let sets = entry.orderedSets
+        guard let index = sets.firstIndex(of: set) else { return nil }
+        return matchingPrevious(for: index, in: sets, previous: previous)
+    }
+
     static func matchingPrevious(for index: Int, in sets: [WorkoutSet], previous: [WorkoutSet]) -> WorkoutSet? {
         let isWarmup = sets[index].kind == .warmup
         let position = sets.prefix(index).filter { ($0.kind == .warmup) == isWarmup }.count
@@ -721,7 +739,7 @@ struct InlineRestBar: View {
                 let fraction = min(max(end.timeIntervalSinceNow / max(session.restTotal, 1), 0), 1)
                 let label = HStack(spacing: 6) {
                     Image(systemName: "timer").font(.system(size: 13, weight: .bold))
-                    Text(timerInterval: Date.now...end, countsDown: true).monospacedDigit()
+                    Text(timerInterval: end.countdownRange(), countsDown: true).monospacedDigit()
                 }
                 .font(.system(size: TypeScale.size(14), weight: .bold))
                 GeometryReader { geo in
@@ -743,7 +761,7 @@ struct InlineRestBar: View {
         .buttonStyle(.pressable)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Rest timer")
-        .accessibilityValue(Text(timerInterval: Date.now...end, countsDown: true))
+        .accessibilityValue(Text(timerInterval: end.countdownRange(), countsDown: true))
         .accessibilityHint("Shows the full rest timer")
     }
 }
@@ -791,8 +809,9 @@ struct SetFields: View {
         fields.environment(\.setCompleted, completed)
     }
 
-    private func meta(_ column: Int, _ unitLabel: String, step: Double) -> KeypadMeta? {
-        slot?.meta(set, column: column, unit: unitLabel, step: step)
+    private func meta(_ column: Int, _ unitLabel: String, step: Double,
+                      previousValue: @escaping (WorkoutSet) -> Double?) -> KeypadMeta? {
+        slot?.meta(set, column: column, unit: unitLabel, step: step, previousValue: previousValue)
     }
 
     private var weightStep: Double { WeightStep.step(equipment: slot?.equipment, unit: unit) }
@@ -802,28 +821,28 @@ struct SetFields: View {
         switch tracking {
         case .weightReps, .weightedReps, .assistedReps:
             NumberField(value: Binding(get: { set.weight.map(unit.fromKg) }, set: { set.weight = $0.map(unit.toKg) }),
-                        placeholder: previous?.weight.map(unit.number) ?? "0", decimals: true,
-                        keypad: meta(0, unit.rawValue, step: weightStep))
+                        placeholder: previous?.weight.map { EditableNumber.format(unit.fromKg($0)) } ?? "0", decimals: true,
+                        keypad: meta(0, unit.rawValue, step: weightStep) { $0.weight.map(unit.fromKg) })
                 .frame(width: 60)
             NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
-                        keypad: meta(1, "reps", step: 1))
+                        keypad: meta(1, "reps", step: 1) { $0.reps.map(Double.init) })
                 .frame(width: 50)
         case .reps:
             NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
-                        keypad: meta(0, "reps", step: 1))
+                        keypad: meta(0, "reps", step: 1) { $0.reps.map(Double.init) })
                 .frame(width: 70)
         case .duration:
             NumberField(value: intBinding(\.seconds), placeholder: previous?.seconds.map(String.init) ?? "0", decimals: false,
-                        keypad: meta(0, "sec", step: 5))
+                        keypad: meta(0, "sec", step: 5) { $0.seconds.map(Double.init) })
                 .frame(width: 70)
         case .distanceDuration:
             NumberField(value: Binding(get: { set.distance.map(unit.fromMetres) }, set: { set.distance = $0.map(unit.toMetres) }),
-                        placeholder: previous?.distance.map { WeightUnit.format(unit.fromMetres($0)) } ?? "0", decimals: true,
-                        keypad: meta(0, unit.distanceUnit, step: 0.5))
+                        placeholder: previous?.distance.map { EditableNumber.format(unit.fromMetres($0)) } ?? "0", decimals: true,
+                        keypad: meta(0, unit.distanceUnit, step: 0.5) { $0.distance.map(unit.fromMetres) })
                 .frame(width: 60)
             NumberField(value: Binding(get: { set.seconds.map { Double($0) / 60 } }, set: { set.seconds = $0.map { Int(($0 * 60).rounded()) } }),
-                        placeholder: previous?.seconds.map { WeightUnit.format(Double($0) / 60) } ?? "0", decimals: true,
-                        keypad: meta(1, "min", step: 1))
+                        placeholder: previous?.seconds.map { EditableNumber.format(Double($0) / 60) } ?? "0", decimals: true,
+                        keypad: meta(1, "min", step: 1) { $0.seconds.map { Double($0) / 60 } })
                 .frame(width: 50)
         }
     }
@@ -892,7 +911,7 @@ struct NumberField: View {
             KeypadNumberField(value: $value, placeholder: placeholder, decimals: decimals, meta: keypad, controller: keypadController)
         } else {
             SystemNumberField(value: $value, placeholder: placeholder, decimals: decimals,
-                              name: keypad.map { "Set \(($0.order.dropFirst().first ?? 0) + 1), \($0.unit)" })
+                              name: keypad.map { "Set \(($0.position().dropFirst().first ?? 0) + 1), \($0.unit)" })
         }
     }
 }
@@ -909,7 +928,7 @@ private struct KeypadNumberField: View {
 
     var body: some View {
         let active = controller.activeID == meta.id
-        let shown = active ? (controller.text.isEmpty ? nil : controller.text) : value.map(KeypadController.format)
+        let shown = active ? (controller.text.isEmpty ? nil : controller.text) : value.map { controller.format($0) }
         Button {
             controller.focus(field)
         } label: {
@@ -930,13 +949,17 @@ private struct KeypadNumberField: View {
         }
         .buttonStyle(.plain)
         .onAppear { controller.register(field) }
+        .onChange(of: meta.position()) { controller.register(field) }
+        .onChange(of: placeholder) { controller.register(field) }
+        .onChange(of: meta.refreshKey) { controller.register(field) }
+        .onChange(of: meta.title) { controller.register(field) }
         .onDisappear { controller.unregister(meta.id) }
-        .accessibilityLabel("Set \((meta.order.dropFirst().first ?? 0) + 1), \(meta.unit)")
+        .accessibilityLabel("Set \((meta.position().dropFirst().first ?? 0) + 1), \(meta.unit)")
         .accessibilityValue(shown ?? "empty")
         .accessibilityHint("Opens the number pad")
         // Switch Control and Full Keyboard Access can step the value without the pad.
         .accessibilityAdjustableAction { direction in
-            let current = value ?? Double(placeholder.replacingOccurrences(of: ",", with: ".")) ?? 0
+            let current = value ?? field.placeholder() ?? 0
             switch direction {
             case .increment: value = current + meta.step
             case .decrement: value = max(0, current - meta.step)
@@ -946,10 +969,10 @@ private struct KeypadNumberField: View {
     }
 
     private var field: KeypadController.Field {
-        KeypadController.Field(id: meta.id, order: meta.order, scrollID: meta.scrollID, title: meta.title, unit: meta.unit,
+        KeypadController.Field(id: meta.id, position: meta.position, scrollID: meta.scrollID, title: meta.title, unit: meta.unit,
                                decimals: decimals, step: meta.step, value: $value,
-                               placeholder: Double(placeholder.replacingOccurrences(of: ",", with: ".")),
-                               complete: meta.complete, isCompleted: meta.isCompleted)
+                               placeholder: meta.placeholderValue ?? { EditableNumber.parse(placeholder) },
+                               complete: meta.complete, isCompleted: meta.isCompleted, isAlive: meta.isAlive)
     }
 }
 
@@ -1024,25 +1047,24 @@ struct SystemNumberField: View {
                         return
                     }
                 }
-                let parsed = Double(new.replacingOccurrences(of: ",", with: "."))
+                let parsed = EditableNumber.parse(new)
                 if parsed != value { value = parsed }
             }
             .onChange(of: value) { _, new in
                 guard !focused else {
-                    if Double(text.replacingOccurrences(of: ",", with: ".")) != new { text = Self.format(new) }
+                    if EditableNumber.parse(text) != new { text = Self.format(new) }
                     return
                 }
                 // Changed from outside (Apply, previous values): show it and treat it as the starting value.
                 // If the field already shows it, the change came from typing here, so leave `committed` alone.
-                guard Double(text.replacingOccurrences(of: ",", with: ".")) != new else { return }
+                guard EditableNumber.parse(text) != new else { return }
                 text = Self.format(new)
                 committed = text
             }
     }
 
     static func format(_ value: Double?) -> String {
-        guard let value else { return "" }
-        return WeightUnit.format(value).replacingOccurrences(of: ",", with: "")
+        value.map { EditableNumber.format($0) } ?? ""
     }
 }
 
@@ -1060,7 +1082,7 @@ struct RestTimerBar: View {
                     HStack(spacing: 14) {
                         ring
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(timerInterval: Date.now...end, countsDown: true)
+                            Text(timerInterval: end.countdownRange(), countsDown: true)
                                 .font(.number(26, .heavy))
                                 .foregroundStyle(Theme.chalk)
                             Text("Rest").font(.system(size: TypeScale.size(12), weight: .semibold)).foregroundStyle(Theme.ash)
@@ -1123,7 +1145,7 @@ struct RestStage: View {
             Stage(info: info, height: 250) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let end = session.restEnd {
-                        Text(timerInterval: Date.now...end, countsDown: true)
+                        Text(timerInterval: end.countdownRange(), countsDown: true)
                             .font(.number(56, .heavy))
                             .foregroundStyle(Theme.chalk)
                     } else {

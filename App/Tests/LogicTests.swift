@@ -159,9 +159,9 @@ struct RecordTests {
             workouts.append(w)
         }
         try context.save()
-        let slow = Set(workouts.flatMap { Stats.newRecords(in: $0, context: context).map(\.exerciseID) })
-        #expect(Stats.improvedExercises(in: workouts, history: workouts) == slow)
+        let slow = Set(workouts.flatMap { Stats.newRecords(in: $0, context: context, tracking: { _ in .weightReps }).map(\.exerciseID) })
+        #expect(Stats.improvedExercises(in: workouts, history: workouts, tracking: { _ in .weightReps }) == slow)
         #expect(slow == ["back-squat", "plank"])
-        #expect(Stats.improvedExercises(in: [workouts[3]], history: workouts).isEmpty)
+        #expect(Stats.improvedExercises(in: [workouts[3]], history: workouts, tracking: { _ in .weightReps }).isEmpty)
     }
 }

@@ -89,7 +89,7 @@ struct PlateCalculatorView: View {
                     HStack {
                         Text("Target")
                         Spacer()
-                        NumberField(value: $target, placeholder: WeightUnit.format(unit.fromKg(targetKg)), decimals: true)
+                        NumberField(value: $target, placeholder: EditableNumber.format(unit.fromKg(targetKg)), decimals: true)
                             .frame(width: 100)
                         Text(unit.rawValue).foregroundStyle(.secondary)
                     }
@@ -221,7 +221,7 @@ struct WarmupView: View {
                     HStack {
                         Text("Working weight")
                         Spacer()
-                        NumberField(value: $working, placeholder: suggested.map { WeightUnit.format($0) } ?? "0", decimals: true)
+                        NumberField(value: $working, placeholder: suggested.map { EditableNumber.format($0) } ?? "0", decimals: true)
                             .frame(width: 100)
                         Text(unit.rawValue).foregroundStyle(.secondary)
                     }

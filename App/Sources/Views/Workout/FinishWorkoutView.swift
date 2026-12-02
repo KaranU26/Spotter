@@ -133,7 +133,7 @@ struct WorkoutSummaryView: View {
                 if !records.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading("Records")
-                        ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
+                        ForEach(Array(records.enumerated()), id: \.offset) { index, record in
                             HStack(spacing: 12) {
                                 ExerciseThumbnail(info: catalog[record.exerciseID], size: 44)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -188,7 +188,7 @@ struct WorkoutSummaryView: View {
             .padding(.top, 8)
             .background(Theme.ink.opacity(0.9))
         }
-        .onAppear { records = Stats.newRecords(in: workout, context: context) }
+        .onAppear { records = Stats.newRecords(in: workout, context: context, tracking: { catalog[$0]?.tracking ?? .weightReps }) }
         .task {
             // Start once the sheet has settled; changes made while it's still presenting aren't animated.
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
