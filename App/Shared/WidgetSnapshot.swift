@@ -35,6 +35,8 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     var upNext: RoutineItem?
     var activeWorkoutName: String?
     var activeSince: Date?
+    /// Start of the week of the most recent finished workout. Lets the widget drop the streak once a week is missed.
+    var lastTrainedWeekStart: Date?
 
     static let appGroup = "group.com.example.lift"
 
@@ -62,6 +64,40 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
         let value = unit == "lb" ? volumeThisWeek * 2.2046226218 : volumeThisWeek
         if value >= 10_000 { return "\((value / 1000).formatted(.number.precision(.fractionLength(1))))k \(unit)" }
         return "\(Int(value.rounded()).formatted()) \(unit)"
+    }
+
+    /// What the widget shows when the app hasn't written anything yet: no streak, an untrained week, no workouts.
+    static func empty(now: Date = .now, calendar: Calendar = .current) -> WidgetSnapshot {
+        let unit = UserDefaults(suiteName: appGroup)?.string(forKey: "weightUnit") ?? "kg"
+        let start = Self.weekStart(now, calendar: calendar)
+        let week = (0..<7).map { i in
+            Day(date: calendar.date(byAdding: .day, value: i, to: start) ?? start, trained: false)
+        }
+        return WidgetSnapshot(generated: now, streak: 0, workoutsThisWeek: 0, volumeThisWeek: 0, unit: unit, week: week,
+                              last: nil, upNext: nil, activeWorkoutName: nil, activeSince: nil)
+    }
+
+    /// Same definition as `Stats.weekStart`, which this file can't use because the widget extension compiles it too.
+    private static func weekStart(_ date: Date, calendar: Calendar) -> Date {
+        calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+    }
+
+    /// If the week has changed since the app last wrote this, start a fresh week. The streak survives only when the
+    /// last workout (`last.date`, its start time, else the stored week marker) is in the reader's previous week or later; otherwise a week
+    /// has been missed and it resets.
+    nonisolated func rolledOver(to now: Date, calendar: Calendar = .current) -> WidgetSnapshot {
+        guard let first = week.first?.date, !calendar.isDate(first, equalTo: now, toGranularity: .weekOfYear),
+              let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return self }
+        var copy = self
+        copy.week = (0..<7).compactMap { i in calendar.date(byAdding: .day, value: i, to: start).map { Day(date: $0, trained: false) } }
+        copy.workoutsThisWeek = 0
+        copy.volumeThisWeek = 0
+        let previous = Self.weekStart(calendar.date(byAdding: .day, value: -1, to: start) ?? start, calendar: calendar)
+        // Decided in the reader's calendar from the real workout time, so a time-zone change can't shift a workout across
+        // a week boundary the wrong way. The stored week marker is only a fallback for snapshots without `last`.
+        let trained = last?.date ?? lastTrainedWeekStart
+        if (trained ?? .distantPast) < previous { copy.streak = 0 }
+        return copy
     }
 
     static var placeholder: WidgetSnapshot {

@@ -13,6 +13,8 @@ final class Workout {
     var notes: String = ""
     /// UUID of the matching workout in Apple Health, once saved there.
     var healthID: UUID?
+    /// The routine this workout was started from; stamped as done only when the workout is finished.
+    var routineID: UUID?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var exercises: [WorkoutExercise] = []
 
@@ -243,6 +245,8 @@ final class CustomExercise {
     var animationID: String?
     var notes: String = ""
     var createdAt: Date = Date.now
+    /// Hidden from the library and picker, but still resolved by history and routines.
+    var isArchived: Bool = false
 
     init(name: String, equipment: String, muscle: String, tracking: Tracking, animationID: String?) {
         self.id = "custom-\(UUID().uuidString.lowercased())"

@@ -517,6 +517,7 @@ struct RoutineEditorView: View {
                     let rest = UserDefaults.standard.object(forKey: "defaultRest") as? Int ?? 90
                     items += picked.map { Item(exerciseID: $0.id, restSeconds: rest, sets: [PlannedSet(), PlannedSet(), PlannedSet()]) }
                 }
+                .environment(\.exerciseDetailInsideEditor, true)
                 .overlayHost()
             }
             .sheet(isPresented: $reordering, onDismiss: normalizeSupersets) {

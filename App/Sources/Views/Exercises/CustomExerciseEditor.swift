@@ -19,7 +19,12 @@ struct CustomExerciseEditor: View {
     @State private var animationID: String?
     @State private var notes = ""
     @State private var loaded = false
+    @State private var usage: (workouts: Int, routines: Int)?
+    @Environment(\.exerciseDetailInsideEditor) private var insideEditor
     @Environment(\.overlay) private var overlay
+
+    /// Once an exercise is in a workout or routine, how it's logged can't change, or its history would be reinterpreted.
+    private var trackingLocked: Bool { existing != nil && (insideEditor || Stats.isUsed(usage)) }
 
     var body: some View {
         NavigationStack {
@@ -46,11 +51,24 @@ struct CustomExerciseEditor: View {
                     } label: {
                         LabeledContent("Other muscles", value: secondary.isEmpty ? "None" : secondary.sorted().map(Muscles.name).joined(separator: ", "))
                     }
-                    ValueRow(title: "Logged as", value: tracking.label) {
+                    ValueRow(title: "Logged as", value: tracking.label, showsChevron: !trackingLocked) {
+                        guard !trackingLocked else { return }
                         overlay.choose("Logged as", subtitle: "Which numbers you enter for each set.",
                                        options: Tracking.allCases.map { Choice($0, $0.label) }, selected: tracking) { tracking = $0 }
                     }
+                    .disabled(trackingLocked)
+                    .accessibilityHint(trackingLocked ? "Locked because this exercise has history" : "")
                     .listRowInsets(EdgeInsets())
+                } footer: {
+                    if trackingLocked {
+                        if let usage, Stats.isUsed(usage) {
+                            Text("Locked because it's used in \(Stats.usageText(usage)). To log it differently, make a new exercise.")
+                        } else if insideEditor {
+                            Text("Locked while you're editing a workout or routine.")
+                        } else {
+                            Text("Locked because its history couldn't be checked. Try again later.")
+                        }
+                    }
                 }
                 Section {
                     NavigationLink {
@@ -100,6 +118,7 @@ struct CustomExerciseEditor: View {
         tracking = existing.tracking
         animationID = existing.animationID
         notes = existing.notes
+        usage = Stats.usage(of: existing.id, in: context)
     }
 
     private func save() {
@@ -108,7 +127,9 @@ struct CustomExerciseEditor: View {
         exercise.equipment = equipment
         exercise.muscle = muscle
         exercise.secondary = secondary.filter { $0 != muscle }.sorted()
-        exercise.tracking = tracking
+        // The UI can't change it while locked; guard anyway so history is never reinterpreted.
+        // Re-checked now: the count from load() can be stale, and a failed check counts as used.
+        if existing == nil || (!insideEditor && !Stats.isUsed(Stats.usage(of: exercise.id, in: context))) { exercise.tracking = tracking }
         exercise.animationID = animationID
         exercise.notes = notes
         if existing == nil { context.insert(exercise) }

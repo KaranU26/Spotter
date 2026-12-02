@@ -2,6 +2,12 @@ import Charts
 import SwiftData
 import SwiftUI
 
+extension EnvironmentValues {
+    /// True under screens that hold unsaved or privately-saved references to exercise ids (the workout logger, the edit-workout
+    /// flow, the routine editor, the import matcher). There a custom exercise can only be archived, never really deleted.
+    @Entry var exerciseDetailInsideEditor = false
+}
+
 struct ExerciseDetailView: View {
     let initial: ExerciseInfo
     /// The Start button, off inside the logger and the exercise picker.
@@ -24,6 +30,7 @@ struct ExerciseDetailView: View {
     @State private var speed: Float = 1
     @State private var editingCustom: CustomExercise?
     @Environment(\.overlay) private var overlay
+    @Environment(\.exerciseDetailInsideEditor) private var insideEditor
 
     /// Latest version, so edits to a custom exercise show straight away.
     private var info: ExerciseInfo { catalog[initial.id] ?? initial }
@@ -31,6 +38,22 @@ struct ExerciseDetailView: View {
     private var customExercise: CustomExercise? {
         let id = initial.id
         return try? context.fetch(FetchDescriptor<CustomExercise>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    enum Removal: Equatable { case restore, archive, delete }
+
+    /// What the custom-exercise menu offers. Delete only when a successful check found no use and no editor could be holding
+    /// the id; a failed check counts as used.
+    static func removal(isArchived: Bool, usage: (workouts: Int, routines: Int)?, insideEditor: Bool) -> Removal {
+        if isArchived { return .restore }
+        if insideEditor || Stats.isUsed(usage) { return .archive }
+        return .delete
+    }
+
+    /// A failed fetch throws, so the delete path can tell it from "no such exercise".
+    private func lookupCustom() throws -> CustomExercise? {
+        let id = initial.id
+        return try context.fetch(FetchDescriptor<CustomExercise>(predicate: #Predicate { $0.id == id })).first
     }
 
     enum Page: String, CaseIterable { case summary = "Summary", history = "History", howTo = "How to" }
@@ -50,11 +73,11 @@ struct ExerciseDetailView: View {
                 }
             }
             .padding(16)
-            .padding(.bottom, showsStart ? 70 : 0)
+            .padding(.bottom, showsStart && !info.isArchived ? 70 : 0)
         }
         .background(Theme.ink)
         .safeAreaInset(edge: .bottom) {
-            if showsStart {
+            if showsStart, !info.isArchived {
                 Button {
                     startWithThis()
                 } label: {
@@ -74,10 +97,22 @@ struct ExerciseDetailView: View {
             if info.isCustom {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        overlay.menu(info.name, subtitle: "Custom exercise", [
-                            [.action("Edit exercise", icon: "pencil", subtitle: "Name, muscles, animation") { editingCustom = customExercise }],
-                            [.action("Delete exercise", icon: "trash", destructive: true) { confirmDelete() }],
-                        ])
+                        let usage = Stats.usage(of: info.id, in: context)
+                        let edit = MenuItem.action("Edit exercise", icon: "pencil", subtitle: "Name, muscles, animation") {
+                            editingCustom = customExercise
+                        }
+                        let second: MenuItem
+                        switch Self.removal(isArchived: info.isArchived, usage: usage, insideEditor: insideEditor) {
+                        case .restore:
+                            second = .action("Restore exercise", icon: "arrow.uturn.backward") { setArchived(false) }
+                        case .archive:
+                            let used = usage.flatMap { Stats.isUsed($0) ? "Used in " + Stats.usageText($0) : nil }
+                            second = .action("Archive exercise", icon: "archivebox",
+                                             subtitle: used ?? (insideEditor ? "Can't delete while editing" : nil)) { confirmArchive() }
+                        case .delete:
+                            second = .action("Delete exercise", icon: "trash", destructive: true) { confirmDelete() }
+                        }
+                        overlay.menu(info.name, subtitle: "Custom exercise", [[edit], [second]])
                     } label: {
                         Label("More", systemImage: "ellipsis")
                     }
@@ -102,11 +137,80 @@ struct ExerciseDetailView: View {
         }
     }
 
+    /// A used exercise is archived, never deleted, so the workouts and routines that use it keep resolving it.
+    private func confirmArchive() {
+        overlay.confirm("Archive \(info.name)?",
+                        message: "It's hidden from your library and the exercise picker. Workouts and routines that use it keep it. You can restore it in Settings › Archived exercises.",
+                        confirm: "Archive exercise") {
+            if setArchived(true) { dismiss() }
+        }
+    }
+
+    /// Flips the flag and saves. On a missing exercise or a failed save the flag is reverted and an error toast shows;
+    /// the catalog is reloaded and the success toast shown only after the save.
+    @discardableResult
+    private func setArchived(_ archived: Bool) -> Bool {
+        let name = info.name
+        guard let custom = customExercise else {
+            overlay.toast("Couldn't find that exercise", icon: "exclamationmark")
+            return false
+        }
+        custom.isArchived = archived
+        do {
+            try context.save()
+        } catch {
+            custom.isArchived = !archived
+            overlay.toast(archived ? "Couldn't archive \(name)" : "Couldn't restore \(name)", icon: "exclamationmark")
+            return false
+        }
+        catalog.reloadCustom(from: context)
+        if !archived { overlay.toast("Restored \(name)") }
+        return true
+    }
+
     private func confirmDelete() {
-        overlay.confirm("Delete \(info.name)?", message: "Workouts that used it keep their sets, listed as a deleted exercise.",
+        overlay.confirm("Delete \(info.name)?", message: "It isn't used in any workout or routine.",
                         confirm: "Delete exercise", destructive: true) {
-            if let custom = customExercise { context.delete(custom) }
-            context.saveOrLog()
+            guard !insideEditor else {   // belt and braces: the menu doesn't offer Delete here
+                overlay.toast("Archive it instead while you're editing a workout or routine", icon: "exclamationmark")
+                return
+            }
+            // Flush other pending work first (a live workout's edits, say). Only then is the rollback below safe: it
+            // can discard nothing but this delete. If the flush fails, stop with that work intact.
+            if context.hasChanges {
+                do { try context.save() } catch {
+                    overlay.toast("Couldn't save your changes first, so nothing was deleted", icon: "exclamationmark")
+                    return
+                }
+            }
+            // Re-checked at confirm time: only a successful check that finds no use ever deletes.
+            guard let usage = Stats.usage(of: initial.id, in: context) else {
+                overlay.toast("Couldn't check whether this exercise is used, so it wasn't deleted", icon: "exclamationmark")
+                return
+            }
+            guard usage.workouts + usage.routines == 0 else {
+                overlay.toast("It's used in \(Stats.usageText(usage)), so it can't be deleted", icon: "exclamationmark")
+                return
+            }
+            let found: CustomExercise?
+            do { found = try lookupCustom() } catch {
+                overlay.toast("Couldn't delete \u{2014} try again", icon: "exclamationmark")
+                return
+            }
+            guard let custom = found else {
+                overlay.toast("This exercise no longer exists", icon: "exclamationmark")
+                catalog.reloadCustom(from: context)
+                dismiss()
+                return
+            }
+            context.delete(custom)
+            do {
+                try context.save()
+            } catch {
+                context.rollback()   // safe: the flush above means only the delete is pending
+                overlay.toast("Couldn't delete \(info.name)", icon: "exclamationmark")
+                return
+            }
             catalog.reloadCustom(from: context)
             dismiss()
         }
@@ -144,6 +248,11 @@ struct ExerciseDetailView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(info.name).font(.display(28, .heavy)).foregroundStyle(Theme.chalk)
+                if info.isArchived {
+                    Label("Archived", systemImage: "archivebox")
+                        .font(.system(size: TypeScale.size(15), weight: .semibold))
+                        .foregroundStyle(Theme.ash)
+                }
                 Text(blurb)
                     .font(.system(size: TypeScale.size(15)))
                     .foregroundStyle(Theme.ash)

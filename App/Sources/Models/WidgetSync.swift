@@ -42,7 +42,9 @@ enum WidgetSync {
             last: last,
             upNext: upNext,
             activeWorkoutName: active?.name,
-            activeSince: active?.startedAt
+            activeSince: active?.startedAt,
+            lastTrainedWeekStart: finished.max(by: { $0.startedAt < $1.startedAt })
+                .map { Stats.weekStart($0.startedAt, calendar: .current) }
         )
         snapshot.save()
         WidgetCenter.shared.reloadAllTimelines()

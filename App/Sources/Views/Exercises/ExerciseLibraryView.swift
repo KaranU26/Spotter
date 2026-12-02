@@ -167,7 +167,7 @@ struct ExercisePickerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter = ExerciseFilter()
-    @State private var selected: [ExerciseInfo] = []
+    @State private var selected: [String] = []
     @State private var preview: ExerciseInfo?
     @State private var creating = false
 
@@ -227,9 +227,9 @@ struct ExercisePickerView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if allowsMultiple, !selected.isEmpty {
-                    Button("Add \(selected.count) exercise\(selected.count == 1 ? "" : "s")") {
-                        onPick(selected)
+                if allowsMultiple, !chosen.isEmpty {
+                    Button("Add \(chosen.count) exercise\(chosen.count == 1 ? "" : "s")") {
+                        onPick(chosen)
                         dismiss()
                     }
                     .buttonStyle(.primaryLarge)
@@ -238,11 +238,11 @@ struct ExercisePickerView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(Motion.snappy, value: selected.isEmpty)
+            .animation(Motion.snappy, value: chosen.isEmpty)
             .sheet(isPresented: $creating) {
                 CustomExerciseEditor(existing: nil) { info in
                     if allowsMultiple {
-                        selected.append(info)
+                        selected.append(info.id)
                     } else {
                         onPick([info])
                         dismiss()
@@ -287,17 +287,23 @@ struct ExercisePickerView: View {
             .padding(.leading, -16)
     }
 
+    /// Selected exercises that still resolve to an active catalog entry (one archived meanwhile drops out).
+    private var chosen: [ExerciseInfo] {
+        var seen: Set<String> = []
+        return selected.filter { seen.insert($0).inserted }.compactMap { catalog[$0] }.filter { !$0.isArchived }
+    }
+
     private func row(_ info: ExerciseInfo) -> some View {
-        let index = selected.firstIndex(of: info)
+        let index = chosen.firstIndex { $0.id == info.id }
         return HStack {
             Button {
                 if !allowsMultiple {
                     onPick([info])
                     dismiss()
-                } else if let index {
-                    selected.remove(at: index)
+                } else if index != nil {
+                    selected.removeAll { $0 == info.id }
                 } else {
-                    selected.append(info)
+                    selected.append(info.id)
                 }
             } label: {
                 ExerciseRow(info: info)

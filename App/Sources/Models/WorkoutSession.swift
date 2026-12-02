@@ -24,9 +24,6 @@ final class WorkoutSession {
     private var restTask: Task<Void, Never>?
     /// Exercise of the most recently ticked set, shown on the Lock Screen.
     private var currentExercise = ""
-    /// The routine this workout was started from and its previous `lastStartedAt`, so discarding the workout
-    /// doesn't count as having done the routine (which would also skip it in the "up next" rotation).
-    private var startedRoutine: (routine: Routine, previous: Date?)?
 
     private let context: ModelContext
     private let catalog: ExerciseCatalog
@@ -53,7 +50,9 @@ final class WorkoutSession {
     }
 
     func start(_ routine: Routine) {
+        guard self.workout == nil else { return }
         let workout = Workout(name: routine.name)
+        workout.routineID = routine.stableID()
         for (i, planned) in routine.orderedExercises.enumerated() {
             let entry = WorkoutExercise(exerciseID: planned.exerciseID, order: i, restSeconds: planned.restSeconds,
                                         supersetGroup: planned.supersetGroup)
@@ -63,8 +62,6 @@ final class WorkoutSession {
             if entry.sets.isEmpty { entry.sets = [WorkoutSet(order: 0)] }
             workout.exercises.append(entry)
         }
-        startedRoutine = (routine, routine.lastStartedAt)
-        routine.lastStartedAt = .now
         begin(workout)
     }
 
@@ -236,6 +233,7 @@ final class WorkoutSession {
         workout.name = name.trimmingCharacters(in: .whitespaces).isEmpty ? Self.defaultName(at: workout.startedAt) : name
         workout.notes = notes
         workout.endedAt = .now
+        RoutineHistory.markDone(workout, in: context)
         context.saveOrLog()
         close()
         justFinished = workout
@@ -249,14 +247,12 @@ final class WorkoutSession {
 
     func discard() {
         guard let workout else { return }
-        if let started = startedRoutine { started.routine.lastStartedAt = started.previous }
         context.delete(workout)
         context.saveOrLog()
         close()
     }
 
     private func close() {
-        startedRoutine = nil
         restTask?.cancel()
         restEnd = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
@@ -269,6 +265,18 @@ final class WorkoutSession {
 
     private func updateIdleTimer() {
         UIApplication.shared.isIdleTimerDisabled = workout != nil
+    }
+}
+
+enum RoutineHistory {
+    /// Stamps the routine a finished workout was started from as done at the workout's start time. The caller saves.
+    @MainActor static func markDone(_ workout: Workout, in context: ModelContext) {
+        guard let id = workout.routineID else { return }
+        var descriptor = FetchDescriptor<Routine>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        guard let routine = try? context.fetch(descriptor).first else { return }
+        if let last = routine.lastStartedAt, last >= workout.startedAt { return }
+        routine.lastStartedAt = workout.startedAt
     }
 }
 

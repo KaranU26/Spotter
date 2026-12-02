@@ -11,13 +11,14 @@ enum ProgressMetric: String, CaseIterable, Identifiable {
     case mostReps = "Most reps"
     case longestHold = "Longest hold"
     case distance = "Distance"
+    case leastAssistance = "Least assistance"
 
     var id: String { rawValue }
 
     static func available(for tracking: Tracking) -> [ProgressMetric] {
         switch tracking {
         case .weightReps, .weightedReps: [.oneRepMax, .heaviest, .bestSet, .sessionVolume, .totalReps]
-        case .assistedReps: [.mostReps, .totalReps, .heaviest]
+        case .assistedReps: [.mostReps, .totalReps, .leastAssistance]
         case .reps: [.mostReps, .totalReps]
         case .duration: [.longestHold]
         case .distanceDuration: [.distance]
@@ -31,6 +32,9 @@ enum ProgressMetric: String, CaseIterable, Identifiable {
         switch self {
         case .oneRepMax: return sets.compactMap(\.estimatedOneRepMax).max().map(unit.fromKg)
         case .heaviest: return sets.compactMap(\.weight).filter { $0 > 0 }.max().map(unit.fromKg)
+        case .leastAssistance:
+            // Weight is the assistance here; a logged 0 kg (unassisted) is the best value.
+            return sets.filter { ($0.reps ?? 0) > 0 }.compactMap(\.weight).min().map(unit.fromKg)
         case .bestSet: return sets.map(\.volume).filter { $0 > 0 }.max().map(unit.fromKg)
         case .sessionVolume: return unit.fromKg(sets.reduce(0) { $0 + $1.volume })
         case .totalReps: return Double(sets.compactMap(\.reps).reduce(0, +))
@@ -42,7 +46,7 @@ enum ProgressMetric: String, CaseIterable, Identifiable {
 
     func format(_ value: Double, unit: WeightUnit) -> String {
         switch self {
-        case .oneRepMax, .heaviest: "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit.rawValue)"
+        case .oneRepMax, .heaviest, .leastAssistance: "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit.rawValue)"
         case .bestSet, .sessionVolume: "\(value.formatted(.number.precision(.fractionLength(0)))) \(unit.rawValue)"
         case .totalReps, .mostReps: "\(Int(value)) reps"
         case .longestHold: Durations.clock(Int(value))
@@ -145,7 +149,7 @@ struct ExerciseProgressChart: View {
                     let change = (last.value - first.value) / first.value
                     Text("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% over \(points.count) sessions")
                         .font(.caption)
-                        .foregroundStyle(change >= 0 ? Theme.positiveText : Theme.ash)
+                        .foregroundStyle((metric == .leastAssistance ? change <= 0 : change >= 0) ? Theme.positiveText : Theme.ash)
                 }
             } else {
                 Text("Not enough sessions in this range.")

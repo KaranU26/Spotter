@@ -68,7 +68,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0, showsStart: false) }
+        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0, showsStart: false).environment(\.exerciseDetailInsideEditor, true) }
         .task(id: workout.exercises.map(\.exerciseID)) {
             for id in Set(workout.exercises.map(\.exerciseID)) where previous[id] == nil {
                 let sessions = Stats.sessions(of: id, in: editor.context).filter { $0.workout != workout }
@@ -78,7 +78,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
             }
         }
         .sheet(isPresented: $showPicker) {
-            ExercisePickerView { editor.add($0) }.overlayHost()
+            ExercisePickerView { editor.add($0) }.environment(\.exerciseDetailInsideEditor, true).overlayHost()
         }
         .sheet(item: $replacing) { entry in
             ExercisePickerView(title: "Replace Exercise", allowsMultiple: false, similarTo: entry.exerciseID) { picked in
@@ -86,6 +86,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
                     editor.replace(entry, with: info, previousTracking: catalog[entry.exerciseID]?.tracking)
                 }
             }
+            .environment(\.exerciseDetailInsideEditor, true)
             .overlayHost()
         }
         .sheet(item: $pairing) { entry in

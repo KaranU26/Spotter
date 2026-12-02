@@ -130,6 +130,7 @@ struct ImportPreviewView: View {
                 ExercisePickerView(title: "Match \"\(choice.name)\"", allowsMultiple: false) { picked in
                     if let info = picked.first { mapping[choice.name] = .some(info.id) }
                 }
+                .environment(\.exerciseDetailInsideEditor, true)
                 .overlayHost()
             }
             .onAppear {

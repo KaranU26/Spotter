@@ -27,21 +27,8 @@ nonisolated struct SnapshotProvider: TimelineProvider {
         if let snapshot = WidgetSnapshot.load() {
             return SnapshotEntry(date: .now, snapshot: snapshot.rolledOver(to: .now), isPlaceholder: false)
         }
-        return SnapshotEntry(date: .now, snapshot: .placeholder, isPlaceholder: preview)
-    }
-}
-
-extension WidgetSnapshot {
-    /// If the week has changed since the app last wrote this, start a fresh week.
-    nonisolated func rolledOver(to now: Date) -> WidgetSnapshot {
-        let calendar = Calendar.current
-        guard let first = week.first?.date, !calendar.isDate(first, equalTo: now, toGranularity: .weekOfYear),
-              let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return self }
-        var copy = self
-        copy.week = (0..<7).compactMap { i in calendar.date(byAdding: .day, value: i, to: start).map { Day(date: $0, trained: false) } }
-        copy.workoutsThisWeek = 0
-        copy.volumeThisWeek = 0
-        return copy
+        if preview { return SnapshotEntry(date: .now, snapshot: .placeholder, isPlaceholder: true) }
+        return SnapshotEntry(date: .now, snapshot: .empty(now: .now), isPlaceholder: false)
     }
 }
 

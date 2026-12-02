@@ -116,24 +116,41 @@ final class ProgressPhoto {
 enum BodyWeight {
     static let key = "bodyweight"
 
+    static let migratedKey = "bodyweightSettingMigrated"
+
     /// Keeps the "bodyweight" setting (used for volume of bodyweight exercises) equal to the latest weigh-in.
+    /// With no weigh-ins at all the setting is cleared, so a deleted weigh-in isn't still used.
     @MainActor
-    static func sync(_ context: ModelContext) {
+    static func sync(_ context: ModelContext, defaults: UserDefaults = .standard) {
         let weight = MeasurementKind.weight.rawValue
         var descriptor = FetchDescriptor<BodyMeasurement>(predicate: #Predicate { $0.kindRaw == weight },
                                                           sortBy: [SortDescriptor(\.date, order: .reverse)])
         descriptor.fetchLimit = 1
-        if let latest = try? context.fetch(descriptor).first {
-            UserDefaults.standard.set(latest.value, forKey: key)
+        guard let found = try? context.fetch(descriptor) else { return }
+        if let latest = found.first {
+            defaults.set(latest.value, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
         }
     }
 
-    /// One-time: turn a body weight typed into Settings before measurements existed into a first entry.
+    /// Runs once ever: turns a body weight typed into Settings before measurements existed into a first entry.
     @MainActor
-    static func migrateSetting(_ context: ModelContext) {
-        let stored = UserDefaults.standard.double(forKey: key)
-        guard stored > 0, (try? context.fetchCount(FetchDescriptor<BodyMeasurement>())) == 0 else { return }
-        context.insert(BodyMeasurement(date: .now, kind: .weight, value: stored))
-        context.saveOrLog()
+    static func migrateSetting(_ context: ModelContext, defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: migratedKey) else { return }
+        guard let count = try? context.fetchCount(FetchDescriptor<BodyMeasurement>()) else { return }
+        let stored = defaults.double(forKey: key)
+        if stored > 0, count == 0 {
+            let entry = BodyMeasurement(date: .now, kind: .weight, value: stored)
+            context.insert(entry)
+            do {
+                try context.save()
+            } catch {
+                // Undo just this insert and leave the flag unset so the next launch tries again.
+                context.delete(entry)
+                return
+            }
+        }
+        defaults.set(true, forKey: migratedKey)
     }
 }

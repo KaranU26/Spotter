@@ -40,6 +40,23 @@ struct Recap {
     }
 }
 
+extension Recap {
+    /// The stretch of the previous month to compare `month` with. For the month containing `now`, the same days of last month:
+    /// from its first day up to the end of the day matching today's day of the month, clamped to the month's end. For a
+    /// finished month, the whole previous month.
+    static func comparisonWindow(for month: Date, now: Date, calendar: Calendar = .current) -> DateInterval? {
+        guard let thisMonth = calendar.dateInterval(of: .month, for: month),
+              let previousStart = calendar.date(byAdding: .month, value: -1, to: thisMonth.start),
+              let previous = calendar.dateInterval(of: .month, for: previousStart) else { return nil }
+        guard calendar.isDate(month, equalTo: now, toGranularity: .month) else { return previous }
+        let days = calendar.range(of: .day, in: .month, for: previous.start)?.count ?? 31
+        let day = min(calendar.component(.day, from: now), days)
+        guard let lastDay = calendar.date(byAdding: .day, value: day - 1, to: previous.start),
+              let end = calendar.dateInterval(of: .day, for: lastDay)?.end else { return previous }
+        return DateInterval(start: previous.start, end: end)
+    }
+}
+
 /// Month grid with a dot on every training day, the chosen day's workouts and a month recap.
 struct CalendarView: View {
     @Environment(ExerciseCatalog.self) private var catalog
@@ -57,6 +74,8 @@ struct CalendarView: View {
     var body: some View {
         let monthWorkouts = workouts.filter { calendar.isDate($0.startedAt, equalTo: month, toGranularity: .month) }
         let byDay = Dictionary(grouping: monthWorkouts) { calendar.startOfDay(for: $0.startedAt) }
+        let window = Recap.comparisonWindow(for: month, now: .now, calendar: calendar)
+        let previousWorkouts = window.map { window in workouts.filter { $0.startedAt >= window.start && $0.startedAt < window.end } } ?? []
         ScrollView {
             VStack(spacing: 16) {
                 Card {
@@ -81,10 +100,8 @@ struct CalendarView: View {
                     }
                 }
                 MonthRecapCard(month: month, workouts: monthWorkouts,
-                               previous: workouts.filter {
-                                   calendar.isDate($0.startedAt, equalTo: calendar.date(byAdding: .month, value: -1, to: month) ?? month,
-                                                   toGranularity: .month)
-                               },
+                               previous: previousWorkouts,
+                               partial: calendar.isDate(month, equalTo: .now, toGranularity: .month),
                                history: workouts)
             }
             .padding(16)
@@ -179,6 +196,8 @@ struct MonthRecapCard: View {
     let month: Date
     let workouts: [Workout]
     let previous: [Workout]
+    /// True when `month` is the current month, so `previous` covers only the same days of last month.
+    let partial: Bool
     /// Every finished workout, oldest first, for counting records.
     let history: [Workout]
 
@@ -208,7 +227,7 @@ struct MonthRecapCard: View {
                 }
                 if before.workouts > 0, before.volume > 0 {
                     let change = (recap.volume - before.volume) / before.volume
-                    Label("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% volume vs last month",
+                    Label("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% volume vs \(partial ? "same days last month" : "last month")",
                           systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
                         .font(.subheadline)
                         .foregroundStyle(change >= 0 ? Theme.positiveText : Theme.ash)

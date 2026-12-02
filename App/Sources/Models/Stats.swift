@@ -164,30 +164,76 @@ enum Stats {
         return weeks
     }
 
-    /// Consecutive weeks (ending this week or last) with at least one workout.
-    static func streak(_ workouts: [Workout]) -> Int {
-        let weeks = weeks(workouts, count: 104)
-        var streak = 0
-        var started = false
-        for week in weeks.reversed() {
-            if week.workouts > 0 {
-                streak += 1
-                started = true
-            } else if started || week.start != weeks.last?.start {
-                break
-            }
-        }
-        return streak
+    /// "2 workouts and 1 routine", for the archive menu and the locked "Logged as" footer. Empty when unused.
+    static func usageText(_ usage: (workouts: Int, routines: Int)) -> String {
+        var parts: [String] = []
+        if usage.workouts > 0 { parts.append("\(usage.workouts) workout\(usage.workouts == 1 ? "" : "s")") }
+        if usage.routines > 0 { parts.append("\(usage.routines) routine\(usage.routines == 1 ? "" : "s")") }
+        return parts.joined(separator: " and ")
     }
 
-    /// The longest run of consecutive weeks with at least one workout, over the last ten years.
-    static func longestStreak(_ workouts: [Workout]) -> Int {
+    /// Start of the calendar week containing `date`.
+    static func weekStart(_ date: Date, calendar: Calendar) -> Date {
+        calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+    }
+
+    private static func previousWeek(_ start: Date, calendar: Calendar) -> Date {
+        weekStart(calendar.date(byAdding: .day, value: -1, to: start)!, calendar: calendar)
+    }
+
+    private static func nextWeek(_ start: Date, calendar: Calendar) -> Date {
+        weekStart(calendar.date(byAdding: .day, value: 7, to: start)!, calendar: calendar)
+    }
+
+    private static func trainedWeeks(_ workouts: [Workout], calendar: Calendar) -> Set<Date> {
+        Set(workouts.filter(\.isFinished).map { weekStart($0.startedAt, calendar: calendar) })
+    }
+
+    /// Consecutive weeks with at least one finished workout, ending this week, or last week if this week has none yet.
+    static func streak(_ workouts: [Workout], now: Date = .now, calendar: Calendar = .current) -> Int {
+        let trained = trainedWeeks(workouts, calendar: calendar)
+        var week = weekStart(now, calendar: calendar)
+        if !trained.contains(week) {
+            week = previousWeek(week, calendar: calendar)
+            if !trained.contains(week) { return 0 }
+        }
+        var count = 0
+        while trained.contains(week) {
+            count += 1
+            week = previousWeek(week, calendar: calendar)
+        }
+        return count
+    }
+
+    /// Longest run of consecutive weeks with at least one finished workout, over all history.
+    static func longestStreak(_ workouts: [Workout], calendar: Calendar = .current) -> Int {
+        let sorted = trainedWeeks(workouts, calendar: calendar).sorted()
         var best = 0, run = 0
-        for week in weeks(workouts, count: 520) {
-            run = week.workouts > 0 ? run + 1 : 0
+        var previous: Date?
+        for week in sorted {
+            if let previous, nextWeek(previous, calendar: calendar) == week { run += 1 } else { run = 1 }
             best = max(best, run)
+            previous = week
         }
         return best
+    }
+
+    /// True unless a successful check found no use at all.
+    static func isUsed(_ usage: (workouts: Int, routines: Int)?) -> Bool {
+        guard let usage else { return true }
+        return usage.workouts + usage.routines > 0
+    }
+
+    /// How many distinct workouts (finished or in progress) and routines use an exercise.
+    /// Nil when either fetch fails: callers must then treat the exercise as used (archive, keep locked), never as unused.
+    static func usage(of exerciseID: String, in context: ModelContext) -> (workouts: Int, routines: Int)? {
+        guard let workoutEntries = try? context.fetch(FetchDescriptor<WorkoutExercise>(
+                  predicate: #Predicate { $0.exerciseID == exerciseID })),
+              let routineEntries = try? context.fetch(FetchDescriptor<RoutineExercise>(
+                  predicate: #Predicate { $0.exerciseID == exerciseID })) else { return nil }
+        let workouts = Set(workoutEntries.compactMap { $0.workout?.persistentModelID })
+        let routines = Set(routineEntries.compactMap { $0.routine?.persistentModelID })
+        return (workouts.count, routines.count)
     }
 
     /// Completed working sets per body-part group since `date`, counting the primary muscle.

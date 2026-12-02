@@ -252,6 +252,25 @@ struct SettingsView: View {
                         .allowsHitTesting(false)
                     ValueRow(title: "Animations", icon: "cube", value: "Real-time 3D", showsChevron: false) {}
                         .allowsHitTesting(false)
+                    if !catalog.archived.isEmpty {
+                        NavigationLink {
+                            ArchivedExercisesView()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "archivebox").font(.system(size: 15, weight: .semibold)).frame(width: 30)
+                                Text("Archived exercises").font(.system(size: TypeScale.size(16), weight: .medium))
+                                Spacer()
+                                Text("\(catalog.archived.count)")
+                                    .font(.system(size: TypeScale.size(16)).monospacedDigit()).foregroundStyle(Theme.ash)
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.ash)
+                            }
+                            .foregroundStyle(Theme.chalk)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                    }
                 }
 
                 #if DEBUG
