@@ -95,27 +95,40 @@ struct WorkoutSummaryView: View {
             ?? workout.orderedExercises.first.flatMap { catalog[$0.exerciseID] }
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Stage(info: star, height: 250) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(records.isEmpty ? "Workout \(finished.count) done" : "Workout \(finished.count), \(records.count) new record\(records.count == 1 ? "" : "s")")
-                            .font(.system(size: TypeScale.size(14), weight: .semibold))
-                            .foregroundStyle(Theme.signalText)
-                        Text(workout.name)
-                            .font(.display(30, .heavy))
-                            .foregroundStyle(Theme.chalk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(20)
+                // A celebration first (as in Strong and Mimo): a burst, the headline, then the numbers.
+                VStack(spacing: 10) {
+                    CelebrationBurst(active: revealed, records: !records.isEmpty)
+                        .frame(height: 120)
+                    Text(records.isEmpty ? "Workout done" : (records.count == 1 ? "New record!" : "\(records.count) new records!"))
+                        .font(.display(32, .heavy))
+                        .foregroundStyle(Theme.chalk)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("\(workout.name), your workout number \(finished.count).")
+                        .font(.system(size: TypeScale.size(16)))
+                        .foregroundStyle(Theme.ash)
+                        .multilineTextAlignment(.center)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .opacity(revealed || reduceMotion ? 1 : 0)
+                .scaleEffect(revealed || reduceMotion ? 1 : 0.94)
+                .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.75), value: revealed)
 
-                HStack(alignment: .top) {
-                    tile(title: workout.duration < 90 ? "Minute" : "Minutes", target: max(workout.duration / 60, 1)) { "\(Int($0.rounded()))" }
-                    tile(title: "Lifted", target: unit.fromKg(workout.volume(catalog, bodyweight: bodyweight))) {
-                        unit.formatTotal(unit.toKg($0))
+                // Three numbers in one outlined strip, counting up.
+                HStack(spacing: 0) {
+                    tile(title: workout.duration < 90 ? "Minute" : "Minutes", icon: "clock.fill", target: max(workout.duration / 60, 1)) { "\(Int($0.rounded()))" }
+                    Rectangle().fill(Theme.rule).frame(width: 1)
+                    tile(title: "Lifted, \(unit.rawValue)", icon: "scalemass.fill", target: unit.fromKg(workout.volume(catalog, bodyweight: bodyweight))) {
+                        StatTile.split(unit.formatTotal(unit.toKg($0))).number
                     }
-                    tile(title: workout.completedSets.count == 1 ? "Set" : "Sets", target: Double(workout.completedSets.count)) { "\(Int($0.rounded()))" }
+                    Rectangle().fill(Theme.rule).frame(width: 1)
+                    tile(title: workout.completedSets.count == 1 ? "Set" : "Sets", icon: "checkmark.circle.fill", target: Double(workout.completedSets.count)) { "\(Int($0.rounded()))" }
                 }
-                .padding(.horizontal, 4)
+                .padding(.vertical, 16)
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.steel, lineWidth: 1.5))
+
+                WeeklyGoalBar(revealed: revealed)
 
                 if !records.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
@@ -208,17 +221,22 @@ struct WorkoutSummaryView: View {
         } catch {}
     }
 
-    private func tile(title: String, target: Double, format: @escaping (Double) -> String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            CountingText(value: revealed ? target : 0, format: format)
-                .font(.number(24, .heavy))
-                .foregroundStyle(Theme.chalk)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .animation(reduceMotion ? nil : .easeOut(duration: 1.1), value: revealed)
+    private func tile(title: String, icon: String, target: Double, format: @escaping (Double) -> String) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.signal).accessibilityHidden(true)
+                CountingText(value: revealed ? target : 0, format: format)
+                    .font(.number(24, .heavy))
+                    .foregroundStyle(Theme.chalk)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 1.1).delay(0.25), value: revealed)
+            }
             Text(title).font(.system(size: TypeScale.size(13), weight: .medium)).foregroundStyle(Theme.ash)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(format(target)) \(title)")
     }
 
     private func value(_ r: PersonalRecord) -> String {
@@ -313,5 +331,80 @@ struct WorkoutShareCard: View {
             Text(label).font(.system(size: TypeScale.size(12), weight: .medium)).foregroundStyle(Theme.ash)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The finish screen's burst: plates and sparks that pop out in a fan, the middle one largest (like the stars on
+/// Strong's "Congratulations"). A trophy leads when the workout set a record. Still with Reduce Motion.
+struct CelebrationBurst: View {
+    let active: Bool
+    let records: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Piece { let x: CGFloat, y: CGFloat, size: CGFloat, symbol: String, tint: Bool, angle: Double }
+    private var pieces: [Piece] {
+        [Piece(x: -118, y: 18, size: 14, symbol: "sparkle", tint: false, angle: -30),
+         Piece(x: -84, y: -14, size: 26, symbol: "star.fill", tint: true, angle: -18),
+         Piece(x: -44, y: 30, size: 12, symbol: "circle.fill", tint: false, angle: 0),
+         Piece(x: 0, y: -4, size: 56, symbol: records ? "trophy.fill" : "star.fill", tint: true, angle: 0),
+         Piece(x: 46, y: 30, size: 12, symbol: "circle.fill", tint: false, angle: 0),
+         Piece(x: 84, y: -14, size: 26, symbol: "star.fill", tint: true, angle: 18),
+         Piece(x: 120, y: 18, size: 14, symbol: "sparkle", tint: false, angle: 30)]
+    }
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { index, p in
+                let shown = active || reduceMotion
+                Image(systemName: p.symbol)
+                    .font(.system(size: p.size, weight: .bold))
+                    .foregroundStyle(p.tint ? Theme.signal : Theme.ash.opacity(0.6))
+                    .rotationEffect(.degrees(shown ? p.angle : p.angle - 60))
+                    .scaleEffect(shown ? 1 : 0.2)
+                    .opacity(shown ? 1 : 0)
+                    .offset(x: shown ? p.x : 0, y: shown ? p.y : 30)
+                    .animation(reduceMotion ? nil
+                               : .spring(response: 0.55, dampingFraction: 0.6).delay(0.05 * Double(abs(index - 3)) + 0.1),
+                               value: active)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// This week against the weekly goal, filling up to include the workout just finished (like Mimo's daily-goal bar).
+struct WeeklyGoalBar: View {
+    let revealed: Bool
+    @AppStorage("weeklyGoal") private var goal = 3
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }) private var finished: [Workout]
+
+    var body: some View {
+        let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let done = finished.filter { $0.startedAt >= start }.count
+        let before = max(done - 1, 0)
+        let goal = max(self.goal, 1)
+        let fraction = Double(revealed ? done : before) / Double(goal)
+        VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.steel)
+                    Capsule()
+                        .fill(LinearGradient(colors: [Theme.signal.opacity(0.7), Theme.signal], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(12, geo.size.width * min(fraction, 1)))
+                }
+            }
+            .frame(height: 12)
+            .animation(reduceMotion ? nil : .spring(response: 0.9, dampingFraction: 0.8).delay(0.9), value: revealed)
+            HStack {
+                Text("Weekly goal").foregroundStyle(Theme.chalk)
+                Spacer()
+                Text(done >= goal ? "Done, \(done) of \(goal)" : "\(done) of \(goal)").foregroundStyle(Theme.ash)
+                    .contentTransition(.numericText())
+            }
+            .font(.system(size: TypeScale.size(15), weight: .semibold))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weekly goal, \(done) of \(goal) workouts")
     }
 }

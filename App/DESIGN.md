@@ -229,3 +229,17 @@ The old Home was the common "dark weekly-progress card with a ring, then a date 
 - **This week:** a seven-day strip under the hero. Trained days are filled signal circles with a tick, today is
   ringed, and future days are outlined. The streak sits in the header and the weekly goal on a tappable line
   underneath. This replaces the ring card and the dot calendar.
+
+## Pass from yum references (real shipped apps)
+
+- **Finish screen → celebration**, after Strong's "Congratulations!" and Mimo's "Lesson complete!".
+  - A burst of stars pops out in a fan, with a trophy at the centre when there's a record.
+  - Then a centred headline, and three counting numbers in one outlined strip.
+  - Last, a weekly-goal bar that fills to include the workout just finished.
+  - It replaced the 3D stage, which still appears on the share card.
+- **Inline rest bar**, after Strong's logger. Ticking a set drops a signal-orange bar under that row, and it drains
+  as the rest counts down. The time is drawn twice (chalk on the track, ink on the fill) so it reads over both.
+  Tapping it opens the full rest stage. The floating rest bar with −15, +15 and Skip stays.
+- **Profile streak card**, after Lifesum. Two calm columns, current streak and longest streak, replace the giant
+  orange number, the hero-metric tell from the audit.
+- **Stat tiles** set a trailing unit smaller and lighter ("142,718 kg"), so the number carries the tile.

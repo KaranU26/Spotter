@@ -176,6 +176,16 @@ enum Stats {
         return streak
     }
 
+    /// The longest run of consecutive weeks with at least one workout, over the last ten years.
+    static func longestStreak(_ workouts: [Workout]) -> Int {
+        var best = 0, run = 0
+        for week in weeks(workouts, count: 520) {
+            run = week.workouts > 0 ? run + 1 : 0
+            best = max(best, run)
+        }
+        return best
+    }
+
     /// Completed working sets per body-part group since `date`, counting the primary muscle.
     static func setsPerGroup(_ workouts: [Workout], catalog: ExerciseCatalog, since date: Date) -> [(MuscleGroup, Int)] {
         var counts: [MuscleGroup: Int] = [:]

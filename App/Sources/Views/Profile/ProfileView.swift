@@ -13,27 +13,39 @@ struct ProfileView: View {
 
     enum Metric: String, CaseIterable { case volume = "Volume", workouts = "Workouts", duration = "Duration" }
 
+    private func streakColumn(_ weeks: Int, label: String, lit: Bool) -> some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if lit {
+                    Image(systemName: "flame.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.signal)
+                        .symbolEffect(.bounce, value: weeks)
+                        .accessibilityHidden(true)
+                }
+                Text("\(weeks)").font(.number(34, .heavy)).foregroundStyle(Theme.chalk).contentTransition(.numericText())
+                Text(weeks == 1 ? "week" : "weeks").font(.system(size: TypeScale.size(15), weight: .semibold)).foregroundStyle(Theme.ash)
+            }
+            Text(label).font(.system(size: TypeScale.size(14), weight: .medium)).foregroundStyle(Theme.ash)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         let weeks = Stats.weeks(workouts) { $0.volume(catalog, bodyweight: bodyweight) }
         let thisWeek = weeks.last
         ScrollView {
             VStack(spacing: 16) {
                 let streak = Stats.streak(workouts)
+                let longest = max(Stats.longestStreak(workouts), streak)
                 VStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .lastTextBaseline, spacing: 12) {
-                        Text("\(streak)")
-                            .font(.number(76, .heavy))
-                            .foregroundStyle(streak > 0 ? Theme.signal : Theme.ash)
-                            .contentTransition(.numericText())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(streak == 1 ? "week in a row" : "weeks in a row")
-                                .font(.display(17, .bold))
-                                .foregroundStyle(Theme.chalk)
-                            Text("\(thisWeek?.workouts ?? 0) workout\(thisWeek?.workouts == 1 ? "" : "s") this week")
-                                .font(.system(size: TypeScale.size(15)))
-                                .foregroundStyle(Theme.ash)
-                        }
+                    // Two calm columns, as in Lifesum's streak card: where you are, and your best.
+                    HStack(spacing: 0) {
+                        streakColumn(streak, label: "Current streak", lit: streak > 0)
+                        Rectangle().fill(Theme.rule).frame(width: 1).padding(.vertical, 6)
+                        streakColumn(longest, label: "Longest streak", lit: false)
                     }
+                    .padding(.vertical, 18)
+                    .background(Theme.iron, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
                     HStack(alignment: .top) {
                         StatTile(title: "Workouts", value: "\(workouts.count)")
                         StatTile(title: "Lifted", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }))

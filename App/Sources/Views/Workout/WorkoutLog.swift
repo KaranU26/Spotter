@@ -139,6 +139,7 @@ struct ExerciseLogSection: View {
     let onAction: (ExerciseAction) -> Void
 
     @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(WorkoutSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("rpeEnabled") private var rpeEnabled = false
@@ -243,7 +244,8 @@ struct ExerciseLogSection: View {
                                       equipment: info?.equipment,
                                       complete: { toggle(set, prev, tracking: tracking) }, isCompleted: { set.completed })
                 SetRow(set: set, number: setNumber, tracking: tracking, previous: prev, showRPE: rpeEnabled, slot: slot,
-                       isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best)) {
+                       isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best),
+                       restEnd: editor.isLive && session.restAfterSet == set.persistentModelID ? session.restEnd : nil) {
                     dismissKeyboard()
                     toggle(set, prev, tracking: tracking)
                 }
@@ -606,6 +608,8 @@ struct SetRow: View {
     var showRPE = false
     var slot: KeypadSlot?
     var isRecord = false
+    /// While resting after this set: when the rest ends. Shows the countdown under the row.
+    var restEnd: Date? = nil
     let onToggle: () -> Void
 
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
@@ -613,6 +617,7 @@ struct SetRow: View {
     @Environment(\.overlay) private var overlay
 
     var body: some View {
+        VStack(spacing: 10) {
         HStack(spacing: 6) {
             kindMenu.frame(width: 32)
 
@@ -655,6 +660,14 @@ struct SetRow: View {
 
             TickButton(done: set.completed, number: number, action: onToggle)
         }
+        if let restEnd, set.completed {
+            InlineRestBar(end: restEnd)
+                .transition(reduceMotion ? .opacity
+                            : .asymmetric(insertion: .scale(scale: 0.4, anchor: .leading).combined(with: .opacity),
+                                          removal: .opacity))
+        }
+        }
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.78), value: restEnd)
         .listRowBackground(
             ZStack(alignment: .leading) {
                 Theme.iron
@@ -690,6 +703,48 @@ struct SetRow: View {
         .buttonStyle(.pressable)
         .accessibilityLabel("Set \(number), \(set.kind.label)")
         .accessibilityHint("Changes the set type")
+    }
+}
+
+/// Under the set you just ticked: the rest countdown as a bar that drains to the left (as in Strong's logger).
+/// Tap it for the full rest stage.
+struct InlineRestBar: View {
+    let end: Date
+    @Environment(WorkoutSession.self) private var session
+    @Environment(\.overlay) private var overlay
+
+    var body: some View {
+        Button {
+            overlay.present { RestStage() }
+        } label: {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+                let fraction = min(max(end.timeIntervalSinceNow / max(session.restTotal, 1), 0), 1)
+                let label = HStack(spacing: 6) {
+                    Image(systemName: "timer").font(.system(size: 13, weight: .bold))
+                    Text(timerInterval: Date.now...end, countsDown: true).monospacedDigit()
+                }
+                .font(.system(size: TypeScale.size(14), weight: .bold))
+                GeometryReader { geo in
+                    let width = max(geo.size.height, geo.size.width * fraction)
+                    ZStack {
+                        Capsule().fill(Theme.signal.opacity(0.16))
+                        label.foregroundStyle(Theme.chalk)
+                        // The filled part, with the time drawn in ink so it stays readable where the bar covers it.
+                        ZStack {
+                            Capsule().fill(Theme.signal)
+                            label.foregroundStyle(Theme.ink)
+                        }
+                        .mask(alignment: .leading) { Capsule().frame(width: width) }
+                    }
+                }
+                .frame(minHeight: 32)
+            }
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Rest timer")
+        .accessibilityValue(Text(timerInterval: Date.now...end, countsDown: true))
+        .accessibilityHint("Shows the full rest timer")
     }
 }
 

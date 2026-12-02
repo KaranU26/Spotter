@@ -10,9 +10,11 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(value)
-                .font(.number(size, .bold))
-                .foregroundStyle(tint)
+            // A trailing unit ("142,718 kg") is set smaller and lighter, so the number carries the tile.
+            let parts = Self.split(value)
+            (Text(parts.number).font(.number(size, .bold)).foregroundStyle(tint)
+             + Text(parts.unit.map { " " + $0 } ?? "").font(.system(size: TypeScale.size(size * 0.62), weight: .semibold))
+                .foregroundStyle(Theme.ash))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
@@ -24,6 +26,14 @@ struct StatTile: View {
             .foregroundStyle(Theme.ash)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "142,718 kg" → ("142,718", "kg"). Only a final all-letter word counts as a unit, so "21h 1m" stays whole.
+    static func split(_ value: String) -> (number: String, unit: String?) {
+        guard let space = value.lastIndex(of: " ") else { return (value, nil) }
+        let tail = value[value.index(after: space)...]
+        guard !tail.isEmpty, tail.allSatisfy(\.isLetter), value[..<space].contains(where: \.isNumber) else { return (value, nil) }
+        return (String(value[..<space]), String(tail))
     }
 }
 

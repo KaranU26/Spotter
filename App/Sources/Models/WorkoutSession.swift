@@ -19,6 +19,8 @@ final class WorkoutSession {
 
     private(set) var restEnd: Date?
     private(set) var restTotal: TimeInterval = 0
+    /// The set whose tick started the current rest; the logger shows the countdown under it.
+    private(set) var restAfterSet: PersistentIdentifier?
     private var restTask: Task<Void, Never>?
     /// Exercise of the most recently ticked set, shown on the Lock Screen.
     private var currentExercise = ""
@@ -117,6 +119,7 @@ final class WorkoutSession {
         guard completed else { return }
         currentExercise = nextExercise(after: entry).map { catalog.name($0.exerciseID) } ?? ""
         if entry.restSeconds > 0, editor.isLastInSuperset(entry) {
+            restAfterSet = set.persistentModelID
             startRest(seconds: entry.restSeconds)
         } else {
             updateActivity()
