@@ -10,6 +10,36 @@ struct ProfileView: View {
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var metric: Metric = .volume
+    @Environment(DataRevision.self) private var revision
+    @State private var summary: ProfileSummary?
+    @State private var visible = false
+    /// The key `summary` was last worked out for, so appearing doesn't compute it twice.
+    @State private var computedKey: SummaryKey?
+    /// The reference date the summary is worked out for; refreshed when the app returns or the day changes.
+    @State private var now = Date.now
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// What the summary depends on. Changing the metric isn't part of it.
+    private struct SummaryKey: Hashable {
+        var revision: Int
+        var count: Int
+        var bodyweight: Double
+        var visible: Bool
+        /// Start of the week containing the reference date, so a new week recomputes "this week".
+        var weekStart: Date
+    }
+
+    private func makeKey(now: Date, visible: Bool) -> SummaryKey {
+        SummaryKey(revision: revision.value, count: workouts.count, bodyweight: bodyweight, visible: visible,
+                   weekStart: Stats.weekStart(now, calendar: .current))
+    }
+
+    private var summaryKey: SummaryKey { makeKey(now: now, visible: visible) }
+
+    private func refreshSummary(for key: SummaryKey, now: Date) {
+        summary = ProfileSummary(workouts, catalog: catalog, bodyweight: bodyweight, now: now)
+        computedKey = key
+    }
 
     enum Metric: String, CaseIterable { case volume = "Volume", workouts = "Workouts", duration = "Duration" }
 
@@ -31,12 +61,13 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        let weeks = Stats.weeks(workouts) { $0.volume(catalog, bodyweight: bodyweight) }
+        let summary = self.summary
+        let weeks = summary?.weeks ?? []
         let thisWeek = weeks.last
         ScrollView {
             VStack(spacing: 16) {
-                let streak = Stats.streak(workouts)
-                let longest = max(Stats.longestStreak(workouts), streak)
+                let streak = summary?.streak ?? 0
+                let longest = summary?.longestStreak ?? 0
                 VStack(alignment: .leading, spacing: 20) {
                     // Two calm columns, as in Lifesum's streak card: where you are, and your best.
                     HStack(spacing: 0) {
@@ -47,9 +78,9 @@ struct ProfileView: View {
                     .padding(.vertical, 18)
                     .background(Theme.iron, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
                     HStack(alignment: .top) {
-                        StatTile(title: "Workouts", value: "\(workouts.count)")
-                        StatTile(title: "Lifted", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }))
-                        StatTile(title: "Time", value: Durations.short(workouts.reduce(0) { $0 + $1.duration }))
+                        StatTile(title: "Workouts", value: "\(summary?.workoutCount ?? 0)")
+                        StatTile(title: "Lifted", value: unit.formatTotal(summary?.totalVolume ?? 0))
+                        StatTile(title: "Time", value: Durations.short(summary?.totalDuration ?? 0))
                     }
                 }
                 .padding(.horizontal, 4)
@@ -95,6 +126,21 @@ struct ProfileView: View {
         .background(Theme.ink)
         .navigationTitle("Profile")
         .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
+        .onAppear {
+            let current = Date.now
+            now = current
+            visible = true
+            // The first frame shouldn't be empty, so work it out now rather than waiting for the task.
+            if summary == nil { refreshSummary(for: makeKey(now: current, visible: true), now: current) }
+        }
+        .onDisappear { visible = false }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { now = .now } }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = .now }
+        .task(id: summaryKey) {
+            let key = summaryKey
+            guard key.visible, key != computedKey else { return }
+            refreshSummary(for: key, now: now)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {

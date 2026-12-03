@@ -11,6 +11,8 @@ enum ExerciseAction {
 struct WorkoutLogList<Header: View, Footer: View>: View {
     let editor: WorkoutEditor
     let onToggle: (WorkoutSet, WorkoutExercise, WorkoutSet?) -> Void
+    /// True while the owner has something large presented over the whole list (the Finish sheet).
+    var parentCovers = false
     @ViewBuilder var header: Header
     @ViewBuilder var footer: Footer
 
@@ -26,6 +28,8 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
     @State private var reordering = false
     @State private var warmingUp: WorkoutExercise?
     @State private var plates: WorkoutExercise?
+    /// Where the medium-detent sheets (superset, warm-up, plates) currently sit.
+    @State private var detent: PresentationDetent = .medium
 
     var body: some View {
         let workout = editor.workout
@@ -39,7 +43,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
                 ExerciseLogSection(entry: entry, previous: previous[entry.exerciseID] ?? [], best: bests[entry.exerciseID], editor: editor,
                                    supersetLetter: entry.supersetGroup.flatMap { letters[$0] },
                                    onToggle: { set, prev in onToggle(set, entry, prev) },
-                                   onAction: { handle($0, entry) })
+                                   onAction: { handle($0, entry) }, covered: covered)
             }
 
             Section {
@@ -89,18 +93,32 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
             .environment(\.exerciseDetailInsideEditor, true)
             .overlayHost()
         }
-        .sheet(item: $pairing) { entry in
-            SupersetPickerView(entry: entry, editor: editor).overlayHost()
+        .sheet(item: $pairing, onDismiss: { detent = .medium }) { entry in
+            SupersetPickerView(entry: entry, editor: editor)
+                .presentationDetents([.medium, .large], selection: $detent)
+                .overlayHost()
         }
         .sheet(isPresented: $reordering) {
             ReorderExercisesView(editor: editor).overlayHost()
         }
-        .sheet(item: $warmingUp) { entry in
-            WarmupView(entry: entry, editor: editor, previous: previous[entry.exerciseID] ?? []).overlayHost()
+        .sheet(item: $warmingUp, onDismiss: { detent = .medium }) { entry in
+            WarmupView(entry: entry, editor: editor, previous: previous[entry.exerciseID] ?? [])
+                .presentationDetents([.medium, .large], selection: $detent)
+                .overlayHost()
         }
-        .sheet(item: $plates) { entry in
-            PlateCalculatorView(targetKg: Self.plateTarget(entry, previous: previous[entry.exerciseID] ?? [])).overlayHost()
+        .sheet(item: $plates, onDismiss: { detent = .medium }) { entry in
+            PlateCalculatorView(targetKg: Self.plateTarget(entry, previous: previous[entry.exerciseID] ?? []))
+                .presentationDetents([.medium, .large], selection: $detent)
+                .overlayHost()
         }
+    }
+
+    /// A sheet hides the list, so expanded form animations can stop drawing. The Add and Replace pickers and the
+    /// reorder sheet set no detents (always large); superset, warm-up and plates count only once dragged to large.
+    private var covered: Bool {
+        let largeOnly = showPicker || replacing != nil || reordering
+        let adjustable = pairing != nil || warmingUp != nil || plates != nil
+        return parentCovers || largeOnly || (adjustable && detent == .large)
     }
 
     private func handle(_ action: ExerciseAction, _ entry: WorkoutExercise) {
@@ -143,6 +161,8 @@ struct ExerciseLogSection: View {
     let supersetLetter: String?
     let onToggle: (WorkoutSet, WorkoutSet?) -> Void
     let onAction: (ExerciseAction) -> Void
+    /// True while a sheet covers the list.
+    var covered = false
 
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(WorkoutSession.self) private var session
@@ -202,7 +222,7 @@ struct ExerciseLogSection: View {
             .listRowBackground(SupersetRowBackground(letter: supersetLetter))
 
             if showForm, let info {
-                ExerciseAnimationView(info: info)
+                ExerciseAnimationView(info: info, active: !covered)
                     .frame(height: 230)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.field + 4, style: .continuous))
                     .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
@@ -533,7 +553,6 @@ struct SupersetPickerView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -731,13 +750,18 @@ struct InlineRestBar: View {
     let end: Date
     @Environment(WorkoutSession.self) private var session
     @Environment(\.overlay) private var overlay
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
             overlay.present { RestStage() }
         } label: {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-                let fraction = min(max(end.timeIntervalSinceNow / max(session.restTotal, 1), 0), 1)
+            // Ticks once a second, on the same beat as the countdown text; each tick slides the bar to where it will be
+            // a second later, so it moves smoothly without redrawing continuously.
+            TimelineView(.periodic(from: RestProgress.tickStart(end: end, now: .now), by: 1)) { context in
+                // Animated: aim for where the bar will be a second on. Reduce Motion: step to where it is now.
+                let fraction = RestProgress.fraction(end: end, total: session.restTotal,
+                                                     at: reduceMotion ? context.date : context.date.addingTimeInterval(1))
                 let label = HStack(spacing: 6) {
                     Image(systemName: "timer").font(.system(size: 13, weight: .bold))
                     Text(timerInterval: end.countdownRange(), countsDown: true).monospacedDigit()
@@ -754,6 +778,7 @@ struct InlineRestBar: View {
                             label.foregroundStyle(Theme.ink)
                         }
                         .mask(alignment: .leading) { Capsule().frame(width: width) }
+                        .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
                     }
                 }
                 .frame(minHeight: 32)
@@ -1073,6 +1098,7 @@ struct SystemNumberField: View {
 struct RestTimerBar: View {
     @Environment(WorkoutSession.self) private var session
     @Environment(\.overlay) private var overlay
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let end = session.restEnd {
@@ -1081,7 +1107,7 @@ struct RestTimerBar: View {
                     overlay.present { RestStage() }
                 } label: {
                     HStack(spacing: 14) {
-                        ring
+                        ring(end: end)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(timerInterval: end.countdownRange(), countsDown: true)
                                 .font(.number(26, .heavy))
@@ -1116,15 +1142,17 @@ struct RestTimerBar: View {
 }
 
 extension RestTimerBar {
-    private var ring: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-            let fraction = max(session.restRemaining, 0) / max(session.restTotal, 1)
+    private func ring(end: Date) -> some View {
+        TimelineView(.periodic(from: RestProgress.tickStart(end: end, now: .now), by: 1)) { context in
+            let fraction = RestProgress.fraction(end: end, total: session.restTotal,
+                                                 at: reduceMotion ? context.date : context.date.addingTimeInterval(1))
             ZStack {
                 Circle().stroke(Theme.steel, lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: fraction)
                     .stroke(Theme.signal, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
             }
             .frame(width: 42, height: 42)
         }

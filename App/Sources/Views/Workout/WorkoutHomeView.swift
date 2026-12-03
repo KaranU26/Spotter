@@ -68,6 +68,11 @@ struct WorkoutHomeView: View {
 
     // MARK: Hero
 
+    /// An opaque sheet or full-screen cover is over the hero, so its 3D view can stop drawing.
+    private var coversHero: Bool {
+        creating || editing != nil || session.isExpanded || session.justFinished != nil
+    }
+
     /// The routine you did longest ago.
     private var upNext: Routine? {
         routines.filter { !$0.exercises.isEmpty }
@@ -81,7 +86,7 @@ struct WorkoutHomeView: View {
             let done = workout.completedSets.count, total = workout.exercises.flatMap(\.sets).count
             VStack(alignment: .leading, spacing: 18) {
                 HeroStage(info: current.flatMap { catalog[$0.exerciseID] },
-                          caption: current.map { "Now: \(catalog.name($0.exerciseID))" })
+                          caption: current.map { "Now: \(catalog.name($0.exerciseID))" }, active: !coversHero)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         LiveDot()
@@ -105,7 +110,7 @@ struct WorkoutHomeView: View {
             let first = routine.orderedExercises.first
             VStack(alignment: .leading, spacing: 18) {
                 HeroStage(info: first.flatMap { catalog[$0.exerciseID] },
-                          caption: first.map { "First up: \(catalog.name($0.exerciseID))" })
+                          caption: first.map { "First up: \(catalog.name($0.exerciseID))" }, active: !coversHero)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(lastDone(routine))
                         .font(.system(size: TypeScale.size(14), weight: .semibold))
@@ -132,7 +137,7 @@ struct WorkoutHomeView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 18) {
-                HeroStage(info: catalog["back-squat"] ?? catalog.exercises.first, caption: nil)
+                HeroStage(info: catalog["back-squat"] ?? catalog.exercises.first, caption: nil, active: !coversHero)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(finished.isEmpty ? "Log your first workout" : "Start a workout")
                         .font(.display(30, .heavy)).foregroundStyle(Theme.chalk)
@@ -692,12 +697,13 @@ struct ReorderItemsView: View {
 struct HeroStage: View {
     let info: ExerciseInfo?
     let caption: String?
+    var active = true
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous)
         ZStack(alignment: .topLeading) {
             if let info {
-                ExerciseAnimationView(info: info, outline: 1.5, spin: false)
+                ExerciseAnimationView(info: info, outline: 1.5, spin: false, active: active)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             } else {

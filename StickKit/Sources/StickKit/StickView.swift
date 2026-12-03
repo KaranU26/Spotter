@@ -10,38 +10,57 @@ public final class StickMTKView: MTKView {
     public var stickScene: StickScene {
         didSet {
             if stickScene.name != oldValue.name { camera.target = stickScene.focus }
+            updateRendering()
         }
     }
-    public var camera: OrbitCamera
+    /// Backing store the draw loop advances every frame without re-applying the render policy.
+    private var orbit: OrbitCamera
+    public var camera: OrbitCamera {
+        get { orbit }
+        set {
+            orbit = newValue
+            updateRendering()
+        }
+    }
     /// Line width in points.
-    public var outlinePoints: Float = 1.5
+    public var outlinePoints: Float = 1.5 { didSet { updateRendering() } }
     /// Radians per second while idle; 0 turns it off.
-    public var idleSpin: Float = 0.35
+    public var idleSpin: Float = 0.35 { didSet { updateRendering() } }
     /// When set, this is played in a loop and `stickScene.shapes` is ignored.
-    public var animation: StickAnimation?
+    public var animation: StickAnimation? { didSet { updateRendering() } }
     /// 1 = real time, 0 = paused.
-    public var playbackSpeed: Float = 1
-    public var backdrop: Backdrop = .stage
-    public var highlight: MuscleHighlight = .none
+    public var playbackSpeed: Float = 1 { didSet { updateRendering() } }
+    public var backdrop: Backdrop = .stage { didSet { updateRendering() } }
+    public var highlight: MuscleHighlight = .none { didSet { updateRendering() } }
+    /// Whether the owner says this view is on screen. When false the view stops drawing.
+    public var isActive: Bool = true { didSet { updateRendering() } }
     /// Seconds into the loop.
     public private(set) var playhead: Double = 0
 
     private let renderer: StickRenderer?
     private var lastInteraction: CFTimeInterval = 0
     private var lastFrame: CFTimeInterval = CACurrentMediaTime()
+    private var appActive = true
+    private var lastDrawableSize: CGSize = .zero
+    private var interactionTask: Task<Void, Never>?
+    private let observers = ObserverBag()
+    /// How long after a touch the view keeps drawing continuously (the spin eases back in over 5.5 s).
+    private static let interactionWindow: CFTimeInterval = 6
 
     public init(scene: StickScene, animation: StickAnimation? = nil, camera: OrbitCamera? = nil) {
         let renderer = StickRenderer.shared
         self.renderer = renderer
         self.stickScene = scene
         self.animation = animation
-        self.camera = camera ?? OrbitCamera(target: scene.focus)
+        self.orbit = camera ?? OrbitCamera(target: scene.focus)
         super.init(frame: .zero, device: renderer?.device)
         colorPixelFormat = StickRenderer.colorFormat
         depthStencilPixelFormat = StickRenderer.depthFormat
         sampleCount = renderer?.sampleCount ?? 1
-        preferredFramesPerSecond = 60
+        preferredFramesPerSecond = RenderPolicy.framesPerSecond(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
         installGestures()
+        installObservers()
+        updateRendering()
     }
 
     required init(coder: NSCoder) {
@@ -58,6 +77,112 @@ public final class StickMTKView: MTKView {
 
     private func noteInteraction() {
         lastInteraction = CACurrentMediaTime()
+        updateRendering()
+        scheduleInteractionExpiry()
+    }
+
+    /// One pending task at most. When it wakes it re-checks the window, so a long drag doesn't pile up timers,
+    /// and it holds the view weakly so it can't keep it alive.
+    private func scheduleInteractionExpiry() {
+        guard interactionTask == nil else { return }
+        interactionTask = Task { @MainActor [weak self] in
+            while true {
+                // Read the time left into a scalar, so no strong reference is held while sleeping.
+                guard let remaining = self?.interactionTimeLeft else { return }
+                if remaining <= 0 { break }
+                try? await Task.sleep(for: .seconds(remaining))
+                if Task.isCancelled { return }
+            }
+            guard let view = self else { return }
+            view.interactionTask = nil
+            view.updateRendering()
+        }
+    }
+
+    private var interactionTimeLeft: CFTimeInterval {
+        lastInteraction + Self.interactionWindow - CACurrentMediaTime()
+    }
+
+    private var recentlyTouched: Bool {
+        CACurrentMediaTime() - lastInteraction < Self.interactionWindow
+    }
+
+    private var isMoving: Bool {
+        (animation != nil && playbackSpeed != 0) || idleSpin != 0 || recentlyTouched
+    }
+
+    /// Applies `RenderPolicy` to the MTKView's draw loop.
+    private func updateRendering() {
+        let visible = isActive && window != nil && appActive
+        let mode = RenderPolicy.mode(visible: visible, moving: isMoving)
+        preferredFramesPerSecond = RenderPolicy.framesPerSecond(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        switch mode {
+        case .continuous:
+            enableSetNeedsDisplay = false
+            isPaused = false
+        case .onDemand:
+            isPaused = true
+            enableSetNeedsDisplay = true
+            #if os(iOS)
+            setNeedsDisplay()
+            #else
+            needsDisplay = true
+            #endif
+        case .paused:
+            isPaused = true
+            enableSetNeedsDisplay = true
+        }
+    }
+
+    private func installObservers() {
+        let center = NotificationCenter.default
+        #if os(iOS)
+        let states: [(Notification.Name, Bool)] = [
+            (UIApplication.didEnterBackgroundNotification, false),
+            (UIApplication.willEnterForegroundNotification, true),
+            (UIApplication.didBecomeActiveNotification, true),
+            (UIApplication.willResignActiveNotification, false),
+        ]
+        for (name, active) in states {
+            observers.add(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.appActive = active
+                    self?.updateRendering()
+                }
+            })
+        }
+        #endif
+        observers.add(center.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: nil) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.updateRendering() }
+        })
+    }
+
+    #if os(iOS)
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateRendering()
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        redrawStillIfResized()
+    }
+    #else
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateRendering()
+    }
+
+    public override func layout() {
+        super.layout()
+        redrawStillIfResized()
+    }
+    #endif
+
+    private func redrawStillIfResized() {
+        guard drawableSize != lastDrawableSize else { return }
+        lastDrawableSize = drawableSize
+        updateRendering()
     }
 
     public override func draw(_ rect: CGRect) {
@@ -69,7 +194,7 @@ public final class StickMTKView: MTKView {
         if idleSpin != 0 {
             let idle = Float(now - lastInteraction)
             let ease = simd_smoothstep(3.5, 5.5, idle)
-            camera.yaw += idleSpin * dt * ease
+            orbit.yaw += idleSpin * dt * ease
         }
         var scene = stickScene
         if let animation {
@@ -158,6 +283,13 @@ public final class StickMTKView: MTKView {
     #endif
 }
 
+/// Holds NotificationCenter tokens and removes them when the owning view goes away.
+private final class ObserverBag: @unchecked Sendable {
+    private var tokens: [NSObjectProtocol] = []
+    func add(_ token: NSObjectProtocol) { tokens.append(token) }
+    deinit { tokens.forEach { NotificationCenter.default.removeObserver($0) } }
+}
+
 /// SwiftUI wrapper. Shows either a still scene or a looping animation.
 public struct StickView {
     public var scene: StickScene
@@ -168,8 +300,11 @@ public struct StickView {
     public var playbackSpeed: Float
     public var backdrop: Backdrop = .stage
     public var highlight: MuscleHighlight = .none
+    public var isActive: Bool = true
 
-    public init(scene: StickScene, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5, idleSpin: Float = 0.35) {
+    public init(scene: StickScene, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5, idleSpin: Float = 0.35,
+                isActive: Bool = true) {
+        self.isActive = isActive
         self.scene = scene
         self.animation = nil
         self.camera = camera
@@ -181,7 +316,8 @@ public struct StickView {
     /// `name` identifies the exercise; changing it re-aims the camera.
     public init(animation: StickAnimation, name: String, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5,
                 idleSpin: Float = 0.35, playbackSpeed: Float = 1, backdrop: Backdrop = .stage,
-                highlight: MuscleHighlight = .none) {
+                highlight: MuscleHighlight = .none, isActive: Bool = true) {
+        self.isActive = isActive
         self.backdrop = backdrop
         self.highlight = highlight
         self.scene = StickScene(name: name, shapes: [], focus: animation.focus)
@@ -216,6 +352,7 @@ public struct StickView {
         view.playbackSpeed = playbackSpeed
         view.backdrop = backdrop
         view.highlight = highlight
+        view.isActive = isActive
     }
 }
 

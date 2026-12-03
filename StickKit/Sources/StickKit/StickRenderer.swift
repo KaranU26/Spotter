@@ -279,9 +279,11 @@ public final class StickRenderer {
         }
     }
 
-    /// Renders off-screen and returns the image. Used for list thumbnails and for tests/snapshots.
-    public func snapshot(_ scene: StickScene, camera: OrbitCamera, width: Int, height: Int, outlinePixels: Float,
-                         backdrop: Backdrop = .stage, highlight: MuscleHighlight = .none) throws -> CGImage {
+    /// Everything `snapshot` and `snapshotAsync` share: encodes the scene and the readback blit into a command buffer
+    /// that has not been committed yet.
+    private func encodeSnapshot(_ scene: StickScene, camera: OrbitCamera, width: Int, height: Int, outlinePixels: Float,
+                                backdrop: Backdrop, highlight: MuscleHighlight)
+        throws -> (commands: MTLCommandBuffer, readback: MTLBuffer, bytesPerRow: Int) {
         func texture(_ format: MTLPixelFormat, multisample: Bool) throws -> MTLTexture {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
             d.usage = .renderTarget
@@ -327,9 +329,10 @@ public final class StickRenderer {
                   sourceSize: MTLSize(width: width, height: height, depth: 1),
                   to: readback, destinationOffset: 0, destinationBytesPerRow: bytesPerRow, destinationBytesPerImage: bytesPerRow * height)
         blit.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
+        return (commands, readback, bytesPerRow)
+    }
 
+    private func snapshotImage(from readback: MTLBuffer, width: Int, height: Int, bytesPerRow: Int) throws -> CGImage {
         let data = Data(bytes: readback.contents(), count: bytesPerRow * height)
         guard
             let provider = CGDataProvider(data: data as CFData),
@@ -339,5 +342,29 @@ public final class StickRenderer {
                                 provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { throw StickRendererError.setupFailed("image") }
         return image
+    }
+
+    /// Renders off-screen and returns the image. Used for list thumbnails and for tests/snapshots.
+    public func snapshot(_ scene: StickScene, camera: OrbitCamera, width: Int, height: Int, outlinePixels: Float,
+                         backdrop: Backdrop = .stage, highlight: MuscleHighlight = .none) throws -> CGImage {
+        let job = try encodeSnapshot(scene, camera: camera, width: width, height: height, outlinePixels: outlinePixels,
+                                     backdrop: backdrop, highlight: highlight)
+        job.commands.commit()
+        job.commands.waitUntilCompleted()
+        return try snapshotImage(from: job.readback, width: width, height: height, bytesPerRow: job.bytesPerRow)
+    }
+
+    /// Same as `snapshot`, but waits for the GPU without blocking the calling thread.
+    public func snapshotAsync(_ scene: StickScene, camera: OrbitCamera, width: Int, height: Int, outlinePixels: Float,
+                              backdrop: Backdrop = .stage, highlight: MuscleHighlight = .none) async throws -> CGImage {
+        let job = try encodeSnapshot(scene, camera: camera, width: width, height: height, outlinePixels: outlinePixels,
+                                     backdrop: backdrop, highlight: highlight)
+        let commands = job.commands
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            commands.addCompletedHandler { _ in c.resume() }
+            commands.commit()
+        }
+        guard commands.status == .completed else { throw StickRendererError.setupFailed("snapshot gpu") }
+        return try snapshotImage(from: job.readback, width: width, height: height, bytesPerRow: job.bytesPerRow)
     }
 }

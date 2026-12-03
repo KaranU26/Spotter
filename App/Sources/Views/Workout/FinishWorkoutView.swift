@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 /// Name, notes and a last look before saving.
 struct FinishWorkoutView: View {
@@ -88,7 +89,7 @@ struct WorkoutSummaryView: View {
     @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var records: [PersonalRecord] = []
     @State private var revealed = false
-    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }) private var finished: [Workout]
+    @State private var workoutNumber = 0
 
     var body: some View {
         let star = records.first.flatMap { catalog[$0.exerciseID] }
@@ -104,7 +105,7 @@ struct WorkoutSummaryView: View {
                         .foregroundStyle(Theme.chalk)
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
-                    Text("\(workout.name), your workout number \(finished.count).")
+                    Text("\(workout.name), your workout number \(workoutNumber).")
                         .font(.system(size: TypeScale.size(16)))
                         .foregroundStyle(Theme.ash)
                         .multilineTextAlignment(.center)
@@ -175,7 +176,7 @@ struct WorkoutSummaryView: View {
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
                 Button {
-                    share(star: star)
+                    Task { await share(star: star) }
                 } label: {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
@@ -188,8 +189,10 @@ struct WorkoutSummaryView: View {
             .padding(.top, 8)
             .background(Theme.ink.opacity(0.9))
         }
-        .onAppear { records = Stats.newRecords(in: workout, context: context, tracking: { catalog[$0]?.tracking ?? .weightReps }) }
+        .onAppear { workoutNumber = Stats.finishedCount(in: context) }
         .task {
+            // Work out the records first so presenting the sheet isn't held up; they're revealed after the sheet settles.
+            records = Stats.newRecords(in: workout, context: context, tracking: { catalog[$0]?.tracking ?? .weightReps })
             // Start once the sheet has settled; changes made while it's still presenting aren't animated.
             try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 450))
             revealed = true
@@ -202,8 +205,10 @@ struct WorkoutSummaryView: View {
     }
 
     /// Renders the share card to a PNG and opens the share sheet.
-    private func share(star: ExerciseInfo?) {
-        let image = star.flatMap { ThumbnailCache.shared.image(for: $0, catalog: catalog, points: 320, scale: 3) }
+    private func share(star: ExerciseInfo?) async {
+        var image: UIImage?
+        if let star { image = await ThumbnailCache.shared.image(for: star, catalog: catalog, points: 320, scale: 3) }
+        // Nothing suspends from here on, so the global text size can't be left changed.
         // The posted image is a fixed design, the same whatever the reader's text size.
         let readerSize = TypeScale.category
         TypeScale.category = .large
@@ -377,11 +382,12 @@ struct WeeklyGoalBar: View {
     let revealed: Bool
     @AppStorage("weeklyGoal") private var goal = 3
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query(filter: #Predicate<Workout> { $0.endedAt != nil }) private var finished: [Workout]
+    @Environment(\.modelContext) private var context
+    @State private var done = 0
+
+    private var weekStart: Date { Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now }
 
     var body: some View {
-        let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
-        let done = finished.filter { $0.startedAt >= start }.count
         let before = max(done - 1, 0)
         let goal = max(self.goal, 1)
         let fraction = Double(revealed ? done : before) / Double(goal)
@@ -406,5 +412,6 @@ struct WeeklyGoalBar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Weekly goal, \(done) of \(goal) workouts")
+        .onAppear { done = Stats.finishedCount(since: weekStart, in: context) }
     }
 }

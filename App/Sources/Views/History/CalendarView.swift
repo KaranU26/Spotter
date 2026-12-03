@@ -57,6 +57,23 @@ extension Recap {
     }
 }
 
+/// A month's recap and the one it is compared with, worked out once per data change.
+struct MonthRecaps {
+    var month: Date
+    var current: Recap
+    var previous: Recap
+}
+
+/// What the month recap depends on. Tapping a day isn't part of it.
+private struct RecapKey: Hashable {
+    var month: Date
+    var revision: Int
+    var count: Int
+    var bodyweight: Double
+    /// Start of today, because "the same days last month" moves with the date.
+    var day: Date
+}
+
 /// Month grid with a dot on every training day, the chosen day's workouts and a month recap.
 struct CalendarView: View {
     @Environment(ExerciseCatalog.self) private var catalog
@@ -68,14 +85,28 @@ struct CalendarView: View {
 
     @State private var month = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
     @State private var selectedDay: Date?
+    @State private var recaps: MonthRecaps?
+    /// The reference date for the recap; refreshed when the app returns or the day changes.
+    @State private var now = Date.now
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(DataRevision.self) private var revision
 
     private let calendar = Calendar.current
+
+    private func computeRecaps() -> MonthRecaps {
+        let monthWorkouts = workouts.filter { calendar.isDate($0.startedAt, equalTo: month, toGranularity: .month) }
+        let window = Recap.comparisonWindow(for: month, now: now, calendar: calendar)
+        let previousWorkouts = window.map { window in workouts.filter { $0.startedAt >= window.start && $0.startedAt < window.end } } ?? []
+        return MonthRecaps(month: month,
+                           current: Recap(monthWorkouts, catalog: catalog, bodyweight: bodyweight, history: workouts),
+                           previous: Recap(previousWorkouts, catalog: catalog, bodyweight: bodyweight))
+    }
 
     var body: some View {
         let monthWorkouts = workouts.filter { calendar.isDate($0.startedAt, equalTo: month, toGranularity: .month) }
         let byDay = Dictionary(grouping: monthWorkouts) { calendar.startOfDay(for: $0.startedAt) }
-        let window = Recap.comparisonWindow(for: month, now: .now, calendar: calendar)
-        let previousWorkouts = window.map { window in workouts.filter { $0.startedAt >= window.start && $0.startedAt < window.end } } ?? []
+        // A recap worked out for another month isn't shown against this one.
+        let shown = recaps?.month == month ? recaps : nil
         ScrollView {
             VStack(spacing: 16) {
                 Card {
@@ -99,12 +130,17 @@ struct CalendarView: View {
                         }
                     }
                 }
-                MonthRecapCard(month: month, workouts: monthWorkouts,
-                               previous: previousWorkouts,
-                               partial: calendar.isDate(month, equalTo: .now, toGranularity: .month),
-                               history: workouts)
+                MonthRecapCard(month: month, recap: shown?.current, previous: shown?.previous,
+                               partial: calendar.isDate(month, equalTo: .now, toGranularity: .month))
             }
             .padding(16)
+        }
+        .onAppear { now = .now }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { now = .now } }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = .now }
+        .task(id: RecapKey(month: month, revision: revision.value, count: workouts.count, bodyweight: bodyweight,
+                           day: calendar.startOfDay(for: now))) {
+            recaps = computeRecaps()
         }
         .background(Theme.background)
         .navigationTitle("Calendar")
@@ -194,59 +230,77 @@ struct CalendarView: View {
 
 struct MonthRecapCard: View {
     let month: Date
-    let workouts: [Workout]
-    let previous: [Workout]
+    /// Nil until it has been worked out.
+    let recap: Recap?
+    let previous: Recap?
     /// True when `month` is the current month, so `previous` covers only the same days of last month.
     let partial: Bool
-    /// Every finished workout, oldest first, for counting records.
-    let history: [Workout]
 
     @Environment(ExerciseCatalog.self) private var catalog
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
-    @AppStorage(BodyWeight.key) private var bodyweight = 0.0
 
     var body: some View {
-        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, history: history)
-        let before = Recap(previous, catalog: catalog, bodyweight: bodyweight)
         Card {
             Text("\(month.formatted(.dateTime.month(.wide))) recap").font(.headline)
-            if recap.workouts == 0 {
-                Text("No workouts this month.").font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-                    GridRow {
-                        StatTile(title: "Workouts", value: "\(recap.workouts)")
-                        StatTile(title: "Time", value: Durations.short(recap.duration))
-                        StatTile(title: "PRs", value: "\(recap.records)", systemImage: "trophy")
-                    }
-                    GridRow {
-                        StatTile(title: "Volume", value: unit.formatTotal(recap.volume))
-                        StatTile(title: "Sets", value: "\(recap.sets)")
-                        StatTile(title: "Focus", value: recap.topGroup?.title ?? "–")
-                    }
+            if let recap, let previous {
+                content(recap, before: previous)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ recap: Recap, before: Recap) -> some View {
+        if recap.workouts == 0 {
+            Text("No workouts this month.").font(.subheadline).foregroundStyle(.secondary)
+        } else {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
+                GridRow {
+                    StatTile(title: "Workouts", value: "\(recap.workouts)")
+                    StatTile(title: "Time", value: Durations.short(recap.duration))
+                    StatTile(title: "PRs", value: "\(recap.records)", systemImage: "trophy")
                 }
-                if before.workouts > 0, before.volume > 0 {
-                    let change = (recap.volume - before.volume) / before.volume
-                    Label("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% volume vs \(partial ? "same days last month" : "last month")",
-                          systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
-                        .font(.subheadline)
-                        .foregroundStyle(change >= 0 ? Theme.positiveText : Theme.ash)
+                GridRow {
+                    StatTile(title: "Volume", value: unit.formatTotal(recap.volume))
+                    StatTile(title: "Sets", value: "\(recap.sets)")
+                    StatTile(title: "Focus", value: recap.topGroup?.title ?? "–")
                 }
-                if !recap.topExercises.isEmpty {
-                    Divider()
-                    Text("Most trained").font(.subheadline.weight(.semibold))
-                    ForEach(recap.topExercises, id: \.id) { item in
-                        HStack(spacing: 10) {
-                            ExerciseThumbnail(info: catalog[item.id], size: 32)
-                            Text(catalog.name(item.id)).font(.subheadline)
-                            Spacer()
-                            Text("\(item.sets) sets").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                        }
+            }
+            if before.workouts > 0, before.volume > 0 {
+                let change = (recap.volume - before.volume) / before.volume
+                Label("\(change >= 0 ? "+" : "")\(Int((change * 100).rounded()))% volume vs \(partial ? "same days last month" : "last month")",
+                      systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
+                    .font(.subheadline)
+                    .foregroundStyle(change >= 0 ? Theme.positiveText : Theme.ash)
+            }
+            if !recap.topExercises.isEmpty {
+                Divider()
+                Text("Most trained").font(.subheadline.weight(.semibold))
+                ForEach(recap.topExercises, id: \.id) { item in
+                    HStack(spacing: 10) {
+                        ExerciseThumbnail(info: catalog[item.id], size: 32)
+                        Text(catalog.name(item.id)).font(.subheadline)
+                        Spacer()
+                        Text("\(item.sets) sets").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
             }
         }
     }
+}
+
+/// What the year recap shows, worked out once per data change.
+private struct YearData {
+    var recap: Recap
+    var perMonth: [(month: Date, count: Int)]
+    /// Heaviest weight in kg for each favourite exercise, where it has one. Formatting happens in the row.
+    var heaviest: [String: Double]
+}
+
+private struct YearKey: Hashable {
+    var year: Int
+    var revision: Int
+    var count: Int
+    var bodyweight: Double
 }
 
 /// A year at a glance: totals, workouts per month, favourite exercises and best lifts.
@@ -259,69 +313,33 @@ struct YearRecapView: View {
     private var allWorkouts: [Workout]
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage(BodyWeight.key) private var bodyweight = 0.0
+    @Environment(DataRevision.self) private var revision
+    @State private var data: YearData?
 
-    var body: some View {
+    private func compute() -> YearData {
         let calendar = Calendar.current
         let workouts = allWorkouts.filter { calendar.component(.year, from: $0.startedAt) == year }
-        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, history: allWorkouts)
         let perMonth = (1...12).map { m in
             (month: calendar.date(from: DateComponents(year: year, month: m, day: 1)) ?? .now,
              count: workouts.filter { calendar.component(.month, from: $0.startedAt) == m }.count)
         }
+        let recap = Recap(workouts, catalog: catalog, bodyweight: bodyweight, history: allWorkouts)
+        var heaviest: [String: Double] = [:]
+        for item in recap.topExercises {
+            let records = ExerciseRecords(sets: workouts.flatMap(\.exercises).filter { $0.exerciseID == item.id }.flatMap(\.sets),
+                                          tracking: catalog[item.id]?.tracking ?? .weightReps)
+            if let best = records.heaviest { heaviest[item.id] = best }
+        }
+        return YearData(recap: recap, perMonth: perMonth, heaviest: heaviest)
+    }
+
+    var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Card {
-                    Text(String(year)).font(.largeTitle.bold())
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-                        GridRow {
-                            StatTile(title: "Workouts", value: "\(recap.workouts)")
-                            StatTile(title: "Training days", value: "\(recap.activeDays)")
-                            StatTile(title: "PRs", value: "\(recap.records)", systemImage: "trophy")
-                        }
-                        GridRow {
-                            StatTile(title: "Volume", value: unit.formatTotal(recap.volume))
-                            StatTile(title: "Time", value: Durations.short(recap.duration))
-                            StatTile(title: "Sets", value: "\(recap.sets)")
-                        }
-                    }
-                }
-                Card {
-                    Text("Workouts per month").font(.headline)
-                    Chart(perMonth, id: \.month) { item in
-                        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Workouts", item.count))
-                            .foregroundStyle(Theme.accent.gradient)
-                            .cornerRadius(3)
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: .stride(by: .month)) { _ in
-                            AxisValueLabel(format: .dateTime.month(.narrow))
-                        }
-                    }
-                    .frame(height: 160)
-                }
-                if !recap.topExercises.isEmpty {
-                    Card {
-                        Text("Favourite exercises").font(.headline)
-                        ForEach(recap.topExercises, id: \.id) { item in
-                            let best = ExerciseRecords(sets: workouts.flatMap(\.exercises)
-                                .filter { $0.exerciseID == item.id }.flatMap(\.sets),
-                                                     tracking: catalog[item.id]?.tracking ?? .weightReps)
-                            HStack(spacing: 10) {
-                                ExerciseThumbnail(info: catalog[item.id], size: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(catalog.name(item.id)).font(.subheadline.weight(.semibold))
-                                    Text("\(item.sets) sets").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if let heaviest = best.heaviest {
-                                    VStack(alignment: .trailing, spacing: 2) {
-                                        Text(unit.format(heaviest)).font(.subheadline.monospacedDigit())
-                                        Text("heaviest").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if let data {
+                    content(data)
+                } else {
+                    Card { Text(String(year)).font(.largeTitle.bold()) }
                 }
             }
             .padding(16)
@@ -329,5 +347,66 @@ struct YearRecapView: View {
         .background(Theme.background)
         .navigationTitle("\(String(year)) Recap")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: YearKey(year: year, revision: revision.value, count: allWorkouts.count, bodyweight: bodyweight)) {
+            data = compute()
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ data: YearData) -> some View {
+        let recap = data.recap
+        let perMonth = data.perMonth
+        Group {
+            Card {
+                Text(String(year)).font(.largeTitle.bold())
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
+                    GridRow {
+                        StatTile(title: "Workouts", value: "\(recap.workouts)")
+                        StatTile(title: "Training days", value: "\(recap.activeDays)")
+                        StatTile(title: "PRs", value: "\(recap.records)", systemImage: "trophy")
+                    }
+                    GridRow {
+                        StatTile(title: "Volume", value: unit.formatTotal(recap.volume))
+                        StatTile(title: "Time", value: Durations.short(recap.duration))
+                        StatTile(title: "Sets", value: "\(recap.sets)")
+                    }
+                }
+            }
+            Card {
+                Text("Workouts per month").font(.headline)
+                Chart(perMonth, id: \.month) { item in
+                    BarMark(x: .value("Month", item.month, unit: .month), y: .value("Workouts", item.count))
+                        .foregroundStyle(Theme.accent.gradient)
+                        .cornerRadius(3)
+                }
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .month)) { _ in
+                        AxisValueLabel(format: .dateTime.month(.narrow))
+                    }
+                }
+                .frame(height: 160)
+            }
+            if !recap.topExercises.isEmpty {
+                Card {
+                    Text("Favourite exercises").font(.headline)
+                    ForEach(recap.topExercises, id: \.id) { item in
+                        HStack(spacing: 10) {
+                            ExerciseThumbnail(info: catalog[item.id], size: 40)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(catalog.name(item.id)).font(.subheadline.weight(.semibold))
+                                Text("\(item.sets) sets").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let heaviest = data.heaviest[item.id] {
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text(unit.format(heaviest)).font(.subheadline.monospacedDigit())
+                                    Text("heaviest").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

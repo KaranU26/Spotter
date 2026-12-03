@@ -135,7 +135,6 @@ struct PlateCalculatorView: View {
             }
             .onAppear { barKg = PlateMath.bar(for: unit) }
         }
-        .presentationDetents([.medium, .large])
     }
 
     static func grouped(_ plates: [Double]) -> [(plate: Double, count: Int)] {
@@ -261,7 +260,6 @@ struct WarmupView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     static func warmups(working: Double, bar: Double, unit: WeightUnit, usesBar: Bool) -> [(weight: Double, reps: Int)] {

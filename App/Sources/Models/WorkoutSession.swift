@@ -298,3 +298,18 @@ extension Date {
         min(now, self)...self
     }
 }
+
+/// How far through a rest the bar and ring are. Pure, so it can be tested.
+enum RestProgress {
+    /// Fraction of the rest left at `date`, clamped to 0...1. `total` <= 0 counts as 1 second.
+    static func fraction(end: Date, total: TimeInterval, at date: Date) -> Double {
+        let span = total > 0 ? total : 1
+        return min(max(end.timeIntervalSince(date) / span, 0), 1)
+    }
+
+    /// The tick dates line up with whole seconds before `end`, so the bar moves when the countdown text changes.
+    static func tickStart(end: Date, now: Date) -> Date {
+        guard end > now else { return now }
+        return end.addingTimeInterval(-ceil(end.timeIntervalSince(now)))
+    }
+}

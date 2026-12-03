@@ -28,7 +28,7 @@ struct ActiveWorkoutView: View {
         @Bindable var workout = workout
         return WorkoutLogList(editor: editor, onToggle: { set, entry, previous in
             session.toggle(set, in: entry, previous: previous)
-        }) {
+        }, parentCovers: showFinish) {
             Section {
                 VStack(alignment: .leading, spacing: 18) {
                     TextField("Workout name", text: $workout.name)

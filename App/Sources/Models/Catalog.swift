@@ -142,7 +142,7 @@ final class ExerciseCatalog {
     private(set) var archived: [ExerciseInfo] = []
     private(set) var builtIn: [ExerciseInfo] = []
     private var byID: [String: ExerciseInfo] = [:]
-    private var animations: [String: StickAnimation] = [:]
+    @ObservationIgnored private var animations: [String: StickAnimation] = [:]
     private let folder: URL?
 
     init(bundle: Bundle = .main) {

@@ -138,7 +138,7 @@ enum Stats {
         return improved
     }
 
-    struct Week: Identifiable {
+    struct Week: Identifiable, Equatable {
         let start: Date
         var volume: Double = 0
         var workouts: Int = 0
@@ -147,9 +147,8 @@ enum Stats {
     }
 
     /// The last `count` calendar weeks, oldest first, including empty ones.
-    static func weeks(_ workouts: [Workout], count: Int = 12, now: Date = .now,
+    static func weeks(_ workouts: [Workout], count: Int = 12, now: Date = .now, calendar: Calendar = .current,
                       volume: (Workout) -> Double = { _ in 0 }) -> [Week] {
-        let calendar = Calendar.current
         guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return [] }
         var weeks = (0..<count).reversed().compactMap { offset in
             calendar.date(byAdding: .weekOfYear, value: -offset, to: thisWeek).map { Week(start: $0) }
@@ -162,6 +161,17 @@ enum Stats {
             weeks[i].duration += workout.duration
         }
         return weeks
+    }
+
+    /// Finished workouts, optionally only those started on or after `since`. A count query; no workouts are loaded.
+    static func finishedCount(since: Date? = nil, in context: ModelContext) -> Int {
+        let descriptor: FetchDescriptor<Workout>
+        if let since {
+            descriptor = FetchDescriptor(predicate: #Predicate<Workout> { $0.endedAt != nil && $0.startedAt >= since })
+        } else {
+            descriptor = FetchDescriptor(predicate: #Predicate<Workout> { $0.endedAt != nil })
+        }
+        return (try? context.fetchCount(descriptor)) ?? 0
     }
 
     /// "2 workouts and 1 routine", for the archive menu and the locked "Logged as" footer. Empty when unused.
@@ -246,5 +256,35 @@ enum Stats {
             }
         }
         return MuscleGroup.allCases.map { ($0, counts[$0] ?? 0) }
+    }
+}
+
+/// Everything the Profile screen shows, worked out in one pass over the finished workouts.
+struct ProfileSummary: Equatable {
+    var weeks: [Stats.Week]
+    var streak: Int
+    /// Already `max(longest, streak)`.
+    var longestStreak: Int
+    var workoutCount: Int
+    /// Kilograms.
+    var totalVolume: Double
+    var totalDuration: TimeInterval
+
+    @MainActor
+    init(_ workouts: [Workout], catalog: ExerciseCatalog, bodyweight: Double, now: Date = .now, calendar: Calendar = .current) {
+        // Each workout's volume is worked out once and used for both the chart and the total.
+        var volumes: [PersistentIdentifier: Double] = [:]
+        var total = 0.0
+        for workout in workouts {
+            let volume = workout.volume(catalog, bodyweight: bodyweight)
+            volumes[workout.persistentModelID] = volume
+            total += volume
+        }
+        weeks = Stats.weeks(workouts, now: now, calendar: calendar) { volumes[$0.persistentModelID] ?? 0 }
+        streak = Stats.streak(workouts, now: now, calendar: calendar)
+        longestStreak = max(Stats.longestStreak(workouts, calendar: calendar), streak)
+        workoutCount = workouts.count
+        totalVolume = total
+        totalDuration = workouts.reduce(0) { $0 + $1.duration }
     }
 }

@@ -217,7 +217,7 @@ struct ExerciseDetailView: View {
     }
 
     private var animationCard: some View {
-        ExerciseAnimationView(info: info, speed: speed)
+        ExerciseAnimationView(info: info, speed: speed, active: !fullScreen && editingCustom == nil)
             .frame(height: 360)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous).strokeBorder(Theme.rule.opacity(0.6)))

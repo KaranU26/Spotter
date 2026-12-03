@@ -185,18 +185,21 @@ struct MeasurementsView: View {
     /// falling back to now. Reading EXIF needs no photo library permission.
     private func importPhotos(_ items: [PhotosPickerItem]) async {
         for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self),
-                  let image = UIImage(data: data) else { continue }
-            let jpeg = Self.downscaled(image, maxSide: 1600).jpegData(compressionQuality: 0.82) ?? data
-            context.insert(ProgressPhoto(date: Self.captureDate(data) ?? .now, imageData: jpeg))
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            // Decoding, resizing and encoding a full-size photo stays off the main thread.
+            let (jpeg, taken) = await Task.detached(priority: .userInitiated) {
+                (PhotoProcessing.prepare(data), Self.captureDate(data))
+            }.value
+            guard let jpeg else { continue }
+            context.insert(ProgressPhoto(date: taken ?? .now, imageData: jpeg))
         }
         context.saveOrLog()
         pickedPhotos = []
     }
 
-    static func captureDate(_ data: Data) -> Date? {
+    nonisolated static func captureDate(_ data: Data) -> Date? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let props = CGImageSourceCopyPropertiesAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), nil) as? [CFString: Any],
               let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
               let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String
         else { return nil }
@@ -205,16 +208,6 @@ struct MeasurementsView: View {
         formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
         guard let date = formatter.date(from: text), date <= .now else { return nil }
         return date
-    }
-
-    static func downscaled(_ image: UIImage, maxSide: CGFloat) -> UIImage {
-        let longest = max(image.size.width, image.size.height)
-        guard longest > maxSide else { return image }
-        let scale = maxSide / longest
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
     }
 }
 
@@ -404,6 +397,40 @@ struct PhotoThumbnail: View {
     }
 }
 
+/// A progress photo decoded off the main thread at no more than `maxPixels` on its long side.
+struct AsyncPhotoImage: View {
+    let photo: ProgressPhoto
+    let maxPixels: Int
+    private enum Phase { case loading, loaded(UIImage), failed }
+    @State private var phase: Phase = .loading
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                ProgressView()
+            case .loaded(let image):
+                Image(uiImage: image).resizable().scaledToFit()
+            case .failed:
+                VStack(spacing: 8) {
+                    Image(systemName: "photo").font(.title)
+                    Text("Photo unavailable").font(.subheadline)
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .task(id: photo.persistentModelID) {
+            phase = .loading
+            let data = photo.imageData
+            let pixels = maxPixels
+            let image = await Task.detached(priority: .userInitiated) { PhotoProcessing.decoded(data, maxPixels: pixels) }.value
+            guard !Task.isCancelled else { return }
+            phase = image.map { .loaded($0) } ?? .failed
+        }
+    }
+}
+
 struct PhotoViewer: View {
     let photos: [ProgressPhoto]
     @State var selection: ProgressPhoto
@@ -416,12 +443,8 @@ struct PhotoViewer: View {
         NavigationStack {
             TabView(selection: $selection) {
                 ForEach(photos) { photo in
-                    Group {
-                        if let image = UIImage(data: photo.imageData) {
-                            Image(uiImage: image).resizable().scaledToFit()
-                        }
-                    }
-                    .tag(photo)
+                    AsyncPhotoImage(photo: photo, maxPixels: 2048)
+                        .tag(photo)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -457,9 +480,7 @@ struct PhotoCompareView: View {
             HStack(spacing: 4) {
                 ForEach([before, after]) { photo in
                     VStack(spacing: 8) {
-                        if let image = UIImage(data: photo.imageData) {
-                            Image(uiImage: image).resizable().scaledToFit()
-                        }
+                        AsyncPhotoImage(photo: photo, maxPixels: 1200)
                         Text(photo.date.formatted(date: .abbreviated, time: .omitted))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)

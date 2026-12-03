@@ -31,6 +31,7 @@ struct LiftApp: App {
 
     init() {
         Appearance.apply()
+        DataRevision.shared.start()
     }
 
     var body: some Scene {
@@ -38,6 +39,7 @@ struct LiftApp: App {
             RootView()
                 .environment(catalog)
                 .environment(session)
+                .environment(DataRevision.shared)
                 .tint(Theme.chalk)
                 .preferredColorScheme(appearance.scheme)
         }
