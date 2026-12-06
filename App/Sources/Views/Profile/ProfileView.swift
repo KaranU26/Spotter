@@ -3,6 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct ProfileView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
@@ -48,7 +49,7 @@ struct ProfileView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if lit {
                     Image(systemName: "flame.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.signal)
-                        .symbolEffect(.bounce, value: weeks)
+                        .symbolEffect(.bounce, value: reduceMotion ? 0 : weeks)
                         .accessibilityHidden(true)
                 }
                 Text("\(weeks)").font(.number(34, .heavy)).foregroundStyle(Theme.chalk).contentTransition(.numericText())
@@ -198,7 +199,7 @@ struct SettingsView: View {
     @AppStorage("rpeEnabled") private var rpeEnabled = false
     @AppStorage(PlateMath.barKey) private var barWeight = PlateMath.defaultBar
     @AppStorage(HealthSync.enabledKey) private var healthEnabled = false
-    @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = .light
+    @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = AppearanceMode.defaultValue
     @AppStorage(Haptics.enabledKey) private var hapticsEnabled = true
 
     var body: some View {

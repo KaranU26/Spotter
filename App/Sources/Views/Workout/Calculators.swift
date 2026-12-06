@@ -119,7 +119,7 @@ struct PlateCalculatorView: View {
                         Label("\(WeightUnit.format(load.remainder)) \(unit.rawValue) short of the target with standard plates. Loaded: \(WeightUnit.format(total - load.remainder)) \(unit.rawValue).",
                               systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.signalText)
                     }
                 }
             }
@@ -233,7 +233,7 @@ struct WarmupView: View {
                     }
                     ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
                         HStack {
-                            Text("W").font(.subheadline.bold()).foregroundStyle(Theme.gold).frame(width: 24)
+                            Text("W").font(.subheadline.bold()).foregroundStyle(Theme.signalText).frame(width: 24)
                             Text("\(WeightUnit.format(set.weight)) \(unit.rawValue)").monospacedDigit()
                             Spacer()
                             Text("× \(set.reps)").monospacedDigit().foregroundStyle(.secondary)

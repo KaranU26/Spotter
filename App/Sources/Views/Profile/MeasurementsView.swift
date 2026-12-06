@@ -439,10 +439,17 @@ struct PhotoViewer: View {
     @Environment(\.modelContext) private var context
     @Environment(\.overlay) private var overlay
 
+    /// Photos still in the store: a deleted model can be read while the sheet is dismissing.
+    private var livePhotos: [ProgressPhoto] { photos.filter { !$0.isDeleted && $0.modelContext != nil } }
+
+    private var title: String {
+        selection.isDeleted || selection.modelContext == nil ? "" : selection.date.formatted(date: .abbreviated, time: .omitted)
+    }
+
     var body: some View {
         NavigationStack {
             TabView(selection: $selection) {
-                ForEach(photos) { photo in
+                ForEach(livePhotos) { photo in
                     AsyncPhotoImage(photo: photo, maxPixels: 2048)
                         .tag(photo)
                 }
@@ -450,8 +457,9 @@ struct PhotoViewer: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .background(Color.black)
             .inkList()
-            .navigationTitle(selection.date.formatted(date: .abbreviated, time: .omitted))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .destructiveAction) {
@@ -466,6 +474,8 @@ struct PhotoViewer: View {
                 }
             }
         }
+        // The page behind the photo is black, so the bars and captions are always the dark variants.
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -492,10 +502,12 @@ struct PhotoCompareView: View {
             .inkList()
             .navigationTitle(Self.span(before.date, after.date))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .environment(\.colorScheme, .dark)
     }
 
     static func span(_ a: Date, _ b: Date) -> String {

@@ -126,9 +126,11 @@ final class WorkoutEditor {
         let rpe: Double?
         let completed: Bool
         let completedAt: Date?
+        let uuid: UUID?
 
         init(_ set: WorkoutSet, index: Int) {
             self.index = index
+            uuid = set.uuid
             kind = set.kind
             weight = set.weight
             reps = set.reps
@@ -143,6 +145,7 @@ final class WorkoutEditor {
             let set = WorkoutSet(order: order, kind: kind, weight: weight, reps: reps, seconds: seconds, distance: distance, rpe: rpe)
             set.completed = completed
             set.completedAt = completedAt
+            set.uuid = uuid ?? UUID()
             return set
         }
     }

@@ -37,6 +37,21 @@ public final class StickMTKView: MTKView {
     /// Seconds into the loop.
     public private(set) var playhead: Double = 0
 
+    /// Jumps the loop to `seconds` (wrapped into the loop) and redraws. Use it to show a paused animation at a still pose.
+    public func seek(to seconds: Double) {
+        playhead = Self.wrapped(seconds, duration: animation?.duration ?? 0)
+        updateRendering()
+    }
+
+    /// `seconds` folded into `0..<duration`: 0 when there is no loop, otherwise the non-negative remainder.
+    nonisolated static func wrapped(_ seconds: Double, duration: Float) -> Double {
+        guard duration > 0 else { return 0 }
+        let length = Double(duration)
+        let remainder = seconds.truncatingRemainder(dividingBy: length)
+        let positive = remainder < 0 ? remainder + length : remainder
+        return positive >= length ? 0 : positive
+    }
+
     private let renderer: StickRenderer?
     private var lastInteraction: CFTimeInterval = 0
     private var lastFrame: CFTimeInterval = CACurrentMediaTime()
@@ -301,6 +316,8 @@ public struct StickView {
     public var backdrop: Backdrop = .stage
     public var highlight: MuscleHighlight = .none
     public var isActive: Bool = true
+    /// Seconds into the loop the view starts at. Applied once, when the view is made.
+    public var startTime: Double = 0
 
     public init(scene: StickScene, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5, idleSpin: Float = 0.35,
                 isActive: Bool = true) {
@@ -316,8 +333,9 @@ public struct StickView {
     /// `name` identifies the exercise; changing it re-aims the camera.
     public init(animation: StickAnimation, name: String, camera: OrbitCamera? = nil, outlinePoints: Float = 1.5,
                 idleSpin: Float = 0.35, playbackSpeed: Float = 1, backdrop: Backdrop = .stage,
-                highlight: MuscleHighlight = .none, isActive: Bool = true) {
+                highlight: MuscleHighlight = .none, isActive: Bool = true, startTime: Double = 0) {
         self.isActive = isActive
+        self.startTime = startTime
         self.backdrop = backdrop
         self.highlight = highlight
         self.scene = StickScene(name: name, shapes: [], focus: animation.focus)
@@ -334,6 +352,7 @@ public struct StickView {
         view.homeCamera = camera
         #endif
         update(view)
+        view.seek(to: startTime)
         return view
     }
 

@@ -158,6 +158,15 @@ struct WorkoutDetailView: View {
     }
 
     var body: some View {
+        // A deleted workout can still be on screen while the view dismisses; reading it then traps.
+        if workout.isDeleted || workout.modelContext == nil {
+            Theme.ink.ignoresSafeArea()
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -250,9 +259,11 @@ struct WorkoutDetailView: View {
         overlay.confirm("Delete this workout?", message: "Its sets and records go too, and it's removed from Apple Health. This can't be undone.",
                         confirm: "Delete workout", destructive: true) {
             let healthID = workout.healthID
+            let syncIdentifier = workout.uuid.map(HealthSync.syncIdentifier(for:))
+            let key = workout.persistentModelID
             context.delete(workout)
             context.saveOrLog()
-            Task { await HealthSync.shared.delete(healthID: healthID) }
+            Task { await HealthSync.shared.deleteWorkout(key: key, healthID: healthID, syncIdentifier: syncIdentifier) }
             dismiss()
             overlay.toast("Workout deleted", icon: "trash")
         }

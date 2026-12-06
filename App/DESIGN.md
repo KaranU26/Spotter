@@ -58,13 +58,13 @@ Pull                     (▶)     (rest: ◔ 1:24  −15 +15 Skip)
 - One orchestrated moment: finishing a workout. Totals count up and records reveal one after another.
 - With Reduce Motion on, everything becomes a plain crossfade.
 
-## Studio theme (pass 3, default)
+## Studio theme (pass 3)
 
 Inspired by a light fitness-app concept the user shared: white pages, pale grey cards, near-black hero
 cards and primary pills, outlined chips, a black date pill, capsule bar charts, and one orange-red accent.
 
-- Every token in `Theme` has a light and a dark value; Settings › Look › Appearance chooses Light (the
-  default), Dark, or Auto. A panel can force dark with `.environment(\.colorScheme, .dark)` (the weekly
+- Every token in `Theme` has a light and a dark value; Settings › Look › Appearance chooses Light, Dark, or Auto
+  (the default, which follows the system). A panel can force dark with `.environment(\.colorScheme, .dark)` (the weekly
   progress card does).
 - Light tokens: page `#FFFFFF`, card `#F3F3F4`, field `#E6E6E9`, text and buttons `#111113`, secondary
   `#86868C`, accent `#EE4B14`, hero card `#1E1E20`.

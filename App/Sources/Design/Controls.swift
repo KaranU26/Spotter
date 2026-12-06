@@ -30,9 +30,13 @@ struct SegmentedTabs<Value: Hashable>: View {
                                 Capsule().fill(Theme.chalk).matchedGeometryEffect(id: "pill", in: pill)
                             }
                         }
-                        .contentShape(Capsule())
+                        // Compact pills are 30 pt tall but tappable over 44: pad the label out, then give the
+                        // padding back to the layout so the control's look and size don't change.
+                        .padding(.vertical, compact ? 7 : 0)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.vertical, compact ? -7 : 0)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -72,6 +76,7 @@ extension ToggleStyle where Self == LiftToggleStyle {
 
 /// Search field that lives in the page, not the navigation bar.
 struct SearchField: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let prompt: String
     @Binding var text: String
     @FocusState private var focused: Bool
@@ -100,7 +105,7 @@ struct SearchField: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
-                .transition(.scale.combined(with: .opacity))
+                .transition(Motion.transition(.scale.combined(with: .opacity), reduceMotion: reduceMotion))
             }
         }
         .padding(.horizontal, 14)
@@ -223,6 +228,7 @@ struct StepperControl: View {
 
 /// Picks a day on a month grid, and optionally a time, in the app's own style.
 struct DateSheet: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let initial: Date
     var includesTime = false
@@ -294,7 +300,7 @@ struct DateSheet: View {
     private func monthButton(_ icon: String, by months: Int) -> some View {
         Button {
             Haptics.select()
-            withAnimation(Motion.snappy) { month = calendar.date(byAdding: .month, value: months, to: month) ?? month }
+            withAnimation(Motion.response(reduceMotion)) { month = calendar.date(byAdding: .month, value: months, to: month) ?? month }
         } label: {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .bold))

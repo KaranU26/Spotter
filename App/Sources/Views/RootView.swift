@@ -93,6 +93,7 @@ enum Routines {
 
 /// Collapsed workout in progress, shown above the tab bar. Tap to reopen.
 struct ActiveWorkoutBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(WorkoutSession.self) private var session
 
     var body: some View {
@@ -121,13 +122,13 @@ struct ActiveWorkoutBar: View {
                     }
                     .font(.system(size: TypeScale.size(14), weight: .bold))
                     .foregroundStyle(Theme.signalText)
-                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.9)), reduceMotion: reduceMotion))
                 }
                 Image(systemName: "chevron.up")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.ash)
             }
-            .animation(Motion.snappy, value: session.restEnd == nil)
+            .animation(Motion.response(reduceMotion), value: session.restEnd == nil)
             .padding(.horizontal, 16)
             .contentShape(Rectangle())
         }

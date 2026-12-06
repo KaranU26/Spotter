@@ -9,6 +9,7 @@ struct MusclesWorkedCard: View {
     let info: ExerciseInfo
 
     @State private var focused: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var main: [String] { [info.muscle].filter { MuscleMapData.mapped.contains($0) } }
     private var helpers: [String] { info.secondary.filter { MuscleMapData.mapped.contains($0) && $0 != info.muscle } }
@@ -37,7 +38,7 @@ struct MusclesWorkedCard: View {
                             .font(.system(size: TypeScale.size(15)))
                             .foregroundStyle(Theme.chalk.opacity(0.85))
                             .fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .transition(Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
                             .id(focused)
                     } else {
                         Text("Tap a muscle to see what it does here.")
@@ -45,7 +46,7 @@ struct MusclesWorkedCard: View {
                             .foregroundStyle(Theme.ash)
                     }
                 }
-                .animation(Motion.snappy, value: focused)
+                .animation(Motion.response(reduceMotion), value: focused)
             }
             .cardSurface()
         }

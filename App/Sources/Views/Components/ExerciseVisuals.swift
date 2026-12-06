@@ -117,8 +117,7 @@ struct Stage<Content: View>: View {
         VStack(alignment: .leading, spacing: -26) {
             Group {
                 if let info {
-                    ExerciseAnimationView(info: info, outline: 1.5)
-                        .allowsHitTesting(interactive)
+                    ExerciseAnimationView(info: info, outline: 1.5, interactive: interactive, controlAlignment: .topTrailing)
                 } else {
                     LinearGradient(colors: [Theme.stageTop, Theme.stageFloor], startPoint: .top, endPoint: .bottom)
                 }
@@ -136,7 +135,13 @@ struct Stage<Content: View>: View {
     }
 }
 
-/// Live, rotatable 3D animation of an exercise.
+enum DemoPlayback {
+    /// The user's choice if they made one, otherwise play unless Reduce Motion is on.
+    static func isPlaying(choice: Bool?, reduceMotion: Bool) -> Bool { choice ?? !reduceMotion }
+}
+
+/// Live, rotatable 3D animation of an exercise, with a play/pause button. With Reduce Motion on it starts paused on
+/// the exercise's still pose. The play/pause choice applies to this view only.
 struct ExerciseAnimationView: View {
     let info: ExerciseInfo
     var outline: Float = 1.6
@@ -145,23 +150,29 @@ struct ExerciseAnimationView: View {
     var spin = true
     /// False while something opaque (a sheet or full-screen cover) covers this view, so it stops drawing.
     var active = true
+    /// Drag to rotate. Off makes the figure ignore touches (the play/pause button still works).
+    var interactive = true
+    var showsPlaybackControl = true
+    var controlAlignment: Alignment = .bottomTrailing
+    /// Lets the figure (not the button) run under the safe area.
+    var extendsUnderSafeArea = false
+    /// Hides the figure from VoiceOver, leaving the play/pause button reachable.
+    var figureAccessibilityHidden = false
 
     @Environment(ExerciseCatalog.self) private var catalog
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    /// False once scrolled out of a scroll view, so the 3D view stops drawing. Stays true outside scroll views.
-    @State private var onScreen = true
 
     /// One full turn every 40 seconds, so every angle of the lift comes round slowly.
     static let spin: Float = 2 * .pi / 40
 
     var body: some View {
         if let animation = catalog.animation(for: info) {
-            StickView(animation: animation, name: info.id, camera: animation.camera(yaw: info.cameraYaw, pitch: info.cameraPitch),
-                      outlinePoints: outline, idleSpin: reduceMotion || !spin ? 0 : Self.spin, playbackSpeed: speed, backdrop: .forScheme(scheme),
-                      highlight: .none, isActive: active && onScreen && scenePhase == .active)
-                .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
+            // The play/pause state lives in `DemoFigure`, keyed by the exercise, so a different exercise (or one with
+            // no animation in between) always starts from its own still pose and default playback.
+            DemoFigure(info: info, animation: animation, outline: outline, speed: speed, spin: spin, active: active,
+                       interactive: interactive, showsPlaybackControl: showsPlaybackControl,
+                       controlAlignment: controlAlignment, extendsUnderSafeArea: extendsUnderSafeArea,
+                       figureAccessibilityHidden: figureAccessibilityHidden)
+                .id(info.id)
         } else {
             ZStack {
                 LinearGradient(colors: [Theme.stageTop, Theme.stageFloor], startPoint: .top, endPoint: .bottom)
@@ -169,5 +180,64 @@ struct ExerciseAnimationView: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+/// The figure and its play/pause button; owns the user's choice for one exercise.
+private struct DemoFigure: View {
+    let info: ExerciseInfo
+    let animation: StickAnimation
+    let outline: Float
+    let speed: Float
+    let spin: Bool
+    let active: Bool
+    let interactive: Bool
+    let showsPlaybackControl: Bool
+    let controlAlignment: Alignment
+    let extendsUnderSafeArea: Bool
+    let figureAccessibilityHidden: Bool
+
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    /// False once scrolled out of a scroll view, so the 3D view stops drawing. Stays true outside scroll views.
+    @State private var onScreen = true
+    /// The user's play/pause choice; nil until they make one.
+    @State private var choice: Bool?
+
+    var body: some View {
+        let playing = DemoPlayback.isPlaying(choice: choice, reduceMotion: reduceMotion)
+        ZStack(alignment: controlAlignment) {
+            StickView(animation: animation, name: info.id, camera: animation.camera(yaw: info.cameraYaw, pitch: info.cameraPitch),
+                      outlinePoints: outline, idleSpin: playing && spin && !reduceMotion ? ExerciseAnimationView.spin : 0,
+                      playbackSpeed: playing ? speed : 0, backdrop: .forScheme(scheme),
+                      highlight: .none, isActive: active && onScreen && scenePhase == .active,
+                      startTime: Double(info.thumbnail))
+                .ignoresSafeArea(edges: extendsUnderSafeArea ? .all : [])
+                .allowsHitTesting(interactive)
+                .accessibilityHidden(figureAccessibilityHidden)
+                .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
+            if showsPlaybackControl {
+                playbackButton(playing: playing).padding(10)
+            }
+        }
+    }
+
+    private func playbackButton(playing: Bool) -> some View {
+        Button {
+            Haptics.select()
+            choice = !playing
+        } label: {
+            Image(systemName: playing ? "pause.fill" : "play.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.chalk)
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                // Drawn 34 pt; the tappable area around it is 44 pt.
+                .frame(width: 34, height: 34)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .minimumHitTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playing ? "Pause demo" : "Play demo")
     }
 }

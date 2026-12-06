@@ -62,8 +62,8 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         .listSectionSpacing(16)
         .inkList()
         .onChange(of: keypad?.active?.scrollID) { _, id in
-            // Row ids are PersistentIdentifiers; scrollTo matches on the concrete type, not AnyHashable.
-            guard let row = id?.base as? PersistentIdentifier else { return }
+            // Row ids are `WorkoutSet.rowID` (AnyHashable), the same type `ForEach` is keyed by, so scrollTo matches.
+            guard let row = id else { return }
             // Wait for the keypad's inset to reach the list, then lift the row into the space above it.
             Task {
                 try? await Task.sleep(for: .milliseconds(80))
@@ -227,7 +227,7 @@ struct ExerciseLogSection: View {
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.field + 4, style: .continuous))
                     .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
                     .listRowBackground(Theme.iron)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                    .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)), reduceMotion: reduceMotion))
             }
 
             TextField("Notes", text: $entry.notes, axis: .vertical)
@@ -263,7 +263,7 @@ struct ExerciseLogSection: View {
             SetHeaderRow(tracking: tracking, unit: unit, showRPE: rpeEnabled)
 
             let sets = entry.orderedSets
-            ForEach(Array(sets.enumerated()), id: \.element.persistentModelID) { index, set in
+            ForEach(Array(sets.enumerated()), id: \.element.rowID) { index, set in
                 let prev = Self.matchingPrevious(for: index, in: sets, previous: previous)
                 let setNumber = number(of: set, in: sets)
                 let slot = KeypadSlot(exerciseOrder: entry.order, setIndex: index,
@@ -271,11 +271,11 @@ struct ExerciseLogSection: View {
                                       equipment: info?.equipment,
                                       complete: { toggle(set, Self.currentPrevious(for: set, in: entry, previous: previous), tracking: tracking) },
                                       isCompleted: { set.completed },
-                                      previousKey: prev.map { "\($0.persistentModelID)" } ?? "none",
+                                      previousKey: prev.map { "\($0.rowID)" } ?? "none",
                                       currentPrevious: { Self.currentPrevious(for: set, in: entry, previous: previous) })
                 SetRow(set: set, number: setNumber, tracking: tracking, previous: prev, showRPE: rpeEnabled, slot: slot,
                        isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best),
-                       restEnd: editor.isLive && session.restAfterSet == set.persistentModelID ? session.restEnd : nil) {
+                       restEnd: editor.isLive && session.restAfterSet == set.rowID ? session.restEnd : nil) {
                     dismissKeyboard()
                     toggle(set, Self.currentPrevious(for: set, in: entry, previous: previous), tracking: tracking)
                 }
@@ -674,7 +674,7 @@ struct SetRow: View {
                             .padding(.horizontal, 9)
                             .frame(minHeight: 24)
                             .background(Theme.signal, in: Capsule())
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            .transition(Motion.transition(.scale(scale: 0.6).combined(with: .opacity), reduceMotion: reduceMotion))
                     } else {
                         Text(previous.map { SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
                             .font(.system(size: TypeScale.size(14)).monospacedDigit())
@@ -684,7 +684,7 @@ struct SetRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
+                .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(previousLabel)
@@ -782,6 +782,9 @@ struct InlineRestBar: View {
                     }
                 }
                 .frame(minHeight: 32)
+                // The bar stays 32 pt tall; the tappable area is 44.
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
             }
         }
         .buttonStyle(.pressable)

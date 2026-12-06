@@ -20,7 +20,7 @@ final class WorkoutSession {
     private(set) var restEnd: Date?
     private(set) var restTotal: TimeInterval = 0
     /// The set whose tick started the current rest; the logger shows the countdown under it.
-    private(set) var restAfterSet: PersistentIdentifier?
+    private(set) var restAfterSet: AnyHashable?
     private var restTask: Task<Void, Never>?
     /// Exercise of the most recently ticked set, shown on the Lock Screen.
     private var currentExercise = ""
@@ -33,6 +33,10 @@ final class WorkoutSession {
         UNUserNotificationCenter.current().delegate = RestNotificationDelegate.shared
         self.context = context
         self.catalog = catalog
+        activity.current = { [weak self] in
+            guard let self, let workout = self.workout else { return nil }
+            return (workout.uuid, self.activityState)
+        }
         let open = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil }, sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         if let workout = try? context.fetch(open).first {
             attach(workout)
@@ -116,7 +120,7 @@ final class WorkoutSession {
         guard completed else { return }
         currentExercise = nextExercise(after: entry).map { catalog.name($0.exerciseID) } ?? ""
         if entry.restSeconds > 0, editor.isLastInSuperset(entry) {
-            restAfterSet = set.persistentModelID
+            restAfterSet = set.rowID
             startRest(seconds: entry.restSeconds)
         } else {
             updateActivity()
@@ -170,6 +174,9 @@ final class WorkoutSession {
         updateActivity()
     }
 
+    /// The rest task can wake long after the rest ended (app suspended). Only alert when it's on time.
+    nonisolated static func shouldAlertRestOver(end: Date, now: Date) -> Bool { now.timeIntervalSince(end) < 2 }
+
     private func scheduleRestEnd(_ end: Date) {
         restTask?.cancel()
         restEnd = end
@@ -186,9 +193,11 @@ final class WorkoutSession {
         restTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
             guard !Task.isCancelled, let self else { return }
-            Haptics.restOver()
-            // The haptic alone misses anyone not holding the phone; VoiceOver users hear it.
-            UIAccessibility.post(notification: .announcement, argument: "Rest over. Time for your next set.")
+            if Self.shouldAlertRestOver(end: end, now: .now) {
+                Haptics.restOver()
+                // The haptic alone misses anyone not holding the phone; VoiceOver users hear it.
+                UIAccessibility.post(notification: .announcement, argument: "Rest over. Time for your next set.")
+            }
             self.restEnd = nil
             self.updateActivity()
         }

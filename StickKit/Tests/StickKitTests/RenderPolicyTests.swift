@@ -35,3 +35,17 @@ struct RenderPolicyTests {
         #expect(a == b)
     }
 }
+
+@Suite("Playhead wrapping")
+struct PlayheadWrappingTests {
+    @Test func wrappedFoldsIntoTheLoop() {
+        #expect(StickMTKView.wrapped(0, duration: 2) == 0)
+        #expect(StickMTKView.wrapped(1.25, duration: 2) == 1.25)
+        #expect(StickMTKView.wrapped(2, duration: 2) == 0)
+        #expect(StickMTKView.wrapped(5.5, duration: 2) == 1.5)
+        #expect(StickMTKView.wrapped(-0.5, duration: 2) == 1.5)
+        #expect(StickMTKView.wrapped(-2, duration: 2) == 0)
+        #expect(StickMTKView.wrapped(3, duration: 0) == 0)
+        #expect(StickMTKView.wrapped(3, duration: -1) == 0)
+    }
+}

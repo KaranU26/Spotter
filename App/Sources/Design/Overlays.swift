@@ -340,6 +340,7 @@ struct MenuItem: Identifiable {
 
 /// Grouped rows of actions. Submenus slide in within the same card.
 struct ActionMenu: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String?
     let subtitle: String?
     let sections: [[MenuItem]]
@@ -362,6 +363,7 @@ struct ActionMenu: View {
                             .foregroundStyle(Theme.chalk)
                             .frame(width: 34, height: 34)
                             .background(Theme.steel, in: Circle())
+                            .minimumHitTarget()
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Back")
@@ -392,8 +394,9 @@ struct ActionMenu: View {
                 .padding(.bottom, 12)
             }
             .id(stack.count)
-            .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+            .transition(reduceMotion ? .opacity
+                        : .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                                      removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
         }
         .clipped()
     }

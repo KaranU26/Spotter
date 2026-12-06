@@ -37,6 +37,9 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     var activeSince: Date?
     /// Start of the week of the most recent finished workout. Lets the widget drop the streak once a week is missed.
     var lastTrainedWeekStart: Date?
+    /// The week this snapshot's `week` and totals belong to, as wall-clock components in the writer's calendar.
+    /// Optional so snapshot files written by older builds still decode.
+    var weekKey: String?
 
     static let appGroup = "group.com.example.lift"
 
@@ -59,6 +62,13 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
         try? encoder.encode(self).write(to: url, options: .atomic)
     }
 
+    /// "2026-W49": the week-of-year components of `date` in `calendar`. Compared as text, so a reader in another time
+    /// zone sees the same wall-clock week the writer did.
+    nonisolated static func weekKey(for date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+        return "\(parts.yearForWeekOfYear ?? 0)-W\(parts.weekOfYear ?? 0)"
+    }
+
     /// Volume in the user's unit, rounded, e.g. "12.4k kg".
     var volumeText: String {
         let value = unit == "lb" ? volumeThisWeek * 2.2046226218 : volumeThisWeek
@@ -74,7 +84,8 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
             Day(date: calendar.date(byAdding: .day, value: i, to: start) ?? start, trained: false)
         }
         return WidgetSnapshot(generated: now, streak: 0, workoutsThisWeek: 0, volumeThisWeek: 0, unit: unit, week: week,
-                              last: nil, upNext: nil, activeWorkoutName: nil, activeSince: nil)
+                              last: nil, upNext: nil, activeWorkoutName: nil, activeSince: nil,
+                              weekKey: weekKey(for: now, calendar: calendar))
     }
 
     /// Same definition as `Stats.weekStart`, which this file can't use because the widget extension compiles it too.
@@ -85,10 +96,25 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     /// If the week has changed since the app last wrote this, start a fresh week. The streak survives only when the
     /// last workout (`last.date`, its start time, else the stored week marker) is in the reader's previous week or later; otherwise a week
     /// has been missed and it resets.
+    ///
+    /// A snapshot with a `weekKey` is compared by wall-clock week instead of by its stored dates, so flying to another
+    /// time zone mid-week keeps the totals; the week's days are then rebuilt as the reader's local days.
     nonisolated func rolledOver(to now: Date, calendar: Calendar = .current) -> WidgetSnapshot {
-        guard let first = week.first?.date, !calendar.isDate(first, equalTo: now, toGranularity: .weekOfYear),
-              let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return self }
+        let key = Self.weekKey(for: now, calendar: calendar)
+        guard let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return self }
+        if weekKey == key {
+            var copy = self
+            copy.week = (0..<7).compactMap { i in
+                calendar.date(byAdding: .day, value: i, to: start)
+                    .map { Day(date: $0, trained: i < week.count ? week[i].trained : false) }
+            }
+            return copy
+        }
+        if weekKey == nil {
+            guard let first = week.first?.date, !calendar.isDate(first, equalTo: now, toGranularity: .weekOfYear) else { return self }
+        }
         var copy = self
+        if weekKey != nil { copy.weekKey = key }
         copy.week = (0..<7).compactMap { i in calendar.date(byAdding: .day, value: i, to: start).map { Day(date: $0, trained: false) } }
         copy.workoutsThisWeek = 0
         copy.volumeThisWeek = 0

@@ -4,6 +4,12 @@ import SwiftData
 
 // Siri, Spotlight and Shortcuts actions. They use the same database and workout session as the app.
 
+nonisolated struct DatabaseUnavailableError: Error, CustomLocalizedStringResourceConvertible {
+    var localizedStringResource: LocalizedStringResource {
+        "Spotter can't open your workouts right now. Open the app to fix it."
+    }
+}
+
 nonisolated struct RoutineEntity: AppEntity, Identifiable {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Routine"
     static let defaultQuery = RoutineQuery()
@@ -32,7 +38,8 @@ nonisolated struct RoutineQuery: EntityQuery, EntityStringQuery {
 
     @MainActor
     static func all() -> [RoutineEntity] {
-        let context = AppServices.container.mainContext
+        guard let services = AppServices.current else { return [] }
+        let context = services.container.mainContext
         let routines = (try? context.fetch(FetchDescriptor<Routine>(sortBy: [SortDescriptor(\.order), SortDescriptor(\.name)]))) ?? []
         let entities = routines.map { RoutineEntity(id: $0.stableID(), name: $0.name, exerciseCount: $0.exercises.count) }
         if context.hasChanges { context.saveOrLog() }
@@ -55,12 +62,13 @@ struct StartWorkoutIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let session = AppServices.session
+        guard let services = AppServices.current else { throw DatabaseUnavailableError() }
+        let session = services.session
         if session.isActive {
             session.isExpanded = true
             return .result(dialog: "You already have a workout going. Opening it.")
         }
-        if let id = routine?.id, let found = Routines.find(id, in: AppServices.container.mainContext) {
+        if let id = routine?.id, let found = Routines.find(id, in: services.container.mainContext) {
             session.start(found)
             return .result(dialog: "Starting \(found.name).")
         }
@@ -87,7 +95,8 @@ struct LogBodyWeightIntent: AppIntent {
         guard kg > 20, kg < 400 else {
             throw $weight.needsValueError("That doesn't look right. What's your weight?")
         }
-        let context = AppServices.container.mainContext
+        guard let services = AppServices.current else { throw DatabaseUnavailableError() }
+        let context = services.container.mainContext
         let measurement = BodyMeasurement(date: .now, kind: .weight, value: kg)
         context.insert(measurement)
         context.saveOrLog()
@@ -105,8 +114,9 @@ nonisolated struct WeeklySummaryIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
-        let context = AppServices.container.mainContext
-        let catalog = AppServices.catalog
+        guard let services = AppServices.current else { throw DatabaseUnavailableError() }
+        let context = services.container.mainContext
+        let catalog = services.catalog
         let finished = (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt != nil }))) ?? []
         let start = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
         let week = finished.filter { $0.startedAt >= start }

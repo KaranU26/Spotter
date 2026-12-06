@@ -2,6 +2,13 @@
 
 **Status:**
 - **Fixed:** C1–C4, H1–H4, H6–H8 and H13 (27 Nov 2026).
+- **Fixed (4 Dec 2026, batch 4):** H9 (every 3D demo has play/pause and starts paused with Reduce Motion), H10
+  (the photo viewer is forced dark), M1 (the app follows the system appearance by default) and M13 (the Reduce Motion gaps).
+- **Follow-ups from batch 4:** the remaining text-contrast failures (`signalText` and `positiveText` darkened in
+  light mode; the orange and gold text in Calculators and the import list moved to `signalText`; widget weekday
+  labels raised to 0.6) and the hit-target gaps (rest bar, back and ellipsis buttons, set-kind badge, expand
+  button, compact segmented control) are done. The swipe-action tint in `DataTransferViews.swift` and the text-field
+  height in `SystemNumberField` are left as they were.
 - **Partly fixed:** M7 (the tick is now a toggle). M10 is still open.
 - **Still open:** everything else below.
 

@@ -76,6 +76,7 @@ private struct RecapKey: Hashable {
 
 /// Month grid with a dot on every training day, the chosen day's workouts and a month recap.
 struct CalendarView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt)
@@ -180,7 +181,7 @@ struct CalendarView: View {
 
     private func shift(_ months: Int) {
         if let next = calendar.date(byAdding: .month, value: months, to: month) {
-            withAnimation(.snappy) {
+            withAnimation(Motion.response(reduceMotion)) {
                 month = next
                 selectedDay = nil
             }

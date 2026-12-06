@@ -227,7 +227,7 @@ struct WorkoutHomeView: View {
             VStack(spacing: 10) {
                 ForEach(shown) { routine in
                     RoutineRow(routine: routine, onStart: { start(routine) }, onOpen: { openRoutine(routine, folders: folders) })
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.97)), reduceMotion: reduceMotion))
                 }
             }
         }
@@ -560,6 +560,7 @@ struct RoutineEditorView: View {
                 .foregroundStyle(Theme.chalk)
                 .frame(width: 34, height: 34)
                 .background(Theme.steel, in: Circle())
+                .minimumHitTarget()
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Exercise options")
@@ -599,6 +600,7 @@ struct RoutineEditorView: View {
                     .foregroundStyle(SetText.color(set.wrappedValue.kind))
                     .frame(width: 30, height: 30)
                     .background(Theme.steel.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    .minimumHitTarget(width: false)
             }
             .frame(width: 32)
             Spacer().frame(maxWidth: .infinity)
@@ -703,9 +705,8 @@ struct HeroStage: View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous)
         ZStack(alignment: .topLeading) {
             if let info {
-                ExerciseAnimationView(info: info, outline: 1.5, spin: false, active: active)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                ExerciseAnimationView(info: info, outline: 1.5, spin: false, active: active, interactive: false,
+                                      figureAccessibilityHidden: true)
             } else {
                 LinearGradient(colors: [Theme.stageTop, Theme.stageFloor], startPoint: .top, endPoint: .bottom)
             }

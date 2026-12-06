@@ -141,7 +141,7 @@ struct WeekDots: View {
                         .frame(width: 11, height: 11)
                     Text(day.date.formatted(.dateTime.weekday(.narrow)))
                         .font(.system(size: 8, weight: .semibold))
-                        .foregroundStyle(.white.opacity(today ? 0.9 : 0.45))
+                        .foregroundStyle(.white.opacity(today ? 0.9 : 0.6))
                 }
             }
         }

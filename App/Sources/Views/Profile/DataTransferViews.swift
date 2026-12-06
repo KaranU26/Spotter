@@ -13,6 +13,9 @@ struct DataTransferSection: View {
     @Environment(\.overlay) private var overlay
     @State private var importing = false
     @State private var preview: ImportPreview?
+    @State private var backups: [URL] = []
+    /// One database export at a time.
+    @State private var exporting = false
 
     struct ImportPreview: Identifiable {
         let id = UUID()
@@ -32,7 +35,16 @@ struct DataTransferSection: View {
             ValueRow(title: "Import from Strong or Hevy", icon: "square.and.arrow.down", value: "", showsChevron: false) {
                 importing = true
             }
+            ForEach(backups, id: \.self) { folder in
+                ValueRow(title: "Recovered database", icon: "externaldrive.badge.timemachine",
+                         value: backupDate(folder).formatted(.dateTime.day().month().year().hour().minute()),
+                         showsChevron: false) {
+                    shareBackup(folder)
+                }
+                .disabled(exporting)
+            }
         }
+        .task { backups = DatabaseFiles.recoveredBackups(storeURL: Database.defaultStoreURL) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
             switch result {
             case let .success(url):
@@ -55,6 +67,29 @@ struct DataTransferSection: View {
                               + (o.duplicates > 0 ? ", skipped \(o.duplicates)" : ""), icon: "square.and.arrow.down")
             }
             .overlayHost()
+        }
+    }
+
+    private func backupDate(_ folder: URL) -> Date {
+        DatabaseFiles.date(ofBackup: folder)
+            ?? (try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .now
+    }
+
+    /// Zips what's inside a recovered-database folder and opens the share sheet.
+    private func shareBackup(_ folder: URL) {
+        guard !exporting else { return }
+        exporting = true
+        Task {
+            defer { exporting = false }
+            do {
+                let zip = try await Task.detached {
+                    let items = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                    return try DatabaseFiles.archive(items)
+                }.value
+                ShareSheet.present(zip)
+            } catch {
+                overlay.toast("Couldn't prepare the files: \(error.localizedDescription)", icon: "exclamationmark")
+            }
         }
     }
 
@@ -200,7 +235,7 @@ struct ImportPreviewView: View {
                                 Text(name).foregroundStyle(.primary).lineLimit(1)
                                 Text(id.map { "→ \(catalog.name($0))" } ?? "New custom exercise")
                                     .font(.caption)
-                                    .foregroundStyle(id == nil ? Color.orange : .secondary)
+                                    .foregroundStyle(id == nil ? Theme.signalText : .secondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)

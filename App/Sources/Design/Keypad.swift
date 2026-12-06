@@ -331,8 +331,8 @@ struct KeypadSlot {
             if set.isAttached, let exercise = set.exercise { return [exercise.order, set.order, column] }
             return [exerciseOrder, setIndex, column]
         }
-        return KeypadMeta(id: "\(set.persistentModelID.hashValue)-\(column)", position: position,
-                   scrollID: set.persistentModelID, title: title, unit: unit, step: step,
+        return KeypadMeta(id: "\(set.rowID)-\(column)", position: position,
+                   scrollID: set.rowID, title: title, unit: unit, step: step,
                    complete: complete, isCompleted: isCompleted, isAlive: { set.isAttached },
                    refreshKey: "\(previousKey)|\(column)",
                    placeholderValue: { currentPrevious().flatMap(previousValue) })

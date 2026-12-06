@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-// Every property added after the first release is optional or has a default,
-// so SwiftData migrates existing stores automatically.
+// The models are versioned in Schema.swift: every change to a stored property needs a new schema version (a frozen
+// copy of the previous models plus a migration stage). Properties added later are optional or have a default.
 
 /// A logged workout. In progress while `endedAt` is nil (there is at most one of those).
 @Model
@@ -15,12 +15,15 @@ final class Workout {
     var healthID: UUID?
     /// The routine this workout was started from; stamped as done only when the workout is finished.
     var routineID: UUID?
+    /// Stable identity (Health sync identifier, rows). Set in init; older rows are backfilled at launch.
+    var uuid: UUID?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     var exercises: [WorkoutExercise] = []
 
     init(name: String, startedAt: Date = .now) {
         self.name = name
         self.startedAt = startedAt
+        self.uuid = UUID()
     }
 
     var orderedExercises: [WorkoutExercise] { exercises.sorted { $0.order < $1.order } }
@@ -109,11 +112,14 @@ final class WorkoutSet {
     var rpe: Double?
     var completed: Bool = false
     var completedAt: Date?
+    /// Stable identity (rows, keypad fields, rest-timer row). Set in init; older rows are backfilled at launch.
+    var uuid: UUID?
     var exercise: WorkoutExercise?
 
     init(order: Int, kind: SetKind = .normal, weight: Double? = nil, reps: Int? = nil, seconds: Int? = nil,
          distance: Double? = nil, rpe: Double? = nil) {
         self.order = order
+        self.uuid = UUID()
         self.kindRaw = kind.rawValue
         self.weight = weight
         self.reps = reps
@@ -126,6 +132,10 @@ final class WorkoutSet {
         get { SetKind(rawValue: kindRaw) ?? .normal }
         set { kindRaw = newValue.rawValue }
     }
+
+    /// Identity for list rows, keypad fields and the rest-timer row. Unlike `persistentModelID`, it doesn't change
+    /// when a new set is first saved. Falls back to `persistentModelID` only for a row not yet backfilled.
+    var rowID: AnyHashable { uuid.map { AnyHashable($0) } ?? AnyHashable(persistentModelID) }
 
     /// Weight on the bar × reps. Used for "best set" records.
     var volume: Double { (weight ?? 0) * Double(reps ?? 0) }
@@ -263,7 +273,7 @@ final class CustomExercise {
     }
 }
 
-enum AppSchema {
+nonisolated enum AppSchema {
     static let models: [any PersistentModel.Type] = [
         Workout.self, WorkoutExercise.self, WorkoutSet.self,
         Routine.self, RoutineExercise.self, RoutineSet.self,

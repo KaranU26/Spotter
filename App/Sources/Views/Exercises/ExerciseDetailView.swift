@@ -124,8 +124,8 @@ struct ExerciseDetailView: View {
         }
         .fullScreenCover(isPresented: $fullScreen) {
             ZStack(alignment: .topTrailing) {
-                ExerciseAnimationView(info: info, outline: 2, speed: speed)
-                    .ignoresSafeArea()
+                ExerciseAnimationView(info: info, outline: 2, speed: speed, controlAlignment: .bottomLeading,
+                                      extendsUnderSafeArea: true)
                 Button {
                     fullScreen = false
                 } label: {
@@ -217,7 +217,8 @@ struct ExerciseDetailView: View {
     }
 
     private var animationCard: some View {
-        ExerciseAnimationView(info: info, speed: speed, active: !fullScreen && editingCustom == nil)
+        ExerciseAnimationView(info: info, speed: speed, active: !fullScreen && editingCustom == nil,
+                              controlAlignment: .bottomLeading)
             .frame(height: 360)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous).strokeBorder(Theme.rule.opacity(0.6)))
@@ -225,7 +226,7 @@ struct ExerciseDetailView: View {
                 Button {
                     fullScreen = true
                 } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right").padding(10)
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").padding(10).frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.glass)
                 .padding(10)
@@ -240,7 +241,9 @@ struct ExerciseDetailView: View {
                 Label("Drag to rotate", systemImage: "rotate.3d")
                     .font(.system(size: TypeScale.size(12), weight: .medium))
                     .foregroundStyle(Theme.ash)
-                    .padding(16)
+                    // Sits to the right of the play/pause button.
+                    .padding(.leading, 64)
+                    .padding(.bottom, 24)
             }
     }
 
