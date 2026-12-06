@@ -98,7 +98,7 @@ struct ActiveWorkoutView: View {
         .environment(\.keypad, keypad)
         .safeAreaInset(edge: .bottom) {
             ZStack {
-                if keypad.active != nil {
+                if keypad.isOpen {
                     KeypadPanel(controller: keypad, restEnd: session.restEnd)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                 } else if session.restEnd != nil {
@@ -107,7 +107,7 @@ struct ActiveWorkoutView: View {
                 }
             }
             .animation(Motion.response(reduceMotion), value: session.restEnd == nil)
-            .animation(Motion.response(reduceMotion), value: keypad.active == nil)
+            .animation(Motion.response(reduceMotion), value: keypad.isOpen)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keypad.close()

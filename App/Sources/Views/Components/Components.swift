@@ -12,9 +12,10 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 3) {
             // A trailing unit ("142,718 kg") is set smaller and lighter, so the number carries the tile.
             let parts = Self.split(value)
-            (Text(parts.number).font(.number(size, .bold)).foregroundStyle(tint)
-             + Text(parts.unit.map { " " + $0 } ?? "").font(.system(size: TypeScale.size(size * 0.62), weight: .semibold))
-                .foregroundStyle(Theme.ash))
+            let number = Text(parts.number).font(.number(size, .bold)).foregroundStyle(tint)
+            let unit = Text(parts.unit.map { " " + $0 } ?? "").font(.system(size: TypeScale.size(size * 0.62), weight: .semibold))
+                .foregroundStyle(Theme.ash)
+            Text("\(number)\(unit)")
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())

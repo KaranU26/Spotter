@@ -146,12 +146,9 @@ struct CalendarView: View {
         .background(Theme.background)
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    YearRecapView(year: calendar.component(.year, from: month))
-                } label: {
+                NavigationLink(value: Route.yearRecap(calendar.component(.year, from: month))) {
                     Text("\(String(calendar.component(.year, from: month))) Recap")
                 }
             }

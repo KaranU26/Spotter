@@ -66,9 +66,7 @@ struct MeasurementsView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(tracked) { kind in
-                        NavigationLink {
-                            MeasurementDetailView(kind: kind)
-                        } label: {
+                        NavigationLink(value: Route.measurement(kind)) {
                             MeasurementRow(kind: kind, entries: byKind[kind] ?? [])
                         }
                         .buttonStyle(.plain)
@@ -144,7 +142,7 @@ struct MeasurementsView: View {
             }
             SegmentedTabs(options: ChartRange.allCases.map { ($0, $0.rawValue) }, selection: $range, compact: true)
             if !entries.isEmpty {
-                NavigationLink("All weigh-ins") { MeasurementDetailView(kind: .weight) }
+                NavigationLink("All weigh-ins", value: Route.measurement(.weight))
                     .font(.subheadline)
             }
         }

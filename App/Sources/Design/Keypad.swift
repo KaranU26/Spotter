@@ -41,17 +41,41 @@ final class KeypadController {
         self.decimalSeparator = decimalSeparator
     }
 
+    // Rows re-register their fields with fresh closures on most redraws. Those go to `current` and `registry`, which
+    // views don't observe; the observed properties below change only when focus moves, so typing or re-registering
+    // doesn't redraw every set row.
+
+    /// The field shown in the pad's header. Replaced only on focus, or when its header text changes.
     private(set) var active: Field?
+    /// Which field is being edited. Set rows compare against this.
+    private(set) var activeID: AnyHashable?
+    /// The active field's row, for scrolling it into view.
+    private(set) var activeScrollID: AnyHashable?
+    /// Whether the pad is showing.
+    private(set) var isOpen = false
     private(set) var text = ""
     /// The next digit replaces the number rather than adding to it.
     private(set) var fresh = true
-    private var registry: [AnyHashable: Field] = [:]
-
-    var activeID: AnyHashable? { active?.id }
+    /// The active field with its latest closures.
+    @ObservationIgnored private(set) var current: Field?
+    @ObservationIgnored private var registry: [AnyHashable: Field] = [:]
 
     func register(_ field: Field) {
         registry[field.id] = field
-        if active?.id == field.id { active = field }
+        guard current?.id == field.id else { return }
+        current = field
+        if let shown = active, shown.title != field.title || shown.unit != field.unit || shown.decimals != field.decimals {
+            active = field
+        }
+    }
+
+    /// Points the observed state at `field` (nil closes the pad), assigning only what changed.
+    private func setActive(_ field: Field?) {
+        current = field
+        active = field
+        if activeID != field?.id { activeID = field?.id }
+        if activeScrollID != field?.scrollID { activeScrollID = field?.scrollID }
+        if isOpen != (field != nil) { isOpen = field != nil }
     }
 
     func unregister(_ id: AnyHashable) {
@@ -62,24 +86,25 @@ final class KeypadController {
         Haptics.select()
         register(field)
         withAnimation(Motion.snappy) {
-            active = field
+            setActive(field)
             text = field.value.wrappedValue.map { format($0) } ?? ""
             fresh = true
         }
     }
 
     func close() {
-        withAnimation(Motion.snappy) { active = nil }
+        guard isOpen else { return }
+        withAnimation(Motion.snappy) { setActive(nil) }
     }
 
     /// Closes the pad if the active field's set has gone.
     func closeIfDetached() {
-        if let active, !active.isAlive() { close() }
+        if let current, !current.isAlive() { close() }
     }
 
     /// The active field, or nil (closing the pad) when its set has been deleted.
     private func liveField() -> Field? {
-        guard let field = active else { return nil }
+        guard let field = current else { return nil }
         guard field.isAlive() else { close(); return nil }
         return field
     }
@@ -145,7 +170,7 @@ final class KeypadController {
     }
 
     private func set(_ new: String) {
-        guard let field = active else { return }
+        guard let field = current else { return }
         text = new
         fresh = false
         field.value.wrappedValue = EditableNumber.parse(new)

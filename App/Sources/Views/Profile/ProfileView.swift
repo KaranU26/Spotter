@@ -110,15 +110,14 @@ struct ProfileView: View {
                 MuscleMapCard()
 
                 VStack(spacing: 0) {
-                    hubLink("Body", detail: latestWeight, systemImage: "figure.stand") { MeasurementsView() }
+                    hubLink("Body", detail: latestWeight, systemImage: "figure.stand", route: .measurements)
                     Divider().padding(.leading, 52)
-                    hubLink("Calendar", detail: nil, systemImage: "calendar") { CalendarView() }
+                    hubLink("Calendar", detail: nil, systemImage: "calendar", route: .calendar)
                     Divider().padding(.leading, 52)
-                    hubLink("\(String(Calendar.current.component(.year, from: .now))) Recap", detail: nil, systemImage: "sparkles") {
-                        YearRecapView(year: Calendar.current.component(.year, from: .now))
-                    }
+                    hubLink("\(String(Calendar.current.component(.year, from: .now))) Recap", detail: nil, systemImage: "sparkles",
+                            route: .yearRecap(Calendar.current.component(.year, from: .now)))
                     Divider().padding(.leading, 52)
-                    hubLink("Settings", detail: nil, systemImage: "gearshape") { SettingsView() }
+                    hubLink("Settings", detail: nil, systemImage: "gearshape", route: .settings)
                 }
                 .background(Theme.iron, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             }
@@ -126,7 +125,7 @@ struct ProfileView: View {
         }
         .background(Theme.ink)
         .navigationTitle("Profile")
-        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
+        .routeDestinations()
         .onAppear {
             let current = Date.now
             now = current
@@ -144,9 +143,7 @@ struct ProfileView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    SettingsView()
-                } label: {
+                NavigationLink(value: Route.settings) {
                     Label("Settings", systemImage: "gearshape")
                 }
             }
@@ -157,11 +154,8 @@ struct ProfileView: View {
         bodyweight > 0 ? MeasurementKind.weight.format(bodyweight, unit) : nil
     }
 
-    private func hubLink<Destination: View>(_ title: String, detail: String?, systemImage: String,
-                                            @ViewBuilder destination: @escaping () -> Destination) -> some View {
-        NavigationLink {
-            destination()
-        } label: {
+    private func hubLink(_ title: String, detail: String?, systemImage: String, route: Route) -> some View {
+        NavigationLink(value: route) {
             HStack(spacing: 14) {
                 Image(systemName: systemImage)
                     .font(.system(size: 17, weight: .medium))
@@ -238,9 +232,7 @@ struct SettingsView: View {
                 }
 
                 RowGroup(title: "Body", footer: "Your latest weigh-in. It counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.") {
-                    NavigationLink {
-                        MeasurementsView()
-                    } label: {
+                    NavigationLink(value: Route.measurements) {
                         HStack(spacing: 12) {
                             Image(systemName: "figure.stand").font(.system(size: 15, weight: .semibold)).frame(width: 30)
                             Text("Body weight").font(.system(size: TypeScale.size(16), weight: .medium))
@@ -300,9 +292,7 @@ struct SettingsView: View {
                     ValueRow(title: "Animations", icon: "cube", value: "Real-time 3D", showsChevron: false) {}
                         .allowsHitTesting(false)
                     if !catalog.archived.isEmpty {
-                        NavigationLink {
-                            ArchivedExercisesView()
-                        } label: {
+                        NavigationLink(value: Route.archivedExercises) {
                             HStack(spacing: 12) {
                                 Image(systemName: "archivebox").font(.system(size: 15, weight: .semibold)).frame(width: 30)
                                 Text("Archived exercises").font(.system(size: TypeScale.size(16), weight: .medium))

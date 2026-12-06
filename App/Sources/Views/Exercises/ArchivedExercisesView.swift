@@ -15,9 +15,7 @@ struct ArchivedExercisesView: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(catalog.archived) { info in
-                NavigationLink {
-                    ExerciseDetailView(info: info, showsStart: false)
-                } label: {
+                NavigationLink(value: Route.archivedExercise(info)) {
                     ExerciseRow(info: info)
                 }
                 .swipeActions(edge: .trailing) {

@@ -85,6 +85,7 @@ struct WorkoutSummaryView: View {
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.overlay) private var overlay
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var records: [PersonalRecord] = []
@@ -218,12 +219,23 @@ struct WorkoutSummaryView: View {
                                     exercises: workout.orderedExercises.map { catalog.name($0.exerciseID) })
         let renderer = ImageRenderer(content: card)
         renderer.scale = 3
-        guard let ui = renderer.uiImage, let data = ui.pngData() else { return }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(workout.name).png")
+        guard let ui = renderer.uiImage, let data = ui.pngData() else {
+            overlay.toast("Couldn't create the image", icon: "exclamationmark.triangle", silent: true)
+            return
+        }
+        let url = FileManager.default.temporaryDirectory.appending(path: Self.shareFileName(workout.name))
         do {
             try data.write(to: url, options: .atomic)
             ShareSheet.present(url)
-        } catch {}
+        } catch {
+            overlay.toast("Couldn't save the image to share", icon: "exclamationmark.triangle", silent: true)
+        }
+    }
+
+    /// The workout name as a file name: a slash would read as a folder and colons aren't allowed, so both become "-".
+    static func shareFileName(_ name: String) -> String {
+        let cleaned = name.replacing(/[\/:]/, with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
+        return (cleaned.isEmpty ? "Workout" : cleaned) + ".png"
     }
 
     private func tile(title: String, icon: String, target: Double, format: @escaping (Double) -> String) -> some View {

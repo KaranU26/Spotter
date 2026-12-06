@@ -61,7 +61,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         }
         .listSectionSpacing(16)
         .inkList()
-        .onChange(of: keypad?.active?.scrollID) { _, id in
+        .onChange(of: keypad?.activeScrollID) { _, id in
             // Row ids are `WorkoutSet.rowID` (AnyHashable), the same type `ForEach` is keyed by, so scrollTo matches.
             guard let row = id else { return }
             // Wait for the keypad's inset to reach the list, then lift the row into the space above it.
@@ -594,6 +594,17 @@ struct ReorderExercisesView: View {
 
 // MARK: Set table
 
+/// Set table column widths. They grow with the text size so values like "102.5" still fit; from xxLarge text up, the
+/// Previous column moves to its own line under the fields to make room (the row has to fit a 375 pt screen).
+enum SetTable {
+    /// Text-size growth: 1 at the default size, about 3 at the largest accessibility size.
+    static var growth: CGFloat { TypeScale.size(17) / 17 }
+    /// Previous gets its own line.
+    static var stacked: Bool { growth > 1.2 }
+    /// `base` is the width at the default text size.
+    static func width(_ base: CGFloat) -> CGFloat { (base * min(growth, stacked ? 1.6 : 1.2)).rounded() }
+}
+
 struct SetHeaderRow: View {
     let tracking: Tracking
     let unit: WeightUnit
@@ -604,18 +615,24 @@ struct SetHeaderRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("Set").frame(width: 32)
-            Text(planning ? "Target" : "Previous").frame(maxWidth: .infinity)
+            if SetTable.stacked && !planning {
+                Spacer(minLength: 0)
+            } else {
+                Text(planning ? "Target" : "Previous").frame(maxWidth: .infinity)
+            }
             let columns = SetColumns(tracking: tracking, unit: unit)
-            Text(columns.first).frame(width: columns.second == nil ? 70 : 60)
+            Text(columns.first).frame(width: SetTable.width(columns.second == nil ? 70 : 60))
             if let second = columns.second {
-                Text(second).frame(width: 50)
+                Text(second).frame(width: SetTable.width(50))
             }
             if showRPE && !planning {
-                Text("RPE").frame(width: 40)
+                Text("RPE").frame(width: SetTable.width(40))
             }
             Image(systemName: "checkmark").frame(width: 40).opacity(planning ? 0 : 1)
         }
         .font(.system(size: TypeScale.size(12), weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
         .foregroundStyle(Theme.ash)
     }
 }
@@ -659,44 +676,22 @@ struct SetRow: View {
         HStack(spacing: 6) {
             kindMenu.frame(width: 32)
 
-            Button {
-                guard let previous else { return }
-                set.weight = previous.weight
-                set.reps = previous.reps
-                set.seconds = previous.seconds
-                set.distance = previous.distance
-            } label: {
-                ZStack {
-                    if isRecord {
-                        Label("Record", systemImage: "trophy.fill")
-                            .font(.system(size: TypeScale.size(12), weight: .heavy))
-                            .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 9)
-                            .frame(minHeight: 24)
-                            .background(Theme.signal, in: Capsule())
-                            .transition(Motion.transition(.scale(scale: 0.6).combined(with: .opacity), reduceMotion: reduceMotion))
-                    } else {
-                        Text(previous.map { SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                            .font(.system(size: TypeScale.size(14)).monospacedDigit())
-                            .foregroundStyle(Theme.ash)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
+            if SetTable.stacked {
+                Spacer(minLength: 0)
+            } else {
+                previousButton(stacked: false)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(previousLabel)
-            .accessibilityHint(previous == nil ? "" : "Copies it into this set")
 
             SetFields(set: set, tracking: tracking, previous: previous, completed: set.completed, slot: slot)
 
             if showRPE {
-                RPEMenu(rpe: $set.rpe).frame(width: 40)
+                RPEMenu(rpe: $set.rpe).frame(width: SetTable.width(40))
             }
 
             TickButton(done: set.completed, number: number, action: onToggle)
+        }
+        if SetTable.stacked, previous != nil || isRecord {
+            previousButton(stacked: true)
         }
         if let restEnd, set.completed {
             InlineRestBar(end: restEnd)
@@ -715,6 +710,40 @@ struct SetRow: View {
             }
             .animation(Motion.response(reduceMotion), value: set.completed)
         )
+    }
+
+    /// Last session's set for this row; tapping copies it in. Inline as a column, or on its own line at large text sizes.
+    private func previousButton(stacked: Bool) -> some View {
+        Button {
+            guard let previous else { return }
+            set.weight = previous.weight
+            set.reps = previous.reps
+            set.seconds = previous.seconds
+            set.distance = previous.distance
+        } label: {
+            ZStack {
+                if isRecord {
+                    Label("Record", systemImage: "trophy.fill")
+                        .font(.system(size: TypeScale.size(12), weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 9)
+                        .frame(minHeight: 24)
+                        .background(Theme.signal, in: Capsule())
+                        .transition(Motion.transition(.scale(scale: 0.6).combined(with: .opacity), reduceMotion: reduceMotion))
+                } else {
+                    Text(previous.map { (stacked ? "Previous: " : "") + SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                        .font(.system(size: TypeScale.size(14)).monospacedDigit())
+                        .foregroundStyle(Theme.ash)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(previousLabel)
+        .accessibilityHint(previous == nil ? "" : "Copies it into this set")
     }
 
     /// What VoiceOver reads for the Previous column, including a record.
@@ -852,27 +881,27 @@ struct SetFields: View {
             NumberField(value: Binding(get: { set.weight.map(unit.fromKg) }, set: { set.weight = $0.map(unit.toKg) }),
                         placeholder: previous?.weight.map { EditableNumber.format(unit.fromKg($0)) } ?? "0", decimals: true,
                         keypad: meta(0, unit.rawValue, step: weightStep) { $0.weight.map(unit.fromKg) })
-                .frame(width: 60)
+                .frame(width: SetTable.width(60))
             NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
                         keypad: meta(1, "reps", step: 1) { $0.reps.map(Double.init) })
-                .frame(width: 50)
+                .frame(width: SetTable.width(50))
         case .reps:
             NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
                         keypad: meta(0, "reps", step: 1) { $0.reps.map(Double.init) })
-                .frame(width: 70)
+                .frame(width: SetTable.width(70))
         case .duration:
             NumberField(value: intBinding(\.seconds), placeholder: previous?.seconds.map(String.init) ?? "0", decimals: false,
                         keypad: meta(0, "sec", step: 5) { $0.seconds.map(Double.init) })
-                .frame(width: 70)
+                .frame(width: SetTable.width(70))
         case .distanceDuration:
             NumberField(value: Binding(get: { set.distance.map(unit.fromMetres) }, set: { set.distance = $0.map(unit.toMetres) }),
                         placeholder: previous?.distance.map { EditableNumber.format(unit.fromMetres($0)) } ?? "0", decimals: true,
                         keypad: meta(0, unit.distanceUnit, step: 0.5) { $0.distance.map(unit.fromMetres) })
-                .frame(width: 60)
+                .frame(width: SetTable.width(60))
             NumberField(value: Binding(get: { set.seconds.map { Double($0) / 60 } }, set: { set.seconds = $0.map { Int(($0 * 60).rounded()) } }),
                         placeholder: previous?.seconds.map { EditableNumber.format(Double($0) / 60) } ?? "0", decimals: true,
                         keypad: meta(1, "min", step: 1) { $0.seconds.map { Double($0) / 60 } })
-                .frame(width: 50)
+                .frame(width: SetTable.width(50))
         }
     }
 
@@ -898,7 +927,9 @@ struct RPEMenu: View {
         } label: {
             Text(rpe.map { WeightUnit.format($0) } ?? "–")
                 .font(.number(15, .semibold))
-                .frame(width: 40, height: 34)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 34)
                 .background(Theme.steel.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .foregroundStyle(rpe == nil ? Theme.ash : Theme.chalk)
                 .minimumHitTarget(width: false)

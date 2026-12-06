@@ -609,21 +609,21 @@ struct RoutineEditorView: View {
                 NumberField(value: Binding(get: { set.wrappedValue.weight.map(unit.fromKg) },
                                            set: { set.wrappedValue.weight = $0.map(unit.toKg) }),
                             placeholder: "–", decimals: true)
-                    .frame(width: 60)
-                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: 50)
+                    .frame(width: SetTable.width(60))
+                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: SetTable.width(50))
             case .reps:
-                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: 70)
+                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: SetTable.width(70))
             case .duration:
-                NumberField(value: intBinding(set, \.seconds), placeholder: "–", decimals: false).frame(width: 70)
+                NumberField(value: intBinding(set, \.seconds), placeholder: "–", decimals: false).frame(width: SetTable.width(70))
             case .distanceDuration:
                 NumberField(value: Binding(get: { set.wrappedValue.distance.map(unit.fromMetres) },
                                            set: { set.wrappedValue.distance = $0.map(unit.toMetres) }),
                             placeholder: "–", decimals: true)
-                    .frame(width: 60)
+                    .frame(width: SetTable.width(60))
                 NumberField(value: Binding(get: { set.wrappedValue.seconds.map { Double($0) / 60 } },
                                            set: { set.wrappedValue.seconds = $0.map { Int(($0 * 60).rounded()) } }),
                             placeholder: "–", decimals: true)
-                    .frame(width: 50)
+                    .frame(width: SetTable.width(50))
             }
             Color.clear.frame(width: 34, height: 1)
         }

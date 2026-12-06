@@ -76,7 +76,7 @@ struct EditWorkoutView: View {
         .safeAreaInset(edge: .bottom) {
             KeypadPanel(controller: keypad)
                 .transition(.move(edge: .bottom))
-                .animation(Motion.snappy, value: keypad.active == nil)
+                .animation(Motion.snappy, value: keypad.isOpen)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keypad.close()

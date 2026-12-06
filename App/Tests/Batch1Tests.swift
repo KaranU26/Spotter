@@ -199,7 +199,7 @@ struct KeypadTests {
         let box = Box()
         pad.focus(field("a", order: [0, 0, 0], box: box))
         pad.register(field("a", order: [1, 0, 0], box: box))
-        #expect(pad.active?.order == [1, 0, 0])
+        #expect(pad.current?.order == [1, 0, 0])
     }
 
     /// A reorder while the active row is scrolled away (unregistered) must not leave a stale position.

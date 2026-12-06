@@ -120,6 +120,8 @@ final class OverlayCenter {
 
 extension EnvironmentValues {
     @Entry var overlay: OverlayCenter = .unhosted
+    /// Height of the screen area overlays sit in (inside the safe area); 0 until measured.
+    @Entry var overlaySpace: CGFloat = 0
 }
 
 
@@ -139,11 +141,13 @@ extension View {
 
 private struct OverlayHost: ViewModifier {
     @State private var center = OverlayCenter()
+    @State private var space: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
             .environment(\.overlay, center)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { space = $0 }
             // While a card is open VoiceOver stays inside it (the card is modal), not the page behind.
             .accessibilityHidden(center.sheet != nil)
             .overlay {
@@ -159,8 +163,11 @@ private struct OverlayHost: ViewModifier {
                             sheet.content
                         }
                         .id(sheet.id)
+                        // Keep a strip of the page showing above even the tallest card, to tap and close.
+                        .padding(.top, 40)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                         .environment(\.overlay, center)
+                        .environment(\.overlaySpace, space)
                     }
                 }
             }
@@ -189,7 +196,14 @@ private struct SheetCard<Content: View>: View {
                 .frame(width: 40, height: 5)
                 .padding(.top, 10)
                 .padding(.bottom, 6)
-            content
+            // Scrolls only when the card is taller than the screen (large text, short screens), so its buttons
+            // are always reachable.
+            ViewThatFits(in: .vertical) {
+                content
+                ScrollView { content }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize)
+            }
         }
         .frame(maxWidth: .infinity)
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
@@ -297,6 +311,7 @@ struct SheetHeader: View {
 struct SheetScroll<Content: View>: View {
     @ViewBuilder var content: Content
     @State private var height: CGFloat?
+    @Environment(\.overlaySpace) private var space
 
     var body: some View {
         ScrollView {
@@ -305,7 +320,7 @@ struct SheetScroll<Content: View>: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(height ?? 0, UIScreen.main.bounds.height * 0.72))
+        .frame(height: min(height ?? 0, space > 0 ? space * 0.8 : 600))
     }
 }
 
@@ -517,6 +532,10 @@ struct ChoiceSheet<Value: Hashable>: View {
                                         Text(option.title)
                                             .font(.number(18, .bold))
                                             .foregroundStyle(on ? Theme.ink : Theme.chalk)
+                                            // Times like "1:30" stay on one line in narrow tiles at large text sizes.
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.5)
+                                            .padding(.horizontal, 4)
                                         if let detail = option.detail {
                                             Text(detail)
                                                 .font(.system(size: TypeScale.size(11), weight: .medium))
