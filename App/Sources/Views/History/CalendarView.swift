@@ -192,38 +192,56 @@ struct CalendarView: View {
         let symbols = Array(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1)...]
                             + calendar.veryShortStandaloneWeekdaySymbols[..<(calendar.firstWeekday - 1)])
         let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        // One ForEach with its own ID per kind of cell: separate Int-keyed ForEachs (weekday 0–6, blank 0–1, day 1–31)
+        // collide inside a LazyVGrid, and the grid drops the clashing days.
+        let cells: [CalendarCell] = symbols.indices.map(CalendarCell.weekday) + (0..<leading).map(CalendarCell.blank)
+            + (1...days).map(CalendarCell.day)
         return LazyVGrid(columns: columns, spacing: 6) {
-            ForEach(Array(symbols.enumerated()), id: \.offset) { _, s in
-                Text(s).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-            }
-            ForEach(0..<leading, id: \.self) { i in Color.clear.frame(height: 40).id("pad\(i)") }
-            ForEach(1...days, id: \.self) { d in
-                let date = calendar.date(byAdding: .day, value: d - 1, to: month) ?? month
-                let trained = byDay[date] != nil
-                let isToday = calendar.isDateInToday(date)
-                let isSelected = selectedDay == date
-                Button {
-                    selectedDay = trained ? date : nil
-                } label: {
-                    VStack(spacing: 3) {
-                        Text("\(d)")
-                            .font(.subheadline.weight(trained ? .bold : .regular).monospacedDigit())
-                            .foregroundStyle(trained ? Theme.chalk : isToday ? Theme.signalText : Theme.ash)
-                        Circle()
-                            .fill(trained ? Theme.accent : .clear)
-                            .frame(width: 5, height: 5)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(isSelected ? Theme.accent.opacity(0.3) : trained ? Theme.accent.opacity(0.14) : .clear,
-                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(isToday ? Theme.accent.opacity(0.6) : .clear, lineWidth: 1))
-                    .contentShape(Rectangle())
+            ForEach(cells, id: \.self) { cell in
+                switch cell {
+                case .weekday(let i):
+                    Text(symbols[i]).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                case .blank:
+                    Color.clear.frame(height: 40)
+                case .day(let d):
+                    dayCell(d, byDay: byDay)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
+
+    private func dayCell(_ d: Int, byDay: [Date: [Workout]]) -> some View {
+        let date = calendar.date(byAdding: .day, value: d - 1, to: month) ?? month
+        let trained = byDay[date] != nil
+        let isToday = calendar.isDateInToday(date)
+        let isSelected = selectedDay == date
+        return Button {
+            selectedDay = trained ? date : nil
+        } label: {
+            VStack(spacing: 3) {
+                Text("\(d)")
+                    .font(.subheadline.weight(trained ? .bold : .regular).monospacedDigit())
+                    .foregroundStyle(trained ? Theme.chalk : isToday ? Theme.signalText : Theme.ash)
+                Circle()
+                    .fill(trained ? Theme.accent : .clear)
+                    .frame(width: 5, height: 5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(isSelected ? Theme.accent.opacity(0.3) : trained ? Theme.accent.opacity(0.14) : .clear,
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isToday ? Theme.accent.opacity(0.6) : .clear, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A cell of the month grid.
+private enum CalendarCell: Hashable {
+    case weekday(Int)
+    case blank(Int)
+    case day(Int)
 }
 
 struct MonthRecapCard: View {
