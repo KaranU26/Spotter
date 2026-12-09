@@ -14,8 +14,10 @@ enum WidgetSync {
         let bodyweight = UserDefaults.standard.double(forKey: BodyWeight.key)
         let unit = UserDefaults.standard.string(forKey: WeightUnit.storageKey) ?? WeightUnit.kg.rawValue
 
+        // One instant and one calendar for the whole snapshot, so its parts always agree.
+        let now = Date.now
         let calendar = Calendar.current
-        let weekStart = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        let weekStart = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
         let thisWeek = finished.filter { $0.startedAt >= weekStart }
         let trainedDays = Set(thisWeek.map { calendar.startOfDay(for: $0.startedAt) })
         let week = (0..<7).compactMap { i in
@@ -33,8 +35,8 @@ enum WidgetSync {
 
         let active = session?.workout
         let snapshot = WidgetSnapshot(
-            generated: .now,
-            streak: Stats.streak(finished),
+            generated: now,
+            streak: Stats.streak(finished, now: now, calendar: calendar),
             workoutsThisWeek: thisWeek.count,
             volumeThisWeek: thisWeek.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) },
             unit: unit,
@@ -42,7 +44,10 @@ enum WidgetSync {
             last: last,
             upNext: upNext,
             activeWorkoutName: active?.name,
-            activeSince: active?.startedAt
+            activeSince: active?.startedAt,
+            lastTrainedWeekStart: finished.max(by: { $0.startedAt < $1.startedAt })
+                .map { Stats.weekStart($0.startedAt, calendar: calendar) },
+            weekKey: WidgetSnapshot.weekKey(for: now, calendar: calendar)
         )
         snapshot.save()
         WidgetCenter.shared.reloadAllTimelines()

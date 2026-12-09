@@ -3,6 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct ProfileView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ExerciseCatalog.self) private var catalog
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
@@ -10,34 +11,77 @@ struct ProfileView: View {
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("bodyweight") private var bodyweight = 0.0
     @State private var metric: Metric = .volume
+    @Environment(DataRevision.self) private var revision
+    @State private var summary: ProfileSummary?
+    @State private var visible = false
+    /// The key `summary` was last worked out for, so appearing doesn't compute it twice.
+    @State private var computedKey: SummaryKey?
+    /// The reference date the summary is worked out for; refreshed when the app returns or the day changes.
+    @State private var now = Date.now
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// What the summary depends on. Changing the metric isn't part of it.
+    private struct SummaryKey: Hashable {
+        var revision: Int
+        var count: Int
+        var bodyweight: Double
+        var visible: Bool
+        /// Start of the week containing the reference date, so a new week recomputes "this week".
+        var weekStart: Date
+    }
+
+    private func makeKey(now: Date, visible: Bool) -> SummaryKey {
+        SummaryKey(revision: revision.value, count: workouts.count, bodyweight: bodyweight, visible: visible,
+                   weekStart: Stats.weekStart(now, calendar: .current))
+    }
+
+    private var summaryKey: SummaryKey { makeKey(now: now, visible: visible) }
+
+    private func refreshSummary(for key: SummaryKey, now: Date) {
+        summary = ProfileSummary(workouts, catalog: catalog, bodyweight: bodyweight, now: now)
+        computedKey = key
+    }
 
     enum Metric: String, CaseIterable { case volume = "Volume", workouts = "Workouts", duration = "Duration" }
 
+    private func streakColumn(_ weeks: Int, label: String, lit: Bool) -> some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if lit {
+                    Image(systemName: "flame.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(Theme.signal)
+                        .symbolEffect(.bounce, value: reduceMotion ? 0 : weeks)
+                        .accessibilityHidden(true)
+                }
+                Text("\(weeks)").font(.number(34, .heavy)).foregroundStyle(Theme.chalk).contentTransition(.numericText())
+                Text(weeks == 1 ? "week" : "weeks").font(.system(size: TypeScale.size(15), weight: .semibold)).foregroundStyle(Theme.ash)
+            }
+            Text(label).font(.system(size: TypeScale.size(14), weight: .medium)).foregroundStyle(Theme.ash)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
-        let weeks = Stats.weeks(workouts) { $0.volume(catalog, bodyweight: bodyweight) }
+        let summary = self.summary
+        let weeks = summary?.weeks ?? []
         let thisWeek = weeks.last
         ScrollView {
             VStack(spacing: 16) {
-                let streak = Stats.streak(workouts)
+                let streak = summary?.streak ?? 0
+                let longest = summary?.longestStreak ?? 0
                 VStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .lastTextBaseline, spacing: 12) {
-                        Text("\(streak)")
-                            .font(.number(76, .heavy))
-                            .foregroundStyle(streak > 0 ? Theme.signal : Theme.ash)
-                            .contentTransition(.numericText())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(streak == 1 ? "week in a row" : "weeks in a row")
-                                .font(.display(17, .bold))
-                                .foregroundStyle(Theme.chalk)
-                            Text("\(thisWeek?.workouts ?? 0) workout\(thisWeek?.workouts == 1 ? "" : "s") this week")
-                                .font(.system(size: TypeScale.size(15)))
-                                .foregroundStyle(Theme.ash)
-                        }
+                    // Two calm columns, as in Lifesum's streak card: where you are, and your best.
+                    HStack(spacing: 0) {
+                        streakColumn(streak, label: "Current streak", lit: streak > 0)
+                        Rectangle().fill(Theme.rule).frame(width: 1).padding(.vertical, 6)
+                        streakColumn(longest, label: "Longest streak", lit: false)
                     }
+                    .padding(.vertical, 18)
+                    .background(Theme.iron, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
                     HStack(alignment: .top) {
-                        StatTile(title: "Workouts", value: "\(workouts.count)")
-                        StatTile(title: "Lifted", value: unit.formatTotal(workouts.reduce(0) { $0 + $1.volume(catalog, bodyweight: bodyweight) }))
-                        StatTile(title: "Time", value: Durations.short(workouts.reduce(0) { $0 + $1.duration }))
+                        StatTile(title: "Workouts", value: "\(summary?.workoutCount ?? 0)")
+                        StatTile(title: "Lifted", value: unit.formatTotal(summary?.totalVolume ?? 0))
+                        StatTile(title: "Time", value: Durations.short(summary?.totalDuration ?? 0))
                     }
                 }
                 .padding(.horizontal, 4)
@@ -66,15 +110,14 @@ struct ProfileView: View {
                 MuscleMapCard()
 
                 VStack(spacing: 0) {
-                    hubLink("Body", detail: latestWeight, systemImage: "figure.stand") { MeasurementsView() }
+                    hubLink("Body", detail: latestWeight, systemImage: "figure.stand", route: .measurements)
                     Divider().padding(.leading, 52)
-                    hubLink("Calendar", detail: nil, systemImage: "calendar") { CalendarView() }
+                    hubLink("Calendar", detail: nil, systemImage: "calendar", route: .calendar)
                     Divider().padding(.leading, 52)
-                    hubLink("\(String(Calendar.current.component(.year, from: .now))) Recap", detail: nil, systemImage: "sparkles") {
-                        YearRecapView(year: Calendar.current.component(.year, from: .now))
-                    }
+                    hubLink("\(String(Calendar.current.component(.year, from: .now))) Recap", detail: nil, systemImage: "sparkles",
+                            route: .yearRecap(Calendar.current.component(.year, from: .now)))
                     Divider().padding(.leading, 52)
-                    hubLink("Settings", detail: nil, systemImage: "gearshape") { SettingsView() }
+                    hubLink("Settings", detail: nil, systemImage: "gearshape", route: .settings)
                 }
                 .background(Theme.iron, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             }
@@ -82,12 +125,25 @@ struct ProfileView: View {
         }
         .background(Theme.ink)
         .navigationTitle("Profile")
-        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0) }
+        .routeDestinations()
+        .onAppear {
+            let current = Date.now
+            now = current
+            visible = true
+            // The first frame shouldn't be empty, so work it out now rather than waiting for the task.
+            if summary == nil { refreshSummary(for: makeKey(now: current, visible: true), now: current) }
+        }
+        .onDisappear { visible = false }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { now = .now } }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = .now }
+        .task(id: summaryKey) {
+            let key = summaryKey
+            guard key.visible, key != computedKey else { return }
+            refreshSummary(for: key, now: now)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    SettingsView()
-                } label: {
+                NavigationLink(value: Route.settings) {
                     Label("Settings", systemImage: "gearshape")
                 }
             }
@@ -98,11 +154,8 @@ struct ProfileView: View {
         bodyweight > 0 ? MeasurementKind.weight.format(bodyweight, unit) : nil
     }
 
-    private func hubLink<Destination: View>(_ title: String, detail: String?, systemImage: String,
-                                            @ViewBuilder destination: @escaping () -> Destination) -> some View {
-        NavigationLink {
-            destination()
-        } label: {
+    private func hubLink(_ title: String, detail: String?, systemImage: String, route: Route) -> some View {
+        NavigationLink(value: route) {
             HStack(spacing: 14) {
                 Image(systemName: systemImage)
                     .font(.system(size: 17, weight: .medium))
@@ -140,8 +193,10 @@ struct SettingsView: View {
     @AppStorage("rpeEnabled") private var rpeEnabled = false
     @AppStorage(PlateMath.barKey) private var barWeight = PlateMath.defaultBar
     @AppStorage(HealthSync.enabledKey) private var healthEnabled = false
-    @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = .light
+    @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = AppearanceMode.defaultValue
     @AppStorage(Haptics.enabledKey) private var hapticsEnabled = true
+    /// Whether Start fresh has left earlier databases behind; then "delete" only means the current one.
+    @State private var hasEarlierDatabases = false
 
     var body: some View {
         ScrollView {
@@ -179,9 +234,7 @@ struct SettingsView: View {
                 }
 
                 RowGroup(title: "Body", footer: "Your latest weigh-in. It counts towards volume for bodyweight, weighted and assisted exercises like pull-ups and dips.") {
-                    NavigationLink {
-                        MeasurementsView()
-                    } label: {
+                    NavigationLink(value: Route.measurements) {
                         HStack(spacing: 12) {
                             Image(systemName: "figure.stand").font(.system(size: 15, weight: .semibold)).frame(width: 30)
                             Text("Body weight").font(.system(size: TypeScale.size(16), weight: .medium))
@@ -240,6 +293,23 @@ struct SettingsView: View {
                         .allowsHitTesting(false)
                     ValueRow(title: "Animations", icon: "cube", value: "Real-time 3D", showsChevron: false) {}
                         .allowsHitTesting(false)
+                    if !catalog.archived.isEmpty {
+                        NavigationLink(value: Route.archivedExercises) {
+                            HStack(spacing: 12) {
+                                Image(systemName: "archivebox").font(.system(size: 15, weight: .semibold)).frame(width: 30)
+                                Text("Archived exercises").font(.system(size: TypeScale.size(16), weight: .medium))
+                                Spacer()
+                                Text("\(catalog.archived.count)")
+                                    .font(.system(size: TypeScale.size(16)).monospacedDigit()).foregroundStyle(Theme.ash)
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.ash)
+                            }
+                            .foregroundStyle(Theme.chalk)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                    }
                 }
 
                 #if DEBUG
@@ -251,7 +321,7 @@ struct SettingsView: View {
                 }
                 #endif
 
-                Button("Delete all data") { confirmReset() }
+                Button(hasEarlierDatabases ? "Clear current database" : "Delete all data") { confirmReset() }
                     .buttonStyle(PrimaryButtonStyle(fill: Theme.Plate.red.opacity(0.16), text: Theme.Plate.red))
             }
             .padding(16)
@@ -260,11 +330,15 @@ struct SettingsView: View {
         .background(Theme.ink)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .task { hasEarlierDatabases = !DatabaseLocation.earlierStores().isEmpty }
     }
 
     private func confirmReset() {
-        overlay.confirm("Delete all your data?", message: "Every workout, routine, measurement, photo and custom exercise. This can't be undone.",
-                        confirm: "Delete everything", destructive: true) {
+        let scoped = hasEarlierDatabases
+        overlay.confirm(scoped ? "Clear the current database?" : "Delete all your data?",
+                        message: scoped ? "Deletes everything in the current database. Earlier databases in Settings › Data are kept. This can't be undone."
+                                        : "Every workout, routine, measurement, photo and custom exercise. This can't be undone.",
+                        confirm: scoped ? "Clear current database" : "Delete everything", destructive: true) {
             session.discard()
             try? context.delete(model: Workout.self)
             try? context.delete(model: Routine.self)
@@ -275,7 +349,7 @@ struct SettingsView: View {
             UserDefaults.standard.removeObject(forKey: RoutineFolders.key)
             context.saveOrLog()
             catalog.reloadCustom(from: context)
-            overlay.toast("All data deleted", icon: "trash")
+            overlay.toast(scoped ? "Current database cleared" : "All data deleted", icon: "trash")
         }
     }
 }

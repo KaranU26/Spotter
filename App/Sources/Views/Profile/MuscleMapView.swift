@@ -225,9 +225,7 @@ struct MuscleMapCard: View {
         let sets = MuscleLoad.sets(entries, since: .now.addingTimeInterval(-7 * 86400))
         let recovery = MuscleLoad.recovery(entries)
         let fatigued = MuscleMapData.mapped.filter { (recovery[$0] ?? 1) < 0.5 }
-        NavigationLink {
-            MuscleMapView()
-        } label: {
+        NavigationLink(value: Route.muscleMap) {
             Card {
                 HStack {
                     Text("Muscles worked this week").font(.display(17, .bold))

@@ -1,17 +1,27 @@
+import Compression
 import Foundation
 import simd
 
-/// `.stk` file layout, version 2. All numbers little-endian; positions are signed 16-bit millimetres
+/// `.stk` file layout, version 3. All numbers little-endian; positions are signed 16-bit millimetres
 /// (±32 m at 1 mm), which is far finer than the eye can see on a phone.
 ///
 ///     "STK1"                      4 bytes  magic
-///     version         u8          2
+///     version         u8          3 (version 2 is still read; see below)
 ///     pointCount      u8          19 skeleton joints + extra prop points
 ///     frameCount      u16
 ///     durationMs      u16
 ///     propCount       u8
 ///     props           …           see `Prop` tags below
-///     frames          frameCount × pointCount × (i16 x, i16 y, i16 z)
+///     frameBytes      u32         length of the compressed block that follows
+///     frames          frameBytes  DEFLATE (as `NSData.CompressionAlgorithm.zlib` writes it) of
+///                                 frameCount × pointCount × 3 i16, point-major: for each point, for each axis
+///                                 (x, y, z), every frame in order. Each value is the position in millimetres
+///                                 minus a prediction from the frames before it: 0 for the first frame, the
+///                                 first frame for the second, then 2 × previous − the one before (constant
+///                                 speed). Arithmetic wraps at 16 bits. Smooth motion leaves tiny numbers,
+///                                 which DEFLATE packs to a fraction of their size.
+///
+/// Version 2 had no frameBytes and stored frames as plain frameCount × pointCount × (i16 x, i16 y, i16 z).
 ///
 /// Prop tags:
 ///     1 barbell   a u8, b u8, plateRadius u16 mm
@@ -32,12 +42,14 @@ public enum StickFormatError: Error, Equatable {
     case pointIndexOutOfRange(Int)
     case unknownColor(UInt8)
     case trailingBytes(Int)
+    /// The compressed frames don't unpack to frameCount × pointCount positions.
+    case badFrameData
 }
 
 extension StickAnimation {
     public static let fileExtension = "stk"
     static let magic = Array("STK1".utf8)
-    static let version: UInt8 = 2
+    static let version: UInt8 = 3
 
     public func encoded() -> Data {
         var w = ByteWriter()
@@ -78,9 +90,9 @@ extension StickAnimation {
                 }
             }
         }
-        for frame in frames {
-            for p in frame { w.position(p) }
-        }
+        let packed = Self.packFrames(frames, pointCount: pointCount)
+        w.u32(UInt32(packed.count))
+        w.bytes(Array(packed))
         return w.data
     }
 
@@ -88,7 +100,7 @@ extension StickAnimation {
         var r = ByteReader(data)
         guard try r.bytes(4) == Self.magic else { throw StickFormatError.badMagic }
         let version = try r.u8()
-        guard version == Self.version else { throw StickFormatError.unsupportedVersion(version) }
+        guard version == 2 || version == Self.version else { throw StickFormatError.unsupportedVersion(version) }
         let pointCount = Int(try r.u8())
         let frameCount = Int(try r.u16())
         let duration = Float(try r.u16()) / 1000
@@ -156,9 +168,14 @@ extension StickAnimation {
         }
 
         var frames: [[SIMD3<Float>]] = []
-        frames.reserveCapacity(frameCount)
-        for _ in 0..<frameCount {
-            frames.append(try (0..<pointCount).map { _ in try r.position() })
+        if version == 2 {
+            frames.reserveCapacity(frameCount)
+            for _ in 0..<frameCount {
+                frames.append(try (0..<pointCount).map { _ in try r.position() })
+            }
+        } else {
+            let length = Int(try r.u32())
+            frames = try Self.unpackFrames(Data(try r.bytes(length)), frameCount: frameCount, pointCount: pointCount)
         }
         guard r.remaining == 0 else { throw StickFormatError.trailingBytes(r.remaining) }
         self.init(duration: duration, frames: frames, props: props)
@@ -166,6 +183,72 @@ extension StickAnimation {
 
     public init(contentsOf url: URL) throws {
         try self.init(data: Data(contentsOf: url))
+    }
+
+    /// Point-major, second-order-delta, DEFLATE-compressed frames (see the layout above).
+    static func packFrames(_ frames: [[SIMD3<Float>]], pointCount: Int) -> Data {
+        var raw = ByteWriter()
+        for point in 0..<pointCount {
+            for axis in 0..<3 {
+                var previous: Int16 = 0, beforeThat: Int16 = 0
+                for (f, frame) in frames.enumerated() {
+                    let value = ByteWriter.signedMM(frame[point][axis])
+                    raw.i16(value &- predicted(frame: f, previous: previous, beforeThat: beforeThat))
+                    beforeThat = previous
+                    previous = value
+                }
+            }
+        }
+        guard let packed = try? (raw.data as NSData).compressed(using: .zlib) else {
+            preconditionFailure("DEFLATE compression of \(raw.data.count) bytes failed")
+        }
+        return packed as Data
+    }
+
+    static func unpackFrames(_ packed: Data, frameCount: Int, pointCount: Int) throws -> [[SIMD3<Float>]] {
+        let expected = frameCount * pointCount * 6
+        // DEFLATE can't expand data by more than about 1032:1, so a header claiming more is damaged. Checking first
+        // means a bad file can't make us allocate a huge buffer.
+        guard !packed.isEmpty, expected <= packed.count * 1032 else { throw StickFormatError.badFrameData }
+        // One spare byte: if the stream fills it, the block holds more than the header says.
+        var raw = Data(count: expected + 1)
+        let written = raw.withUnsafeMutableBytes { output in
+            packed.withUnsafeBytes { input in
+                compression_decode_buffer(output.bindMemory(to: UInt8.self).baseAddress!, expected + 1,
+                                          input.bindMemory(to: UInt8.self).baseAddress!, packed.count,
+                                          nil, COMPRESSION_ZLIB)
+            }
+        }
+        guard written == expected else { throw StickFormatError.badFrameData }
+        raw.removeLast()
+        var r = ByteReader(raw)
+        var millimetres = [SIMD3<Int16>](repeating: .zero, count: frameCount * pointCount)
+        for point in 0..<pointCount {
+            for axis in 0..<3 {
+                var previous: Int16 = 0, beforeThat: Int16 = 0
+                for f in 0..<frameCount {
+                    let value = try r.i16() &+ predicted(frame: f, previous: previous, beforeThat: beforeThat)
+                    millimetres[f * pointCount + point][axis] = value
+                    beforeThat = previous
+                    previous = value
+                }
+            }
+        }
+        return (0..<frameCount).map { f in
+            (0..<pointCount).map { point in
+                let m = millimetres[f * pointCount + point]
+                return SIMD3<Float>(Float(m.x), Float(m.y), Float(m.z)) / 1000
+            }
+        }
+    }
+
+    /// Where the next value is expected: nothing yet, then standing still, then carrying on at the same speed.
+    private static func predicted(frame: Int, previous: Int16, beforeThat: Int16) -> Int16 {
+        switch frame {
+        case 0: 0
+        case 1: previous
+        default: (previous &* 2) &- beforeThat
+        }
     }
 }
 
@@ -177,6 +260,7 @@ struct ByteWriter {
     mutating func i8(_ v: Int8) { data.append(UInt8(bitPattern: v)) }
     mutating func u16(_ v: UInt16) { data.append(UInt8(v & 0xFF)); data.append(UInt8(v >> 8)) }
     mutating func i16(_ v: Int16) { u16(UInt16(bitPattern: v)) }
+    mutating func u32(_ v: UInt32) { u16(UInt16(v & 0xFFFF)); u16(UInt16(v >> 16)) }
 
     mutating func position(_ p: SIMD3<Float>) {
         for c in [p.x, p.y, p.z] { i16(Self.signedMM(c)) }
@@ -221,6 +305,11 @@ struct ByteReader {
         return UInt16(b[0]) | UInt16(b[1]) << 8
     }
     mutating func i16() throws -> Int16 { Int16(bitPattern: try u16()) }
+    mutating func u32() throws -> UInt32 {
+        let low = UInt32(try u16())
+        let high = UInt32(try u16())
+        return low | high << 16
+    }
 
     mutating func position() throws -> SIMD3<Float> {
         SIMD3(Float(try i16()), Float(try i16()), Float(try i16())) / 1000

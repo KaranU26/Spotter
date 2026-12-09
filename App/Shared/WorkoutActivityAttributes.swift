@@ -11,6 +11,9 @@ nonisolated struct WorkoutActivityAttributes: ActivityAttributes {
         /// Set while resting.
         var restStart: Date?
         var restEnd: Date?
+
+        /// Showing a rest countdown at `now`. A stale activity (its stale date passed while the app was suspended) never is.
+        func isResting(now: Date, isStale: Bool) -> Bool { !isStale && restEnd.map { $0 > now } ?? false }
     }
 
     var workoutName: String

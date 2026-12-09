@@ -4,9 +4,9 @@ The app is called Spotter. The Xcode project, targets and Swift types still use 
 The app icon is a layered Icon Composer file (`App/Sources/AppIcon.icon`); `App/Icon/make-icon.py` regenerates it.
 
 A strength-training logger for iPhone, in the spirit of Hevy, where every exercise has a small rotatable 3D animation.
-Animations aren't videos or models: each is a 1–3 KB `.stk` file of joint positions, drawn on the phone in real time
-with Metal. The 71 bundled exercises take 175 KB together (variants like weighted or assisted pull-ups share
-their base exercise's file).
+Animations aren't videos or models: each is a 0.1–1.3 KB `.stk` file of joint positions (30 frames a second,
+delta-coded and compressed), drawn on the phone in real time with Metal at up to 120 fps. The 71 bundled exercises
+take 53 KB together (variants like weighted or assisted pull-ups share their base exercise's file).
 
 ## Layout
 
@@ -106,6 +106,9 @@ planned but not built.
 
 ### Running on a real iPhone
 
-The Simulator runs without signing. A real device needs your development team set on the Lift and LiftWidgets
-targets, because HealthKit and the App Group (`group.com.example.lift`) are signed capabilities. If you change the
-bundle IDs, change the App Group in `App/project.yml` and `WidgetSnapshot.appGroup` to match.
+The bundle IDs are `com.kubhi.spotter` (plus `.widgets` and `.tests`) and the App Group is
+`group.com.kubhi.spotter`, signed with team `343VM49F7W`. The team is `DEVELOPMENT_TEAM` in `App/project.yml`: set
+it there, not in Xcode's Signing tab, because `xcodegen` rewrites the project. To run on a phone: sign in to the
+developer account in Xcode → Settings → Accounts, connect the iPhone (iOS 26.1 or later), turn on Settings → Privacy
+& Security → Developer Mode, then `cd App && xcodegen && open Lift.xcodeproj`, pick the phone and Run. If you change
+the bundle IDs, change the App Group in `App/project.yml` and `WidgetSnapshot.appGroup` to match.

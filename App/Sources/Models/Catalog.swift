@@ -51,6 +51,8 @@ struct ExerciseInfo: Decodable, Identifiable, Hashable {
     let cameraYaw: Float
     let cameraPitch: Float
     var isCustom = false
+    /// A custom exercise hidden from the library and picker. History and routines still resolve it.
+    var isArchived = false
 
     private enum CodingKeys: String, CodingKey {
         case id, name, equipment, muscle, secondary, instructions, tracking, file, duration, thumbnail, cameraYaw, cameraPitch
@@ -60,7 +62,7 @@ struct ExerciseInfo: Decodable, Identifiable, Hashable {
     var muscleName: String { Muscles.name(muscle) }
     var group: MuscleGroup { MuscleGroup(muscle: muscle) }
 
-    static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.name == b.name && a.file == b.file }
+    static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.name == b.name && a.file == b.file && a.isArchived == b.isArchived }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
     init(custom: CustomExercise, animation base: ExerciseInfo?) {
@@ -77,6 +79,7 @@ struct ExerciseInfo: Decodable, Identifiable, Hashable {
         cameraYaw = base?.cameraYaw ?? 0.7
         cameraPitch = base?.cameraPitch ?? 0.2
         isCustom = true
+        isArchived = custom.isArchived
     }
 }
 
@@ -133,11 +136,13 @@ enum Muscles {
 @MainActor
 @Observable
 final class ExerciseCatalog {
-    /// Built-in and custom exercises, sorted by name.
+    /// Built-in and active custom exercises, sorted by name. Archived ones are left out; look them up by id.
     private(set) var exercises: [ExerciseInfo] = []
+    /// Archived custom exercises, sorted by name.
+    private(set) var archived: [ExerciseInfo] = []
     private(set) var builtIn: [ExerciseInfo] = []
     private var byID: [String: ExerciseInfo] = [:]
-    private var animations: [String: StickAnimation] = [:]
+    @ObservationIgnored private var animations: [String: StickAnimation] = [:]
     private let folder: URL?
 
     init(bundle: Bundle = .main) {
@@ -152,14 +157,22 @@ final class ExerciseCatalog {
 
     /// Merges the user's own exercises in. Call after creating, editing or deleting one.
     func reloadCustom(from context: ModelContext) {
-        let customs = (try? context.fetch(FetchDescriptor<CustomExercise>())) ?? []
+        let customs: [CustomExercise]
+        do {
+            customs = try context.fetch(FetchDescriptor<CustomExercise>())
+        } catch {
+            // Keep the current custom list rather than replacing it with an empty one.
+            print("⚠️ Couldn't reload custom exercises: \(error)")
+            return
+        }
         let builtInByID = Dictionary(uniqueKeysWithValues: builtIn.map { ($0.id, $0) })
         rebuild(custom: customs.map { ExerciseInfo(custom: $0, animation: $0.animationID.flatMap { builtInByID[$0] }) })
     }
 
     private func rebuild(custom: [ExerciseInfo]) {
-        exercises = Self.sorted(builtIn + custom)
-        byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        exercises = Self.sorted(builtIn + custom.filter { !$0.isArchived })
+        archived = Self.sorted(custom.filter(\.isArchived))
+        byID = Dictionary((exercises + archived).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     private static func sorted(_ list: [ExerciseInfo]) -> [ExerciseInfo] {

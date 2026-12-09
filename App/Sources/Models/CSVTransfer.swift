@@ -53,7 +53,8 @@ enum CSV {
     static func encode(_ rows: [[String]]) -> String {
         rows.map { row in
             row.map { field in
-                field.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" })
+                // Scalars, not Characters: "\r\n" is one Character and would otherwise slip past the check.
+                field.unicodeScalars.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" })
                     ? "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
                     : field
             }.joined(separator: ",")
@@ -68,6 +69,34 @@ enum CSV {
 }
 
 // MARK: - Export
+
+/// Keeps text a spreadsheet would run as a formula from doing so, reversibly.
+enum CSVText {
+    private static let triggers: Set<Unicode.Scalar> = ["=", "+", "-", "@", "\t", "\r"]
+
+    /// Prefixes text that a spreadsheet would run as a formula (=, +, -, @, tab, CR) with an apostrophe. Text that already
+    /// starts with an apostrophe gets one more, so `unescape` can tell it from escaped text. Works on scalars because
+    /// "\r\n" is a single Character.
+    static func escape(_ text: String) -> String {
+        guard let first = text.unicodeScalars.first, triggers.contains(first) || first == "'" else { return text }
+        return "'" + text
+    }
+
+    /// Reads a text column as written. An escaped value is unescaped and kept verbatim (it may be only a tab); anything
+    /// else is trimmed as before.
+    static func importText(_ raw: String) -> String {
+        let unescaped = unescape(raw)
+        return unescaped != raw ? unescaped : raw.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Undoes `escape`: drops one leading apostrophe when it's followed by another apostrophe or a trigger character.
+    static func unescape(_ text: String) -> String {
+        var scalars = text.unicodeScalars
+        guard scalars.first == "'", let second = scalars.dropFirst().first, second == "'" || triggers.contains(second) else { return text }
+        scalars.removeFirst()
+        return String(scalars)
+    }
+}
 
 /// One row per set, in the same column layout as Hevy's CSV export so other apps can read it.
 /// Weights in kg and distances in km regardless of the display unit; times are ISO 8601.
@@ -85,10 +114,10 @@ enum WorkoutExporter {
             for entry in workout.orderedExercises {
                 for (i, set) in entry.orderedSets.enumerated() where set.completed {
                     rows.append([
-                        workout.name, start, end, workout.notes,
-                        catalog.name(entry.exerciseID),
+                        CSVText.escape(workout.name), start, end, CSVText.escape(workout.notes),
+                        CSVText.escape(catalog.name(entry.exerciseID)),
                         entry.supersetGroup.map(String.init) ?? "",
-                        entry.notes,
+                        CSVText.escape(entry.notes),
                         String(i),
                         typeName(set.kind),
                         number(set.weight),
@@ -220,10 +249,12 @@ enum WorkoutImporter {
         var workouts: [ImportedWorkout] = []
         var keys: [String] = []
         var skipped = 0
+        let dayFirst = dayFirst(column: "start_time", rows, c)
 
         for row in rows {
             func v(_ name: String) -> String { c[name].flatMap { $0 < row.count ? row[$0] : nil }?.trimmingCharacters(in: .whitespaces) ?? "" }
-            guard let start = parseDate(v("start_time")) else { skipped += 1; continue }
+            func t(_ name: String) -> String { c[name].flatMap { $0 < row.count ? row[$0] : nil }.map(CSVText.importText) ?? "" }
+            guard let start = parseDate(v("start_time"), dayFirst: dayFirst) else { skipped += 1; continue }
             let key = v("title") + "|" + v("start_time")
             var set = ImportedSet()
             set.kind = kind(v("set_type"))
@@ -238,12 +269,13 @@ enum WorkoutImporter {
             if set.isEmpty { skipped += 1; continue }
 
             if keys.last != key {
-                let end = parseDate(v("end_time")) ?? start.addingTimeInterval(3600)
-                workouts.append(ImportedWorkout(name: v("title").isEmpty ? "Workout" : v("title"), start: start,
-                                                end: max(end, start.addingTimeInterval(60)), notes: v("description")))
+                let end = parseDate(v("end_time"), dayFirst: dayFirst) ?? start.addingTimeInterval(3600)
+                let title = t("title")
+                workouts.append(ImportedWorkout(name: title.isEmpty ? "Workout" : title, start: start,
+                                                end: max(end, start.addingTimeInterval(60)), notes: t("description")))
                 keys.append(key)
             }
-            append(set, exercise: v("exercise_title"), notes: v("exercise_notes"), superset: Int(v("superset_id")), to: &workouts[workouts.count - 1])
+            append(set, exercise: t("exercise_title"), notes: t("exercise_notes"), superset: Int(v("superset_id")), to: &workouts[workouts.count - 1])
         }
         return ImportResult(source: .hevy, workouts: workouts, skippedRows: skipped)
     }
@@ -254,11 +286,13 @@ enum WorkoutImporter {
         var workouts: [ImportedWorkout] = []
         var keys: [String] = []
         var skipped = 0
+        let dayFirst = dayFirst(column: "date", rows, c)
 
         for row in rows {
             func v(_ name: String) -> String { c[name].flatMap { $0 < row.count ? row[$0] : nil }?.trimmingCharacters(in: .whitespaces) ?? "" }
+            func t(_ name: String) -> String { c[name].flatMap { $0 < row.count ? row[$0] : nil }.map(CSVText.importText) ?? "" }
             func n(_ name: String) -> Double? { number(commaDecimals ? v(name).replacingOccurrences(of: ",", with: ".") : v(name)) }
-            guard let start = parseDate(v("date")) else { skipped += 1; continue }
+            guard let start = parseDate(v("date"), dayFirst: dayFirst) else { skipped += 1; continue }
             let key = v("date") + "|" + v("workout name")
 
             // A per-row unit column, when present, wins over the one chosen in the app.
@@ -278,11 +312,12 @@ enum WorkoutImporter {
 
             if keys.last != key {
                 let length = duration(v("duration")) ?? 3600
-                workouts.append(ImportedWorkout(name: v("workout name").isEmpty ? "Workout" : v("workout name"), start: start,
-                                                end: start.addingTimeInterval(max(length, 60)), notes: v("workout notes")))
+                let title = t("workout name")
+                workouts.append(ImportedWorkout(name: title.isEmpty ? "Workout" : title, start: start,
+                                                end: start.addingTimeInterval(max(length, 60)), notes: t("workout notes")))
                 keys.append(key)
             }
-            append(set, exercise: v("exercise name"), notes: v("notes"), superset: nil, to: &workouts[workouts.count - 1])
+            append(set, exercise: t("exercise name"), notes: t("notes"), superset: nil, to: &workouts[workouts.count - 1])
         }
         return ImportResult(source: .strong, workouts: workouts, skippedRows: skipped)
     }
@@ -328,18 +363,58 @@ enum WorkoutImporter {
         return found ? total : nil
     }
 
-    private static let formatters: [DateFormatter] = [
-        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "d MMM yyyy, HH:mm", "dd MMM yyyy, HH:mm",
-        "d MMM yyyy HH:mm", "MMM d, yyyy, h:mm a", "MM/dd/yyyy HH:mm", "dd/MM/yyyy HH:mm",
-    ].map { format in
+    private nonisolated static func formatter(_ format: String) -> DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = format
         return f
     }
 
-    static func parseDate(_ text: String) -> Date? {
+    private static let formatters: [DateFormatter] = [
+        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "d MMM yyyy, HH:mm", "dd MMM yyyy, HH:mm",
+        "d MMM yyyy HH:mm", "MMM d, yyyy, h:mm a",
+    ].map { formatter($0) }
+
+    /// Slash dates go only to these, never to the formatters above (which would misread "03/04/26" as year 3).
+    private static let slashFormatters: [String: DateFormatter] = Dictionary(uniqueKeysWithValues: [
+        "MM/dd/yyyy HH:mm", "dd/MM/yyyy HH:mm", "MM/dd/yy HH:mm", "dd/MM/yy HH:mm",
+    ].map { ($0, formatter($0)) })
+
+    /// Day/month/year with a 2- or 4-digit year; any other text containing "/" is not a date.
+    private static let slashDate = try! NSRegularExpression(pattern: #"^\s*\d{1,2}/\d{1,2}/(\d{4}|\d{2})(?!\d)"#)
+    /// Whether slash dates ("03/04/2026") in a file are day-first. Decided once per file from every date in it: a first number
+    /// above 12 means day-first, a second number above 12 means month-first, and an ambiguous file follows `locale`.
+    static func dayFirst(_ samples: [String], locale: Locale = .current) -> Bool {
+        guard let regex = try? NSRegularExpression(pattern: #"^\s*(\d{1,2})/(\d{1,2})/\d{2,4}"#) else { return false }
+        var firstOver12 = false, secondOver12 = false
+        for sample in samples {
+            let range = NSRange(sample.startIndex..., in: sample)
+            guard let match = regex.firstMatch(in: sample, range: range),
+                  let a = Range(match.range(at: 1), in: sample).flatMap({ Int(sample[$0]) }),
+                  let b = Range(match.range(at: 2), in: sample).flatMap({ Int(sample[$0]) }) else { continue }
+            if a > 12 { firstOver12 = true }
+            if b > 12 { secondOver12 = true }
+        }
+        if firstOver12 { return true }
+        if secondOver12 { return false }
+        let pattern = DateFormatter.dateFormat(fromTemplate: "dMy", options: 0, locale: locale) ?? ""
+        guard let d = pattern.firstIndex(of: "d"), let m = pattern.firstIndex(of: "M") else { return false }
+        return d < m
+    }
+
+    private static func dayFirst(column: String, _ rows: [[String]], _ c: [String: Int]) -> Bool {
+        guard let index = c[column] else { return false }
+        return dayFirst(rows.compactMap { $0.indices.contains(index) ? $0[index].trimmingCharacters(in: .whitespaces) : nil })
+    }
+
+    static func parseDate(_ text: String, dayFirst: Bool = false) -> Date? {
         guard !text.isEmpty else { return nil }
+        if text.contains("/") {
+            guard let match = slashDate.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+            let years = match.range(at: 1).length
+            let format = (dayFirst ? "dd/MM/" : "MM/dd/") + (years == 4 ? "yyyy" : "yy") + " HH:mm"
+            return slashFormatters[format]?.date(from: text.trimmingCharacters(in: .whitespaces))
+        }
         let iso = ISO8601DateFormatter()
         if let date = iso.date(from: text) { return date }
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

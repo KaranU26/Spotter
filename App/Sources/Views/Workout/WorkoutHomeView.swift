@@ -68,6 +68,11 @@ struct WorkoutHomeView: View {
 
     // MARK: Hero
 
+    /// An opaque sheet or full-screen cover is over the hero, so its 3D view can stop drawing.
+    private var coversHero: Bool {
+        creating || editing != nil || session.isExpanded || session.justFinished != nil
+    }
+
     /// The routine you did longest ago.
     private var upNext: Routine? {
         routines.filter { !$0.exercises.isEmpty }
@@ -81,7 +86,7 @@ struct WorkoutHomeView: View {
             let done = workout.completedSets.count, total = workout.exercises.flatMap(\.sets).count
             VStack(alignment: .leading, spacing: 18) {
                 HeroStage(info: current.flatMap { catalog[$0.exerciseID] },
-                          caption: current.map { "Now: \(catalog.name($0.exerciseID))" })
+                          caption: current.map { "Now: \(catalog.name($0.exerciseID))" }, active: !coversHero)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         LiveDot()
@@ -105,7 +110,7 @@ struct WorkoutHomeView: View {
             let first = routine.orderedExercises.first
             VStack(alignment: .leading, spacing: 18) {
                 HeroStage(info: first.flatMap { catalog[$0.exerciseID] },
-                          caption: first.map { "First up: \(catalog.name($0.exerciseID))" })
+                          caption: first.map { "First up: \(catalog.name($0.exerciseID))" }, active: !coversHero)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(lastDone(routine))
                         .font(.system(size: TypeScale.size(14), weight: .semibold))
@@ -132,7 +137,7 @@ struct WorkoutHomeView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 18) {
-                HeroStage(info: catalog["back-squat"] ?? catalog.exercises.first, caption: nil)
+                HeroStage(info: catalog["back-squat"] ?? catalog.exercises.first, caption: nil, active: !coversHero)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(finished.isEmpty ? "Log your first workout" : "Start a workout")
                         .font(.display(30, .heavy)).foregroundStyle(Theme.chalk)
@@ -222,7 +227,7 @@ struct WorkoutHomeView: View {
             VStack(spacing: 10) {
                 ForEach(shown) { routine in
                     RoutineRow(routine: routine, onStart: { start(routine) }, onOpen: { openRoutine(routine, folders: folders) })
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.97)), reduceMotion: reduceMotion))
                 }
             }
         }
@@ -517,6 +522,7 @@ struct RoutineEditorView: View {
                     let rest = UserDefaults.standard.object(forKey: "defaultRest") as? Int ?? 90
                     items += picked.map { Item(exerciseID: $0.id, restSeconds: rest, sets: [PlannedSet(), PlannedSet(), PlannedSet()]) }
                 }
+                .environment(\.exerciseDetailInsideEditor, true)
                 .overlayHost()
             }
             .sheet(isPresented: $reordering, onDismiss: normalizeSupersets) {
@@ -554,6 +560,7 @@ struct RoutineEditorView: View {
                 .foregroundStyle(Theme.chalk)
                 .frame(width: 34, height: 34)
                 .background(Theme.steel, in: Circle())
+                .minimumHitTarget()
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("Exercise options")
@@ -593,6 +600,7 @@ struct RoutineEditorView: View {
                     .foregroundStyle(SetText.color(set.wrappedValue.kind))
                     .frame(width: 30, height: 30)
                     .background(Theme.steel.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    .minimumHitTarget(width: false)
             }
             .frame(width: 32)
             Spacer().frame(maxWidth: .infinity)
@@ -601,21 +609,21 @@ struct RoutineEditorView: View {
                 NumberField(value: Binding(get: { set.wrappedValue.weight.map(unit.fromKg) },
                                            set: { set.wrappedValue.weight = $0.map(unit.toKg) }),
                             placeholder: "–", decimals: true)
-                    .frame(width: 60)
-                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: 50)
+                    .frame(width: SetTable.width(60))
+                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: SetTable.width(50))
             case .reps:
-                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: 70)
+                NumberField(value: intBinding(set, \.reps), placeholder: "–", decimals: false).frame(width: SetTable.width(70))
             case .duration:
-                NumberField(value: intBinding(set, \.seconds), placeholder: "–", decimals: false).frame(width: 70)
+                NumberField(value: intBinding(set, \.seconds), placeholder: "–", decimals: false).frame(width: SetTable.width(70))
             case .distanceDuration:
                 NumberField(value: Binding(get: { set.wrappedValue.distance.map(unit.fromMetres) },
                                            set: { set.wrappedValue.distance = $0.map(unit.toMetres) }),
                             placeholder: "–", decimals: true)
-                    .frame(width: 60)
+                    .frame(width: SetTable.width(60))
                 NumberField(value: Binding(get: { set.wrappedValue.seconds.map { Double($0) / 60 } },
                                            set: { set.wrappedValue.seconds = $0.map { Int(($0 * 60).rounded()) } }),
                             placeholder: "–", decimals: true)
-                    .frame(width: 50)
+                    .frame(width: SetTable.width(50))
             }
             Color.clear.frame(width: 34, height: 1)
         }
@@ -691,14 +699,14 @@ struct ReorderItemsView: View {
 struct HeroStage: View {
     let info: ExerciseInfo?
     let caption: String?
+    var active = true
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.stage, style: .continuous)
         ZStack(alignment: .topLeading) {
             if let info {
-                ExerciseAnimationView(info: info, outline: 1.5, spin: false)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                ExerciseAnimationView(info: info, outline: 1.5, spin: false, active: active, interactive: false,
+                                      figureAccessibilityHidden: true)
             } else {
                 LinearGradient(colors: [Theme.stageTop, Theme.stageFloor], startPoint: .top, endPoint: .bottom)
             }

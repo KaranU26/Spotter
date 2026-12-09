@@ -9,6 +9,7 @@ struct MusclesWorkedCard: View {
     let info: ExerciseInfo
 
     @State private var focused: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var main: [String] { [info.muscle].filter { MuscleMapData.mapped.contains($0) } }
     private var helpers: [String] { info.secondary.filter { MuscleMapData.mapped.contains($0) && $0 != info.muscle } }
@@ -37,7 +38,7 @@ struct MusclesWorkedCard: View {
                             .font(.system(size: TypeScale.size(15)))
                             .foregroundStyle(Theme.chalk.opacity(0.85))
                             .fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .transition(Motion.transition(.opacity.combined(with: .move(edge: .top)), reduceMotion: reduceMotion))
                             .id(focused)
                     } else {
                         Text("Tap a muscle to see what it does here.")
@@ -45,7 +46,7 @@ struct MusclesWorkedCard: View {
                             .foregroundStyle(Theme.ash)
                     }
                 }
-                .animation(Motion.snappy, value: focused)
+                .animation(Motion.response(reduceMotion), value: focused)
             }
             .cardSurface()
         }
@@ -157,17 +158,44 @@ struct AnatomyView: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
+    @State private var loaded: (key: String, image: UIImage)?
+    /// False once scrolled out of a scroll view, so an off-screen chart lets go of its image.
+    @State private var onScreen = true
 
     var body: some View {
         VStack(spacing: 6) {
             GeometryReader { geo in
-                if let image = AnatomyRenderer.shared.image(back: back, highlight: highlight, size: geo.size,
-                                                             scale: scale, dark: scheme == .dark) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .transition(.opacity)
-                        .id(highlight.primary.map(\.rawValue).sorted())
+                let dark = scheme == .dark
+                let key = AnatomyRenderer.key(back: back, highlight: highlight, size: geo.size, scale: scale, dark: dark)
+                Group {
+                    if onScreen, let image = AnatomyRenderer.shared.cached(back: back, highlight: highlight, size: geo.size, scale: scale, dark: dark)
+                        ?? (loaded?.key == key ? loaded?.image : nil) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .transition(.opacity)
+                            .id(highlight.primary.map(\.rawValue).sorted())
+                    } else {
+                        Color.clear
+                    }
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
+                .task(id: onScreen ? key : "") {
+                    guard onScreen, let image = await AnatomyRenderer.shared.image(back: back, highlight: highlight, size: geo.size,
+                                                                          scale: scale, dark: dark),
+                          !Task.isCancelled
+                    else { return }
+                    // On a highlight change a figure is already showing, so let the new one fade in with it.
+                    if loaded != nil {
+                        withAnimation(Motion.snappy) { loaded = (key, image) }
+                    } else {
+                        loaded = (key, image)
+                    }
+                }
+                .onDisappear { loaded = nil }
+            }
+            .onScrollVisibilityChange(threshold: 0.01) { visible in
+                onScreen = visible
+                if !visible { loaded = nil }
             }
             .animation(Motion.snappy, value: highlight)
             Text(back ? "Back" : "Front").font(.system(size: TypeScale.size(12), weight: .semibold)).foregroundStyle(Theme.ash)
@@ -175,45 +203,60 @@ struct AnatomyView: View {
     }
 }
 
-/// Renders and caches the front and back views of the athlete for a highlight.
+/// Renders and caches the front and back views of the athlete for a highlight, within a memory budget.
 @MainActor
 final class AnatomyRenderer {
     static let shared = AnatomyRenderer()
-    private var cache: [String: UIImage] = [:]
+    private let cache = RenderedImageCache(name: "anatomy", costLimit: 16 * 1024 * 1024)
 
-    func image(back: Bool, highlight: MuscleHighlight, size: CGSize, scale: CGFloat, dark: Bool) -> UIImage? {
-        guard size.width > 1, size.height > 1, let renderer = StickRenderer.shared, let model = BodyModel.athlete else { return nil }
-        let key = [back ? "B" : "F", dark ? "D" : "L", "\(Int(size.width))x\(Int(size.height))@\(Int(scale))",
-                   highlight.primary.map(\.rawValue).sorted().map(String.init).joined(separator: ","),
-                   highlight.secondary.map(\.rawValue).sorted().map(String.init).joined(separator: ",")].joined(separator: "|")
-        if let cached = cache[key] { return cached }
+    /// Rounds each side up to a multiple of 8 points (at least 8), so layout sizes a point apart share one image.
+    nonisolated static func bucket(_ size: CGSize) -> CGSize {
+        func up(_ v: CGFloat) -> CGFloat { max(8, (v / 8).rounded(.up) * 8) }
+        return CGSize(width: up(size.width), height: up(size.height))
+    }
 
-        // Card colour behind him, so the render sits on the card with only his contact shadow.
-        let card: SIMD3<Float> = dark ? [0.106, 0.110, 0.122] : [0.953, 0.953, 0.957]
-        let backdrop = Backdrop(top: card, bottom: card, glow: 0, line: card)
-        var tint = highlight
-        tint.color = dark ? [1.0, 0.78, 0.17] : [0.93, 0.29, 0.08]
-        // Arms lowered from the model's A-pose to a relaxed stance, like an anatomy chart.
-        var pose = model.restPose
-        for (shoulder, elbow, wrist, sign) in [(Joint.shoulderL, Joint.elbowL, Joint.wristL, Float(-1)), (.shoulderR, .elbowR, .wristR, 1)] {
-            let turn = simd_quatf(angle: sign * 0.42, axis: [0, 0, 1])
-            let s = pose[shoulder]
-            pose[elbow] = s + turn.act(pose[elbow] - s)
-            pose[wrist] = s + turn.act(pose[wrist] - s)
+    static func key(back: Bool, highlight: MuscleHighlight, size: CGSize, scale: CGFloat, dark: Bool) -> String {
+        let size = bucket(size)
+        return [back ? "B" : "F", dark ? "D" : "L", "\(Int(size.width))x\(Int(size.height))@\(Int(scale))",
+                highlight.primary.map(\.rawValue).sorted().map(String.init).joined(separator: ","),
+                highlight.secondary.map(\.rawValue).sorted().map(String.init).joined(separator: ",")].joined(separator: "|")
+    }
+
+    func cached(back: Bool, highlight: MuscleHighlight, size: CGSize, scale: CGFloat, dark: Bool) -> UIImage? {
+        guard size.width > 1, size.height > 1 else { return nil }
+        return cache.cached(Self.key(back: back, highlight: highlight, size: size, scale: scale, dark: dark))
+    }
+
+    func image(back: Bool, highlight: MuscleHighlight, size: CGSize, scale: CGFloat, dark: Bool) async -> UIImage? {
+        guard size.width > 1, size.height > 1 else { return nil }
+        let size = Self.bucket(size)
+        return await cache.image(Self.key(back: back, highlight: highlight, size: size, scale: scale, dark: dark)) {
+            guard let renderer = StickRenderer.shared, let model = BodyModel.athlete else { return nil }
+            // Card colour behind him, so the render sits on the card with only his contact shadow.
+            let card: SIMD3<Float> = dark ? [0.106, 0.110, 0.122] : [0.953, 0.953, 0.957]
+            let backdrop = Backdrop(top: card, bottom: card, glow: 0, line: card)
+            var tint = highlight
+            tint.color = dark ? [1.0, 0.78, 0.17] : [0.93, 0.29, 0.08]
+            // Arms lowered from the model's A-pose to a relaxed stance, like an anatomy chart.
+            var pose = model.restPose
+            for (shoulder, elbow, wrist, sign) in [(Joint.shoulderL, Joint.elbowL, Joint.wristL, Float(-1)), (.shoulderR, .elbowR, .wristR, 1)] {
+                let turn = simd_quatf(angle: sign * 0.42, axis: [0, 0, 1])
+                let s = pose[shoulder]
+                pose[elbow] = s + turn.act(pose[elbow] - s)
+                pose[wrist] = s + turn.act(pose[wrist] - s)
+            }
+            let height = pose[.head].y + 0.14
+            let aspect = Float(size.width / size.height)
+            let fov: Float = 22 * .pi / 180
+            // Far enough that his whole height fits, whichever is tighter: height or width.
+            let fit = max(height * 1.08, 0.75 / aspect)
+            let camera = OrbitCamera(target: [0, height / 2 - 0.02, 0], yaw: back ? .pi : 0, pitch: 0.04,
+                                     distance: fit / 2 / tan(fov / 2), fovY: fov)
+            let scene = StickScene(name: "anatomy", shapes: [], focus: camera.target, pose: pose, relaxedHands: true)
+            guard let cg = try? await renderer.snapshotAsync(scene, camera: camera, width: Int(size.width * scale), height: Int(size.height * scale),
+                                                             outlinePixels: Float(scale * 0.9), backdrop: backdrop, highlight: tint)
+            else { return nil }
+            return UIImage(cgImage: cg, scale: scale, orientation: .up)
         }
-        let height = pose[.head].y + 0.14
-        let aspect = Float(size.width / size.height)
-        let fov: Float = 22 * .pi / 180
-        // Far enough that his whole height fits, whichever is tighter: height or width.
-        let fit = max(height * 1.08, 0.75 / aspect)
-        let camera = OrbitCamera(target: [0, height / 2 - 0.02, 0], yaw: back ? .pi : 0, pitch: 0.04,
-                                 distance: fit / 2 / tan(fov / 2), fovY: fov)
-        let scene = StickScene(name: "anatomy", shapes: [], focus: camera.target, pose: pose, relaxedHands: true)
-        guard let cg = try? renderer.snapshot(scene, camera: camera, width: Int(size.width * scale), height: Int(size.height * scale),
-                                              outlinePixels: Float(scale * 0.9), backdrop: backdrop, highlight: tint)
-        else { return nil }
-        let image = UIImage(cgImage: cg, scale: scale, orientation: .up)
-        cache[key] = image
-        return image
     }
 }

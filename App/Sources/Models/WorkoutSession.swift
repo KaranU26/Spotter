@@ -19,12 +19,11 @@ final class WorkoutSession {
 
     private(set) var restEnd: Date?
     private(set) var restTotal: TimeInterval = 0
+    /// The set whose tick started the current rest; the logger shows the countdown under it.
+    private(set) var restAfterSet: AnyHashable?
     private var restTask: Task<Void, Never>?
     /// Exercise of the most recently ticked set, shown on the Lock Screen.
     private var currentExercise = ""
-    /// The routine this workout was started from and its previous `lastStartedAt`, so discarding the workout
-    /// doesn't count as having done the routine (which would also skip it in the "up next" rotation).
-    private var startedRoutine: (routine: Routine, previous: Date?)?
 
     private let context: ModelContext
     private let catalog: ExerciseCatalog
@@ -34,6 +33,10 @@ final class WorkoutSession {
         UNUserNotificationCenter.current().delegate = RestNotificationDelegate.shared
         self.context = context
         self.catalog = catalog
+        activity.current = { [weak self] in
+            guard let self, let workout = self.workout else { return nil }
+            return (workout.uuid, self.activityState)
+        }
         let open = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil }, sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         if let workout = try? context.fetch(open).first {
             attach(workout)
@@ -51,7 +54,9 @@ final class WorkoutSession {
     }
 
     func start(_ routine: Routine) {
+        guard self.workout == nil else { return }
         let workout = Workout(name: routine.name)
+        workout.routineID = routine.stableID()
         for (i, planned) in routine.orderedExercises.enumerated() {
             let entry = WorkoutExercise(exerciseID: planned.exerciseID, order: i, restSeconds: planned.restSeconds,
                                         supersetGroup: planned.supersetGroup)
@@ -61,8 +66,6 @@ final class WorkoutSession {
             if entry.sets.isEmpty { entry.sets = [WorkoutSet(order: 0)] }
             workout.exercises.append(entry)
         }
-        startedRoutine = (routine, routine.lastStartedAt)
-        routine.lastStartedAt = .now
         begin(workout)
     }
 
@@ -117,6 +120,7 @@ final class WorkoutSession {
         guard completed else { return }
         currentExercise = nextExercise(after: entry).map { catalog.name($0.exerciseID) } ?? ""
         if entry.restSeconds > 0, editor.isLastInSuperset(entry) {
+            restAfterSet = set.rowID
             startRest(seconds: entry.restSeconds)
         } else {
             updateActivity()
@@ -170,6 +174,9 @@ final class WorkoutSession {
         updateActivity()
     }
 
+    /// The rest task can wake long after the rest ended (app suspended). Only alert when it's on time.
+    nonisolated static func shouldAlertRestOver(end: Date, now: Date) -> Bool { now.timeIntervalSince(end) < 2 }
+
     private func scheduleRestEnd(_ end: Date) {
         restTask?.cancel()
         restEnd = end
@@ -186,9 +193,11 @@ final class WorkoutSession {
         restTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
             guard !Task.isCancelled, let self else { return }
-            Haptics.restOver()
-            // The haptic alone misses anyone not holding the phone; VoiceOver users hear it.
-            UIAccessibility.post(notification: .announcement, argument: "Rest over. Time for your next set.")
+            if Self.shouldAlertRestOver(end: end, now: .now) {
+                Haptics.restOver()
+                // The haptic alone misses anyone not holding the phone; VoiceOver users hear it.
+                UIAccessibility.post(notification: .announcement, argument: "Rest over. Time for your next set.")
+            }
             self.restEnd = nil
             self.updateActivity()
         }
@@ -233,6 +242,7 @@ final class WorkoutSession {
         workout.name = name.trimmingCharacters(in: .whitespaces).isEmpty ? Self.defaultName(at: workout.startedAt) : name
         workout.notes = notes
         workout.endedAt = .now
+        RoutineHistory.markDone(workout, in: context)
         context.saveOrLog()
         close()
         justFinished = workout
@@ -246,14 +256,12 @@ final class WorkoutSession {
 
     func discard() {
         guard let workout else { return }
-        if let started = startedRoutine { started.routine.lastStartedAt = started.previous }
         context.delete(workout)
         context.saveOrLog()
         close()
     }
 
     private func close() {
-        startedRoutine = nil
         restTask?.cancel()
         restEnd = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
@@ -269,6 +277,18 @@ final class WorkoutSession {
     }
 }
 
+enum RoutineHistory {
+    /// Stamps the routine a finished workout was started from as done at the workout's start time. The caller saves.
+    @MainActor static func markDone(_ workout: Workout, in context: ModelContext) {
+        guard let id = workout.routineID else { return }
+        var descriptor = FetchDescriptor<Routine>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        guard let routine = try? context.fetch(descriptor).first else { return }
+        if let last = routine.lastStartedAt, last >= workout.startedAt { return }
+        routine.lastStartedAt = workout.startedAt
+    }
+}
+
 /// Lets the rest-over notification play its sound while the app is open, so someone who put the phone down on
 /// the bench still hears it. No banner: the rest bar already shows it on screen.
 nonisolated final class RestNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
@@ -277,5 +297,28 @@ nonisolated final class RestNotificationDelegate: NSObject, UNUserNotificationCe
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
         async -> UNNotificationPresentationOptions {
         notification.request.identifier == "rest" ? [.sound] : [.banner, .sound]
+    }
+}
+
+extension Date {
+    /// From `now` until this date, for `Text(timerInterval:)`. Once this date has passed it's the empty range at this date
+    /// (the text shows 0:00), because `now...self` would trap with the lower bound above the upper.
+    func countdownRange(from now: Date = .now) -> ClosedRange<Date> {
+        min(now, self)...self
+    }
+}
+
+/// How far through a rest the bar and ring are. Pure, so it can be tested.
+enum RestProgress {
+    /// Fraction of the rest left at `date`, clamped to 0...1. `total` <= 0 counts as 1 second.
+    static func fraction(end: Date, total: TimeInterval, at date: Date) -> Double {
+        let span = total > 0 ? total : 1
+        return min(max(end.timeIntervalSince(date) / span, 0), 1)
+    }
+
+    /// The tick dates line up with whole seconds before `end`, so the bar moves when the countdown text changes.
+    static func tickStart(end: Date, now: Date) -> Date {
+        guard end > now else { return now }
+        return end.addingTimeInterval(-ceil(end.timeIntervalSince(now)))
     }
 }

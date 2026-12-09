@@ -28,7 +28,7 @@ struct ActiveWorkoutView: View {
         @Bindable var workout = workout
         return WorkoutLogList(editor: editor, onToggle: { set, entry, previous in
             session.toggle(set, in: entry, previous: previous)
-        }) {
+        }, parentCovers: showFinish) {
             Section {
                 VStack(alignment: .leading, spacing: 18) {
                     TextField("Workout name", text: $workout.name)
@@ -98,7 +98,7 @@ struct ActiveWorkoutView: View {
         .environment(\.keypad, keypad)
         .safeAreaInset(edge: .bottom) {
             ZStack {
-                if keypad.active != nil {
+                if keypad.isOpen {
                     KeypadPanel(controller: keypad, restEnd: session.restEnd)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                 } else if session.restEnd != nil {
@@ -107,7 +107,7 @@ struct ActiveWorkoutView: View {
                 }
             }
             .animation(Motion.response(reduceMotion), value: session.restEnd == nil)
-            .animation(Motion.response(reduceMotion), value: keypad.active == nil)
+            .animation(Motion.response(reduceMotion), value: keypad.isOpen)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keypad.close()

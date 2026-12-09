@@ -13,6 +13,9 @@ struct DataTransferSection: View {
     @Environment(\.overlay) private var overlay
     @State private var importing = false
     @State private var preview: ImportPreview?
+    @State private var earlier: [(url: URL, date: Date)] = []
+    /// One database export at a time.
+    @State private var exporting = false
 
     struct ImportPreview: Identifiable {
         let id = UUID()
@@ -32,7 +35,16 @@ struct DataTransferSection: View {
             ValueRow(title: "Import from Strong or Hevy", icon: "square.and.arrow.down", value: "", showsChevron: false) {
                 importing = true
             }
+            ForEach(earlier, id: \.url) { store in
+                ValueRow(title: "Earlier database", icon: "externaldrive.badge.timemachine",
+                         value: store.date.formatted(.dateTime.day().month().year().hour().minute()),
+                         showsChevron: false) {
+                    shareStore(store.url)
+                }
+                .disabled(exporting)
+            }
         }
+        .task { earlier = DatabaseLocation.earlierStores() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
             switch result {
             case let .success(url):
@@ -55,6 +67,21 @@ struct DataTransferSection: View {
                               + (o.duplicates > 0 ? ", skipped \(o.duplicates)" : ""), icon: "square.and.arrow.down")
             }
             .overlayHost()
+        }
+    }
+
+    /// Zips an earlier database's files (the store, its WAL and SHM, and its photo folder) and opens the share sheet.
+    private func shareStore(_ store: URL) {
+        guard !exporting else { return }
+        exporting = true
+        Task {
+            defer { exporting = false }
+            do {
+                let zip = try await Task.detached { try DatabaseFiles.archive(DatabaseFiles.items(for: store)) }.value
+                ShareSheet.present(zip)
+            } catch {
+                overlay.toast("Couldn't prepare the files: \(error.localizedDescription)", icon: "exclamationmark")
+            }
         }
     }
 
@@ -130,6 +157,7 @@ struct ImportPreviewView: View {
                 ExercisePickerView(title: "Match \"\(choice.name)\"", allowsMultiple: false) { picked in
                     if let info = picked.first { mapping[choice.name] = .some(info.id) }
                 }
+                .environment(\.exerciseDetailInsideEditor, true)
                 .overlayHost()
             }
             .onAppear {
@@ -199,7 +227,7 @@ struct ImportPreviewView: View {
                                 Text(name).foregroundStyle(.primary).lineLimit(1)
                                 Text(id.map { "→ \(catalog.name($0))" } ?? "New custom exercise")
                                     .font(.caption)
-                                    .foregroundStyle(id == nil ? Color.orange : .secondary)
+                                    .foregroundStyle(id == nil ? Theme.signalText : .secondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)

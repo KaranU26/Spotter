@@ -89,7 +89,7 @@ struct PlateCalculatorView: View {
                     HStack {
                         Text("Target")
                         Spacer()
-                        NumberField(value: $target, placeholder: WeightUnit.format(unit.fromKg(targetKg)), decimals: true)
+                        NumberField(value: $target, placeholder: EditableNumber.format(unit.fromKg(targetKg)), decimals: true)
                             .frame(width: 100)
                         Text(unit.rawValue).foregroundStyle(.secondary)
                     }
@@ -119,7 +119,7 @@ struct PlateCalculatorView: View {
                         Label("\(WeightUnit.format(load.remainder)) \(unit.rawValue) short of the target with standard plates. Loaded: \(WeightUnit.format(total - load.remainder)) \(unit.rawValue).",
                               systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.signalText)
                     }
                 }
             }
@@ -135,7 +135,6 @@ struct PlateCalculatorView: View {
             }
             .onAppear { barKg = PlateMath.bar(for: unit) }
         }
-        .presentationDetents([.medium, .large])
     }
 
     static func grouped(_ plates: [Double]) -> [(plate: Double, count: Int)] {
@@ -221,7 +220,7 @@ struct WarmupView: View {
                     HStack {
                         Text("Working weight")
                         Spacer()
-                        NumberField(value: $working, placeholder: suggested.map { WeightUnit.format($0) } ?? "0", decimals: true)
+                        NumberField(value: $working, placeholder: suggested.map { EditableNumber.format($0) } ?? "0", decimals: true)
                             .frame(width: 100)
                         Text(unit.rawValue).foregroundStyle(.secondary)
                     }
@@ -234,7 +233,7 @@ struct WarmupView: View {
                     }
                     ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
                         HStack {
-                            Text("W").font(.subheadline.bold()).foregroundStyle(Theme.gold).frame(width: 24)
+                            Text("W").font(.subheadline.bold()).foregroundStyle(Theme.signalText).frame(width: 24)
                             Text("\(WeightUnit.format(set.weight)) \(unit.rawValue)").monospacedDigit()
                             Spacer()
                             Text("× \(set.reps)").monospacedDigit().foregroundStyle(.secondary)
@@ -261,7 +260,6 @@ struct WarmupView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     static func warmups(working: Double, bar: Double, unit: WeightUnit, usesBar: Bool) -> [(weight: Double, reps: Int)] {

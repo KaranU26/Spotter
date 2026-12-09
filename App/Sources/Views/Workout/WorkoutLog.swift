@@ -11,6 +11,8 @@ enum ExerciseAction {
 struct WorkoutLogList<Header: View, Footer: View>: View {
     let editor: WorkoutEditor
     let onToggle: (WorkoutSet, WorkoutExercise, WorkoutSet?) -> Void
+    /// True while the owner has something large presented over the whole list (the Finish sheet).
+    var parentCovers = false
     @ViewBuilder var header: Header
     @ViewBuilder var footer: Footer
 
@@ -26,6 +28,8 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
     @State private var reordering = false
     @State private var warmingUp: WorkoutExercise?
     @State private var plates: WorkoutExercise?
+    /// Where the medium-detent sheets (superset, warm-up, plates) currently sit.
+    @State private var detent: PresentationDetent = .medium
 
     var body: some View {
         let workout = editor.workout
@@ -39,7 +43,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
                 ExerciseLogSection(entry: entry, previous: previous[entry.exerciseID] ?? [], best: bests[entry.exerciseID], editor: editor,
                                    supersetLetter: entry.supersetGroup.flatMap { letters[$0] },
                                    onToggle: { set, prev in onToggle(set, entry, prev) },
-                                   onAction: { handle($0, entry) })
+                                   onAction: { handle($0, entry) }, covered: covered)
             }
 
             Section {
@@ -57,9 +61,9 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         }
         .listSectionSpacing(16)
         .inkList()
-        .onChange(of: keypad?.active?.scrollID) { _, id in
-            // Row ids are PersistentIdentifiers; scrollTo matches on the concrete type, not AnyHashable.
-            guard let row = id?.base as? PersistentIdentifier else { return }
+        .onChange(of: keypad?.activeScrollID) { _, id in
+            // Row ids are `WorkoutSet.rowID` (AnyHashable), the same type `ForEach` is keyed by, so scrollTo matches.
+            guard let row = id else { return }
             // Wait for the keypad's inset to reach the list, then lift the row into the space above it.
             Task {
                 try? await Task.sleep(for: .milliseconds(80))
@@ -68,41 +72,60 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0, showsStart: false) }
+        .navigationDestination(for: ExerciseInfo.self) { ExerciseDetailView(info: $0, showsStart: false).environment(\.exerciseDetailInsideEditor, true) }
         .task(id: workout.exercises.map(\.exerciseID)) {
             for id in Set(workout.exercises.map(\.exerciseID)) where previous[id] == nil {
                 let sessions = Stats.sessions(of: id, in: editor.context).filter { $0.workout != workout }
                 previous[id] = sessions.first { $0.date < workout.startedAt }?.sets ?? []
                 let earlier = sessions.filter { $0.date < workout.startedAt }
-                if !earlier.isEmpty { bests[id] = ExerciseRecords(sets: earlier.flatMap(\.sets)) }
+                if !earlier.isEmpty { bests[id] = ExerciseRecords(sets: earlier.flatMap(\.sets), tracking: catalog[id]?.tracking ?? .weightReps) }
             }
         }
         .sheet(isPresented: $showPicker) {
-            ExercisePickerView { editor.add($0) }.overlayHost()
+            ExercisePickerView { editor.add($0) }.environment(\.exerciseDetailInsideEditor, true).overlayHost()
         }
         .sheet(item: $replacing) { entry in
             ExercisePickerView(title: "Replace Exercise", allowsMultiple: false, similarTo: entry.exerciseID) { picked in
-                if let info = picked.first { editor.replace(entry, with: info) }
+                if let info = picked.first {
+                    editor.replace(entry, with: info, previousTracking: catalog[entry.exerciseID]?.tracking)
+                }
             }
+            .environment(\.exerciseDetailInsideEditor, true)
             .overlayHost()
         }
-        .sheet(item: $pairing) { entry in
-            SupersetPickerView(entry: entry, editor: editor).overlayHost()
+        .sheet(item: $pairing, onDismiss: { detent = .medium }) { entry in
+            SupersetPickerView(entry: entry, editor: editor)
+                .presentationDetents([.medium, .large], selection: $detent)
+                .overlayHost()
         }
         .sheet(isPresented: $reordering) {
             ReorderExercisesView(editor: editor).overlayHost()
         }
-        .sheet(item: $warmingUp) { entry in
-            WarmupView(entry: entry, editor: editor, previous: previous[entry.exerciseID] ?? []).overlayHost()
+        .sheet(item: $warmingUp, onDismiss: { detent = .medium }) { entry in
+            WarmupView(entry: entry, editor: editor, previous: previous[entry.exerciseID] ?? [])
+                .presentationDetents([.medium, .large], selection: $detent)
+                .overlayHost()
         }
-        .sheet(item: $plates) { entry in
-            PlateCalculatorView(targetKg: Self.plateTarget(entry, previous: previous[entry.exerciseID] ?? [])).overlayHost()
+        .sheet(item: $plates, onDismiss: { detent = .medium }) { entry in
+            PlateCalculatorView(targetKg: Self.plateTarget(entry, previous: previous[entry.exerciseID] ?? []))
+                .presentationDetents([.medium, .large], selection: $detent)
+                .overlayHost()
         }
+    }
+
+    /// A sheet hides the list, so expanded form animations can stop drawing. The Add and Replace pickers and the
+    /// reorder sheet set no detents (always large); superset, warm-up and plates count only once dragged to large.
+    private var covered: Bool {
+        let largeOnly = showPicker || replacing != nil || reordering
+        let adjustable = pairing != nil || warmingUp != nil || plates != nil
+        return parentCovers || largeOnly || (adjustable && detent == .large)
     }
 
     private func handle(_ action: ExerciseAction, _ entry: WorkoutExercise) {
         switch action {
-        case .replace: replacing = entry
+        case .replace:
+            keypad?.close()
+            replacing = entry
         case .superset: pairing = entry
         case .removeFromSuperset: withAnimation { editor.removeFromSuperset(entry) }
         case .reorder: reordering = true
@@ -111,6 +134,7 @@ struct WorkoutLogList<Header: View, Footer: View>: View {
         case .remove:
             let name = catalog.name(entry.exerciseID)
             let snapshot = withAnimation(Motion.snappy) { editor.removeForUndo(entry) }
+            keypad?.closeIfDetached()
             Haptics.remove()
             overlay.toast("Removed \(name)", icon: "trash", actionTitle: "Undo", silent: true) {
                 withAnimation(Motion.snappy) { editor.restore(snapshot) }
@@ -137,12 +161,16 @@ struct ExerciseLogSection: View {
     let supersetLetter: String?
     let onToggle: (WorkoutSet, WorkoutSet?) -> Void
     let onAction: (ExerciseAction) -> Void
+    /// True while a sheet covers the list.
+    var covered = false
 
     @Environment(ExerciseCatalog.self) private var catalog
+    @Environment(WorkoutSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
     @AppStorage("rpeEnabled") private var rpeEnabled = false
     @Environment(\.overlay) private var overlay
+    @Environment(\.keypad) private var keypad
     /// The figure demonstrating the lift, opened from the thumbnail.
     @State private var showForm = false
 
@@ -194,12 +222,12 @@ struct ExerciseLogSection: View {
             .listRowBackground(SupersetRowBackground(letter: supersetLetter))
 
             if showForm, let info {
-                ExerciseAnimationView(info: info)
+                ExerciseAnimationView(info: info, active: !covered)
                     .frame(height: 230)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.field + 4, style: .continuous))
                     .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 8, trailing: 12))
                     .listRowBackground(Theme.iron)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                    .transition(Motion.transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)), reduceMotion: reduceMotion))
             }
 
             TextField("Notes", text: $entry.notes, axis: .vertical)
@@ -235,21 +263,26 @@ struct ExerciseLogSection: View {
             SetHeaderRow(tracking: tracking, unit: unit, showRPE: rpeEnabled)
 
             let sets = entry.orderedSets
-            ForEach(Array(sets.enumerated()), id: \.element.persistentModelID) { index, set in
+            ForEach(Array(sets.enumerated()), id: \.element.rowID) { index, set in
                 let prev = Self.matchingPrevious(for: index, in: sets, previous: previous)
                 let setNumber = number(of: set, in: sets)
                 let slot = KeypadSlot(exerciseOrder: entry.order, setIndex: index,
                                       title: "\(catalog.name(entry.exerciseID)), \(set.kind == .normal ? "set \(setNumber)" : set.kind.label.lowercased())",
                                       equipment: info?.equipment,
-                                      complete: { toggle(set, prev, tracking: tracking) }, isCompleted: { set.completed })
+                                      complete: { toggle(set, Self.currentPrevious(for: set, in: entry, previous: previous), tracking: tracking) },
+                                      isCompleted: { set.completed },
+                                      previousKey: prev.map { "\($0.rowID)" } ?? "none",
+                                      currentPrevious: { Self.currentPrevious(for: set, in: entry, previous: previous) })
                 SetRow(set: set, number: setNumber, tracking: tracking, previous: prev, showRPE: rpeEnabled, slot: slot,
-                       isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best)) {
+                       isRecord: editor.isLive && Self.isRecord(set, tracking: tracking, best: best),
+                       restEnd: editor.isLive && session.restAfterSet == set.rowID ? session.restEnd : nil) {
                     dismissKeyboard()
-                    toggle(set, prev, tracking: tracking)
+                    toggle(set, Self.currentPrevious(for: set, in: entry, previous: previous), tracking: tracking)
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button(role: .destructive) {
                         let snapshot = withAnimation(Motion.snappy) { editor.removeForUndo(set, from: entry) }
+                        keypad?.closeIfDetached()
                         Haptics.remove()
                         overlay.toast("Set deleted", icon: "trash", actionTitle: "Undo", silent: true) {
                             withAnimation(Motion.snappy) { editor.restore(snapshot, in: entry) }
@@ -372,6 +405,14 @@ struct ExerciseLogSection: View {
 
     /// Last session's set to compare with: the n-th warm-up against the n-th warm-up,
     /// the n-th working set against the n-th working set.
+    /// The previous set matching `set` as the entry is now, for closures that run after the row was rendered (a set above
+    /// may have been deleted since).
+    static func currentPrevious(for set: WorkoutSet, in entry: WorkoutExercise, previous: [WorkoutSet]) -> WorkoutSet? {
+        let sets = entry.orderedSets
+        guard let index = sets.firstIndex(of: set) else { return nil }
+        return matchingPrevious(for: index, in: sets, previous: previous)
+    }
+
     static func matchingPrevious(for index: Int, in sets: [WorkoutSet], previous: [WorkoutSet]) -> WorkoutSet? {
         let isWarmup = sets[index].kind == .warmup
         let position = sets.prefix(index).filter { ($0.kind == .warmup) == isWarmup }.count
@@ -512,7 +553,6 @@ struct SupersetPickerView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 
@@ -554,6 +594,17 @@ struct ReorderExercisesView: View {
 
 // MARK: Set table
 
+/// Set table column widths. They grow with the text size so values like "102.5" still fit; from xxLarge text up, the
+/// Previous column moves to its own line under the fields to make room (the row has to fit a 375 pt screen).
+enum SetTable {
+    /// Text-size growth: 1 at the default size, about 3 at the largest accessibility size.
+    static var growth: CGFloat { TypeScale.size(17) / 17 }
+    /// Previous gets its own line.
+    static var stacked: Bool { growth > 1.2 }
+    /// `base` is the width at the default text size.
+    static func width(_ base: CGFloat) -> CGFloat { (base * min(growth, stacked ? 1.6 : 1.2)).rounded() }
+}
+
 struct SetHeaderRow: View {
     let tracking: Tracking
     let unit: WeightUnit
@@ -564,18 +615,24 @@ struct SetHeaderRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Text("Set").frame(width: 32)
-            Text(planning ? "Target" : "Previous").frame(maxWidth: .infinity)
+            if SetTable.stacked && !planning {
+                Spacer(minLength: 0)
+            } else {
+                Text(planning ? "Target" : "Previous").frame(maxWidth: .infinity)
+            }
             let columns = SetColumns(tracking: tracking, unit: unit)
-            Text(columns.first).frame(width: columns.second == nil ? 70 : 60)
+            Text(columns.first).frame(width: SetTable.width(columns.second == nil ? 70 : 60))
             if let second = columns.second {
-                Text(second).frame(width: 50)
+                Text(second).frame(width: SetTable.width(50))
             }
             if showRPE && !planning {
-                Text("RPE").frame(width: 40)
+                Text("RPE").frame(width: SetTable.width(40))
             }
             Image(systemName: "checkmark").frame(width: 40).opacity(planning ? 0 : 1)
         }
         .font(.system(size: TypeScale.size(12), weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
         .foregroundStyle(Theme.ash)
     }
 }
@@ -606,6 +663,8 @@ struct SetRow: View {
     var showRPE = false
     var slot: KeypadSlot?
     var isRecord = false
+    /// While resting after this set: when the rest ends. Shows the countdown under the row.
+    var restEnd: Date? = nil
     let onToggle: () -> Void
 
     @AppStorage(WeightUnit.storageKey) private var unit: WeightUnit = .kg
@@ -613,48 +672,35 @@ struct SetRow: View {
     @Environment(\.overlay) private var overlay
 
     var body: some View {
+        VStack(spacing: 10) {
         HStack(spacing: 6) {
             kindMenu.frame(width: 32)
 
-            Button {
-                guard let previous else { return }
-                set.weight = previous.weight
-                set.reps = previous.reps
-                set.seconds = previous.seconds
-                set.distance = previous.distance
-            } label: {
-                ZStack {
-                    if isRecord {
-                        Label("Record", systemImage: "trophy.fill")
-                            .font(.system(size: TypeScale.size(12), weight: .heavy))
-                            .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 9)
-                            .frame(minHeight: 24)
-                            .background(Theme.signal, in: Capsule())
-                            .transition(.scale(scale: 0.6).combined(with: .opacity))
-                    } else {
-                        Text(previous.map { SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
-                            .font(.system(size: TypeScale.size(14)).monospacedDigit())
-                            .foregroundStyle(Theme.ash)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .animation(.spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
+            if SetTable.stacked {
+                Spacer(minLength: 0)
+            } else {
+                previousButton(stacked: false)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(previousLabel)
-            .accessibilityHint(previous == nil ? "" : "Copies it into this set")
 
             SetFields(set: set, tracking: tracking, previous: previous, completed: set.completed, slot: slot)
 
             if showRPE {
-                RPEMenu(rpe: $set.rpe).frame(width: 40)
+                RPEMenu(rpe: $set.rpe).frame(width: SetTable.width(40))
             }
 
             TickButton(done: set.completed, number: number, action: onToggle)
         }
+        if SetTable.stacked, previous != nil || isRecord {
+            previousButton(stacked: true)
+        }
+        if let restEnd, set.completed {
+            InlineRestBar(end: restEnd)
+                .transition(reduceMotion ? .opacity
+                            : .asymmetric(insertion: .scale(scale: 0.4, anchor: .leading).combined(with: .opacity),
+                                          removal: .opacity))
+        }
+        }
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.78), value: restEnd)
         .listRowBackground(
             ZStack(alignment: .leading) {
                 Theme.iron
@@ -664,6 +710,40 @@ struct SetRow: View {
             }
             .animation(Motion.response(reduceMotion), value: set.completed)
         )
+    }
+
+    /// Last session's set for this row; tapping copies it in. Inline as a column, or on its own line at large text sizes.
+    private func previousButton(stacked: Bool) -> some View {
+        Button {
+            guard let previous else { return }
+            set.weight = previous.weight
+            set.reps = previous.reps
+            set.seconds = previous.seconds
+            set.distance = previous.distance
+        } label: {
+            ZStack {
+                if isRecord {
+                    Label("Record", systemImage: "trophy.fill")
+                        .font(.system(size: TypeScale.size(12), weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 9)
+                        .frame(minHeight: 24)
+                        .background(Theme.signal, in: Capsule())
+                        .transition(Motion.transition(.scale(scale: 0.6).combined(with: .opacity), reduceMotion: reduceMotion))
+                } else {
+                    Text(previous.map { (stacked ? "Previous: " : "") + SetText.describe($0, tracking: tracking, unit: unit) } ?? "–")
+                        .font(.system(size: TypeScale.size(14)).monospacedDigit())
+                        .foregroundStyle(Theme.ash)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.6), value: isRecord)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(previousLabel)
+        .accessibilityHint(previous == nil ? "" : "Copies it into this set")
     }
 
     /// What VoiceOver reads for the Previous column, including a record.
@@ -690,6 +770,57 @@ struct SetRow: View {
         .buttonStyle(.pressable)
         .accessibilityLabel("Set \(number), \(set.kind.label)")
         .accessibilityHint("Changes the set type")
+    }
+}
+
+/// Under the set you just ticked: the rest countdown as a bar that drains to the left (as in Strong's logger).
+/// Tap it for the full rest stage.
+struct InlineRestBar: View {
+    let end: Date
+    @Environment(WorkoutSession.self) private var session
+    @Environment(\.overlay) private var overlay
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            overlay.present { RestStage() }
+        } label: {
+            // Ticks once a second, on the same beat as the countdown text; each tick slides the bar to where it will be
+            // a second later, so it moves smoothly without redrawing continuously.
+            TimelineView(.periodic(from: RestProgress.tickStart(end: end, now: .now), by: 1)) { context in
+                // Animated: aim for where the bar will be a second on. Reduce Motion: step to where it is now.
+                let fraction = RestProgress.fraction(end: end, total: session.restTotal,
+                                                     at: reduceMotion ? context.date : context.date.addingTimeInterval(1))
+                let label = HStack(spacing: 6) {
+                    Image(systemName: "timer").font(.system(size: 13, weight: .bold))
+                    Text(timerInterval: end.countdownRange(), countsDown: true).monospacedDigit()
+                }
+                .font(.system(size: TypeScale.size(14), weight: .bold))
+                GeometryReader { geo in
+                    let width = max(geo.size.height, geo.size.width * fraction)
+                    ZStack {
+                        Capsule().fill(Theme.signal.opacity(0.16))
+                        label.foregroundStyle(Theme.chalk)
+                        // The filled part, with the time drawn in ink so it stays readable where the bar covers it.
+                        ZStack {
+                            Capsule().fill(Theme.signal)
+                            label.foregroundStyle(Theme.ink)
+                        }
+                        .mask(alignment: .leading) { Capsule().frame(width: width) }
+                        .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
+                    }
+                }
+                .frame(minHeight: 32)
+                // The bar stays 32 pt tall; the tappable area is 44.
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Rest timer")
+        .accessibilityValue(Text(timerInterval: end.countdownRange(), countsDown: true))
+        .accessibilityHint("Shows the full rest timer")
     }
 }
 
@@ -736,8 +867,9 @@ struct SetFields: View {
         fields.environment(\.setCompleted, completed)
     }
 
-    private func meta(_ column: Int, _ unitLabel: String, step: Double) -> KeypadMeta? {
-        slot?.meta(set, column: column, unit: unitLabel, step: step)
+    private func meta(_ column: Int, _ unitLabel: String, step: Double,
+                      previousValue: @escaping (WorkoutSet) -> Double?) -> KeypadMeta? {
+        slot?.meta(set, column: column, unit: unitLabel, step: step, previousValue: previousValue)
     }
 
     private var weightStep: Double { WeightStep.step(equipment: slot?.equipment, unit: unit) }
@@ -747,29 +879,29 @@ struct SetFields: View {
         switch tracking {
         case .weightReps, .weightedReps, .assistedReps:
             NumberField(value: Binding(get: { set.weight.map(unit.fromKg) }, set: { set.weight = $0.map(unit.toKg) }),
-                        placeholder: previous?.weight.map(unit.number) ?? "0", decimals: true,
-                        keypad: meta(0, unit.rawValue, step: weightStep))
-                .frame(width: 60)
+                        placeholder: previous?.weight.map { EditableNumber.format(unit.fromKg($0)) } ?? "0", decimals: true,
+                        keypad: meta(0, unit.rawValue, step: weightStep) { $0.weight.map(unit.fromKg) })
+                .frame(width: SetTable.width(60))
             NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
-                        keypad: meta(1, "reps", step: 1))
-                .frame(width: 50)
+                        keypad: meta(1, "reps", step: 1) { $0.reps.map(Double.init) })
+                .frame(width: SetTable.width(50))
         case .reps:
             NumberField(value: intBinding(\.reps), placeholder: previous?.reps.map(String.init) ?? "0", decimals: false,
-                        keypad: meta(0, "reps", step: 1))
-                .frame(width: 70)
+                        keypad: meta(0, "reps", step: 1) { $0.reps.map(Double.init) })
+                .frame(width: SetTable.width(70))
         case .duration:
             NumberField(value: intBinding(\.seconds), placeholder: previous?.seconds.map(String.init) ?? "0", decimals: false,
-                        keypad: meta(0, "sec", step: 5))
-                .frame(width: 70)
+                        keypad: meta(0, "sec", step: 5) { $0.seconds.map(Double.init) })
+                .frame(width: SetTable.width(70))
         case .distanceDuration:
             NumberField(value: Binding(get: { set.distance.map(unit.fromMetres) }, set: { set.distance = $0.map(unit.toMetres) }),
-                        placeholder: previous?.distance.map { WeightUnit.format(unit.fromMetres($0)) } ?? "0", decimals: true,
-                        keypad: meta(0, unit.distanceUnit, step: 0.5))
-                .frame(width: 60)
+                        placeholder: previous?.distance.map { EditableNumber.format(unit.fromMetres($0)) } ?? "0", decimals: true,
+                        keypad: meta(0, unit.distanceUnit, step: 0.5) { $0.distance.map(unit.fromMetres) })
+                .frame(width: SetTable.width(60))
             NumberField(value: Binding(get: { set.seconds.map { Double($0) / 60 } }, set: { set.seconds = $0.map { Int(($0 * 60).rounded()) } }),
-                        placeholder: previous?.seconds.map { WeightUnit.format(Double($0) / 60) } ?? "0", decimals: true,
-                        keypad: meta(1, "min", step: 1))
-                .frame(width: 50)
+                        placeholder: previous?.seconds.map { EditableNumber.format(Double($0) / 60) } ?? "0", decimals: true,
+                        keypad: meta(1, "min", step: 1) { $0.seconds.map { Double($0) / 60 } })
+                .frame(width: SetTable.width(50))
         }
     }
 
@@ -795,7 +927,9 @@ struct RPEMenu: View {
         } label: {
             Text(rpe.map { WeightUnit.format($0) } ?? "–")
                 .font(.number(15, .semibold))
-                .frame(width: 40, height: 34)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 34)
                 .background(Theme.steel.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .foregroundStyle(rpe == nil ? Theme.ash : Theme.chalk)
                 .minimumHitTarget(width: false)
@@ -837,7 +971,7 @@ struct NumberField: View {
             KeypadNumberField(value: $value, placeholder: placeholder, decimals: decimals, meta: keypad, controller: keypadController)
         } else {
             SystemNumberField(value: $value, placeholder: placeholder, decimals: decimals,
-                              name: keypad.map { "Set \(($0.order.dropFirst().first ?? 0) + 1), \($0.unit)" })
+                              name: keypad.map { "Set \(($0.position().dropFirst().first ?? 0) + 1), \($0.unit)" })
         }
     }
 }
@@ -854,7 +988,7 @@ private struct KeypadNumberField: View {
 
     var body: some View {
         let active = controller.activeID == meta.id
-        let shown = active ? (controller.text.isEmpty ? nil : controller.text) : value.map(KeypadController.format)
+        let shown = active ? (controller.text.isEmpty ? nil : controller.text) : value.map { controller.format($0) }
         Button {
             controller.focus(field)
         } label: {
@@ -875,13 +1009,17 @@ private struct KeypadNumberField: View {
         }
         .buttonStyle(.plain)
         .onAppear { controller.register(field) }
+        .onChange(of: meta.position()) { controller.register(field) }
+        .onChange(of: placeholder) { controller.register(field) }
+        .onChange(of: meta.refreshKey) { controller.register(field) }
+        .onChange(of: meta.title) { controller.register(field) }
         .onDisappear { controller.unregister(meta.id) }
-        .accessibilityLabel("Set \((meta.order.dropFirst().first ?? 0) + 1), \(meta.unit)")
+        .accessibilityLabel("Set \((meta.position().dropFirst().first ?? 0) + 1), \(meta.unit)")
         .accessibilityValue(shown ?? "empty")
         .accessibilityHint("Opens the number pad")
         // Switch Control and Full Keyboard Access can step the value without the pad.
         .accessibilityAdjustableAction { direction in
-            let current = value ?? Double(placeholder.replacingOccurrences(of: ",", with: ".")) ?? 0
+            let current = value ?? field.placeholder() ?? 0
             switch direction {
             case .increment: value = current + meta.step
             case .decrement: value = max(0, current - meta.step)
@@ -891,10 +1029,10 @@ private struct KeypadNumberField: View {
     }
 
     private var field: KeypadController.Field {
-        KeypadController.Field(id: meta.id, order: meta.order, scrollID: meta.scrollID, title: meta.title, unit: meta.unit,
+        KeypadController.Field(id: meta.id, position: meta.position, scrollID: meta.scrollID, title: meta.title, unit: meta.unit,
                                decimals: decimals, step: meta.step, value: $value,
-                               placeholder: Double(placeholder.replacingOccurrences(of: ",", with: ".")),
-                               complete: meta.complete, isCompleted: meta.isCompleted)
+                               placeholder: meta.placeholderValue ?? { EditableNumber.parse(placeholder) },
+                               complete: meta.complete, isCompleted: meta.isCompleted, isAlive: meta.isAlive)
     }
 }
 
@@ -969,25 +1107,24 @@ struct SystemNumberField: View {
                         return
                     }
                 }
-                let parsed = Double(new.replacingOccurrences(of: ",", with: "."))
+                let parsed = EditableNumber.parse(new)
                 if parsed != value { value = parsed }
             }
             .onChange(of: value) { _, new in
                 guard !focused else {
-                    if Double(text.replacingOccurrences(of: ",", with: ".")) != new { text = Self.format(new) }
+                    if EditableNumber.parse(text) != new { text = Self.format(new) }
                     return
                 }
                 // Changed from outside (Apply, previous values): show it and treat it as the starting value.
                 // If the field already shows it, the change came from typing here, so leave `committed` alone.
-                guard Double(text.replacingOccurrences(of: ",", with: ".")) != new else { return }
+                guard EditableNumber.parse(text) != new else { return }
                 text = Self.format(new)
                 committed = text
             }
     }
 
     static func format(_ value: Double?) -> String {
-        guard let value else { return "" }
-        return WeightUnit.format(value).replacingOccurrences(of: ",", with: "")
+        value.map { EditableNumber.format($0) } ?? ""
     }
 }
 
@@ -995,6 +1132,7 @@ struct SystemNumberField: View {
 struct RestTimerBar: View {
     @Environment(WorkoutSession.self) private var session
     @Environment(\.overlay) private var overlay
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let end = session.restEnd {
@@ -1003,9 +1141,9 @@ struct RestTimerBar: View {
                     overlay.present { RestStage() }
                 } label: {
                     HStack(spacing: 14) {
-                        ring
+                        ring(end: end)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(timerInterval: Date.now...end, countsDown: true)
+                            Text(timerInterval: end.countdownRange(), countsDown: true)
                                 .font(.number(26, .heavy))
                                 .foregroundStyle(Theme.chalk)
                             Text("Rest").font(.system(size: TypeScale.size(12), weight: .semibold)).foregroundStyle(Theme.ash)
@@ -1038,15 +1176,17 @@ struct RestTimerBar: View {
 }
 
 extension RestTimerBar {
-    private var ring: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-            let fraction = max(session.restRemaining, 0) / max(session.restTotal, 1)
+    private func ring(end: Date) -> some View {
+        TimelineView(.periodic(from: RestProgress.tickStart(end: end, now: .now), by: 1)) { context in
+            let fraction = RestProgress.fraction(end: end, total: session.restTotal,
+                                                 at: reduceMotion ? context.date : context.date.addingTimeInterval(1))
             ZStack {
                 Circle().stroke(Theme.steel, lineWidth: 5)
                 Circle()
                     .trim(from: 0, to: fraction)
                     .stroke(Theme.signal, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
             }
             .frame(width: 42, height: 42)
         }
@@ -1068,7 +1208,7 @@ struct RestStage: View {
             Stage(info: info, height: 250) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let end = session.restEnd {
-                        Text(timerInterval: Date.now...end, countsDown: true)
+                        Text(timerInterval: end.countdownRange(), countsDown: true)
                             .font(.number(56, .heavy))
                             .foregroundStyle(Theme.chalk)
                     } else {

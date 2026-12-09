@@ -56,14 +56,47 @@ final class WorkoutEditor {
         normalizeSupersets()
     }
 
-    func replace(_ entry: WorkoutExercise, with info: ExerciseInfo) {
-        entry.exerciseID = info.id
-        for set in entry.sets where !set.completed || !isLive {
-            set.weight = nil
-            set.reps = nil
-            set.seconds = nil
-            set.distance = nil
+    /// Swaps an exercise for another.
+    /// - Live, with sets already ticked: those stay logged as the old exercise. The new one is inserted right after it, in the
+    ///   same superset, and takes over the unticked sets with their values cleared (or one empty set if every set was ticked).
+    /// - Live, nothing ticked: swaps in place and clears the values.
+    /// - Editing a finished workout: swaps in place, keeping the numbers when both exercises are tracked the same way
+    ///   (`previousTracking == info.tracking`), clearing them otherwise (including when the old exercise is unknown).
+    func replace(_ entry: WorkoutExercise, with info: ExerciseInfo, previousTracking: Tracking?) {
+        guard isLive else {
+            entry.exerciseID = info.id
+            if previousTracking != info.tracking {
+                for set in entry.sets { clearValues(set) }
+            }
+            return
         }
+        guard entry.sets.contains(where: \.completed) else {
+            entry.exerciseID = info.id
+            for set in entry.sets { clearValues(set) }
+            return
+        }
+        let open = entry.orderedSets.filter { !$0.completed }
+        let new = WorkoutExercise(exerciseID: info.id, order: 0, restSeconds: entry.restSeconds, supersetGroup: entry.supersetGroup)
+        for set in open {
+            entry.sets.removeAll { $0 == set }
+            clearValues(set)
+            new.sets.append(set)
+        }
+        if new.sets.isEmpty { new.sets = [WorkoutSet(order: 0)] }
+        renumberSets(entry)
+        renumberSets(new)
+        var list = workout.orderedExercises
+        if let i = list.firstIndex(of: entry) { list.insert(new, at: i + 1) } else { list.append(new) }
+        workout.exercises.append(new)
+        reorder(list)
+    }
+
+    private func clearValues(_ set: WorkoutSet) {
+        set.weight = nil
+        set.reps = nil
+        set.seconds = nil
+        set.distance = nil
+        set.rpe = nil
     }
 
     // MARK: Sets
@@ -93,9 +126,11 @@ final class WorkoutEditor {
         let rpe: Double?
         let completed: Bool
         let completedAt: Date?
+        let uuid: UUID?
 
         init(_ set: WorkoutSet, index: Int) {
             self.index = index
+            uuid = set.uuid
             kind = set.kind
             weight = set.weight
             reps = set.reps
@@ -110,6 +145,7 @@ final class WorkoutEditor {
             let set = WorkoutSet(order: order, kind: kind, weight: weight, reps: reps, seconds: seconds, distance: distance, rpe: rpe)
             set.completed = completed
             set.completedAt = completedAt
+            set.uuid = uuid ?? UUID()
             return set
         }
     }
@@ -129,6 +165,12 @@ final class WorkoutEditor {
         for (i, s) in sets.enumerated() { s.order = i }
     }
 
+    /// Another entry's superset group before a removal changed it.
+    struct PartnerGroup {
+        let entry: WorkoutExercise
+        let group: Int?
+    }
+
     /// What a removed exercise held.
     struct ExerciseSnapshot {
         let exerciseID: String
@@ -137,15 +179,19 @@ final class WorkoutEditor {
         let restSeconds: Int
         let supersetGroup: Int?
         let sets: [SetSnapshot]
+        /// The other entries whose superset group changed because of the removal, with their group before it.
+        let partnerGroups: [PartnerGroup]
     }
 
     /// Removes an exercise and returns what's needed to undo it.
     func removeForUndo(_ entry: WorkoutExercise) -> ExerciseSnapshot {
-        let snapshot = ExerciseSnapshot(exerciseID: entry.exerciseID, order: entry.order, notes: entry.notes,
-                                        restSeconds: entry.restSeconds, supersetGroup: entry.supersetGroup,
-                                        sets: entry.orderedSets.enumerated().map { SetSnapshot($1, index: $0) })
+        let before = workout.exercises.filter { $0 != entry }.map { PartnerGroup(entry: $0, group: $0.supersetGroup) }
+        let sets = entry.orderedSets.enumerated().map { SetSnapshot($1, index: $0) }
+        let (id, order, notes, rest, group) = (entry.exerciseID, entry.order, entry.notes, entry.restSeconds, entry.supersetGroup)
         remove(entry)
-        return snapshot
+        let changed = before.filter { $0.entry.supersetGroup != $0.group }
+        return ExerciseSnapshot(exerciseID: id, order: order, notes: notes, restSeconds: rest, supersetGroup: group,
+                                sets: sets, partnerGroups: changed)
     }
 
     func restore(_ snapshot: ExerciseSnapshot) {
@@ -156,6 +202,9 @@ final class WorkoutEditor {
         entry.sets = snapshot.sets.enumerated().map { $1.make(order: $0) }
         list.insert(entry, at: min(snapshot.order, list.count))
         workout.exercises.append(entry)
+        for partner in snapshot.partnerGroups where workout.exercises.contains(partner.entry) {
+            partner.entry.supersetGroup = partner.group
+        }
         reorder(list)
     }
 
@@ -198,15 +247,19 @@ final class WorkoutEditor {
 
     // MARK: Supersets
 
-    /// Puts `b` in a superset with `a` (joining `a`'s superset if it has one) and moves it right after.
+    /// Puts `a` and `b` in one superset and keeps them together. When only `b` is already in a superset, `a` joins it (and
+    /// moves next to its last member); otherwise `b` joins `a`'s group and moves right after it.
     func superset(_ a: WorkoutExercise, with b: WorkoutExercise) {
         guard a != b else { return }
         let group = a.supersetGroup ?? b.supersetGroup ?? ((workout.exercises.compactMap(\.supersetGroup).max() ?? 0) + 1)
+        // The one joining: `a` when only `b` is already in a superset, otherwise `b`.
+        let mover = (a.supersetGroup == nil && b.supersetGroup != nil) ? a : b
+        let anchor = mover == a ? b : a
         a.supersetGroup = group
         b.supersetGroup = group
-        var list = workout.orderedExercises.filter { $0 != b }
-        let lastMember = list.lastIndex { $0.supersetGroup == group } ?? list.firstIndex(of: a) ?? list.count - 1
-        list.insert(b, at: lastMember + 1)
+        var list = workout.orderedExercises.filter { $0 != mover }
+        let lastMember = list.lastIndex { $0.supersetGroup == group } ?? list.firstIndex(of: anchor) ?? list.count - 1
+        list.insert(mover, at: lastMember + 1)
         reorder(list)
     }
 

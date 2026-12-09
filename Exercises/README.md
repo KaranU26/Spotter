@@ -1,7 +1,7 @@
 # Writing exercise animations
 
 Each exercise is one `Definitions/<id>.json5` file (JSON with comments, unquoted keys and trailing commas).
-`stick-bake` turns every definition into `Baked/<id>.stk` (1–3 KB) and `Baked/catalog.json`, which the app bundles.
+`stick-bake` turns every definition into `Baked/<id>.stk` (0.1–1.3 KB) and `Baked/catalog.json`, which the app bundles.
 
 ```bash
 cd StickKit
@@ -86,9 +86,14 @@ timeline: [
 ```
 
 - `duration` is one full rep including pauses, usually 2.4–3.2 s. Keys must be in order and below `duration`.
-- `ease`: `inOut` (default), `in`, `out`, `linear`. To pass *through* a middle pose without stopping, ease
-  `in` to it and `out` of it, with equal time either side.
+- `ease`: `inOut` (default; quintic, so a move gathers speed and settles without a jolt), `in`, `out`, `linear`.
+  To pass *through* a middle pose without stopping, ease `in` to it and `out` of it, with equal time either side.
 - One key = a static hold (plank, wall sit); it's stored as a single frame.
+- The baker adds secondary motion on top of your keys, so don't key it by hand: the upper back, shoulder blades,
+  arms placed with `arm`, and legs whose feet stay off the floor in every key trail the hips and torso by
+  0.05–0.08 s, and the head rides a spring (it lags, overshoots a touch and settles). Hands placed with `hand` are
+  never delayed. Frames are stored 30 times a second of rep; `samples` overrides that. Tuning lives in
+  `StickKit/Sources/StickAuthoring/SecondaryMotion.swift`.
 - Poses blend in target space (hips, angles, hand targets), then IK runs per frame, so limbs never stretch.
   But blending in a straight line can leave a hand short of its target mid-move (shoulders travel on a curve
   when the torso tilts). The baker warns *"left hand can't reach its target"*. Fix it with a middle key

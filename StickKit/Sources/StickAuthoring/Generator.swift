@@ -26,7 +26,6 @@ public struct GeneratedExercise: Sendable {
 
 public enum Generator {
     public static let definitionExtension = "json5"
-    static let defaultSamples = 24
 
     public static func generate(contentsOf url: URL) throws -> GeneratedExercise {
         try generate(ExerciseDefinition.load(url), id: url.deletingPathExtension().lastPathComponent)
@@ -39,12 +38,28 @@ public enum Generator {
         let poses = try resolvePoses(definition)
         let keys = definition.timeline ?? []
         guard let duration = definition.duration, duration > 0 else { throw GeneratorError.invalid("duration must be set and above 0") }
+        // The file stores the duration in whole milliseconds and the frame count, both as u16.
+        let milliseconds = (duration * 1000).rounded()
+        guard milliseconds >= 1, milliseconds <= Float(UInt16.max) else {
+            throw GeneratorError.invalid("duration must be between 0.001 and 65.535 seconds")
+        }
+        if let samples = definition.samples, !(1...Int(UInt16.max)).contains(samples) {
+            throw GeneratorError.invalid("samples must be between 1 and \(UInt16.max)")
+        }
         guard !keys.isEmpty else { throw GeneratorError.invalid("timeline is empty") }
+        // JSON5 allows NaN and Infinity, which would slip past every comparison below.
+        guard keys.allSatisfy({ $0.at.isFinite }) else { throw GeneratorError.invalid("timeline times must be finite numbers") }
         for (a, b) in zip(keys, keys.dropFirst()) where b.at <= a.at {
             throw GeneratorError.invalid("timeline times must increase (\(a.at) then \(b.at))")
         }
         guard keys[0].at >= 0, keys[keys.count - 1].at < duration else {
             throw GeneratorError.invalid("timeline keys must be within 0 ..< duration (\(duration))")
+        }
+        // Keys closer than a millisecond are a typo, and would make the head spring take absurdly small steps. The
+        // bound only needs to be roughly right, so Float rounding at its edge doesn't matter.
+        let gaps = zip(keys, keys.dropFirst()).map { $1.at - $0.at } + [duration - keys[keys.count - 1].at + keys[0].at]
+        if keys.count > 1, gaps.min()! < 0.000_999 {
+            throw GeneratorError.invalid("timeline keys must be at least 0.001 s apart, counting the wrap from the last key to the first")
         }
         for key in keys where poses[key.pose] == nil {
             throw GeneratorError.invalid("timeline uses unknown pose \"\(key.pose)\"")
@@ -52,12 +67,18 @@ public enum Generator {
         let props = try buildProps(definition.props ?? [])
         try validateCatalogFields(definition)
 
-        let sampleCount = max(definition.samples ?? defaultSamples, 1)
+        let sampleCount = definition.samples ?? SecondaryMotion.sampleCount(duration: duration)
+        let times = (0..<sampleCount).map { Float($0) / Float(sampleCount) * duration }
+        // A single key is a static hold (plank, wall sit): no motion layer, so it stays one frame.
+        let moving = keys.count > 1
+        let heads = moving ? SecondaryMotion.springHead(at: times, keys: keys, poses: poses, duration: duration) : []
         var frames: [[SIMD3<Float>]] = []
         var problems = Problems()
-        for k in 0..<sampleCount {
-            let time = Float(k) / Float(sampleCount) * duration
-            let params = paramsAt(time, keys: keys, poses: poses, duration: duration)
+        for (k, time) in times.enumerated() {
+            var params = moving
+                ? SecondaryMotion.layered(time, keys: keys, poses: poses, duration: duration)
+                : paramsAt(time, keys: keys, poses: poses, duration: duration)
+            if moving { params.head = heads[k] }
             let solved = Solver.solve(params)
             for (what, amount) in solved.shortfalls {
                 problems.note("\(what) can't reach its target", amount, at: time)

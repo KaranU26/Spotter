@@ -1,35 +1,57 @@
 import SwiftUI
 import UIKit
 
-// Two looks share one set of tokens. "Studio" (light, the default): white pages, pale grey cards,
+// Two looks share one set of tokens. "Studio" (light): white pages, pale grey cards,
 // near-black hero cards and buttons, one orange-red accent. "Stage" (dark): true black, chalk
 // controls, plate yellow. Every token resolves per colour scheme, so a view can flip a panel by
-// setting `.environment(\.colorScheme, .dark)`. See App/DESIGN.md.
+// setting `.environment(\.colorScheme, .dark)`. The app follows the system appearance unless the user picks one.
+// See App/DESIGN.md.
+
+/// A colour as light and dark hex values, so tests can check contrast without resolving a `Color`.
+nonisolated struct HexPair: Sendable {
+    let light: UInt32
+    let dark: UInt32
+}
+
+/// The hex values behind `Theme`'s colours that carry text or sit under it.
+nonisolated enum Palette {
+    static let ink = HexPair(light: 0xFFFFFF, dark: 0x000000)
+    static let iron = HexPair(light: 0xF3F3F4, dark: 0x1B1C1F)
+    static let steel = HexPair(light: 0xE6E6E9, dark: 0x2A2C31)
+    static let chalk = HexPair(light: 0x111113, dark: 0xF4F2ED)
+    static let ash = HexPair(light: 0x66666B, dark: 0x9A9DA4)
+    static let signal = HexPair(light: 0xEE4B14, dark: 0xFFC72C)
+    static let signalText = HexPair(light: 0xB2330A, dark: 0xFFC72C)
+    static let positiveText = HexPair(light: 0x166C3D, dark: 0x2BB673)
+    static let hero = HexPair(light: 0x1E1E20, dark: 0x1B1C1F)
+    static let raised = HexPair(light: 0xFFFFFF, dark: 0x1B1C1F)
+    static let stagePanel = HexPair(light: 0xF3F3F4, dark: 0x0D0E0F)
+}
 
 enum Theme {
     /// Page background.
-    static let ink = adaptive(light: 0xFFFFFF, dark: 0x000000)
+    static let ink = adaptive(Palette.ink)
     /// Cards and list rows.
-    static let iron = adaptive(light: 0xF3F3F4, dark: 0x1B1C1F)
+    static let iron = adaptive(Palette.iron)
     /// Fields, chips, unticked checks, secondary buttons.
-    static let steel = adaptive(light: 0xE6E6E9, dark: 0x2A2C31)
+    static let steel = adaptive(Palette.steel)
     /// Primary text, primary buttons, ticked sets.
-    static let chalk = adaptive(light: 0x111113, dark: 0xF4F2ED)
+    static let chalk = adaptive(Palette.chalk)
     /// Secondary text. At least 4.5:1 on ink, iron and steel in both modes.
-    static let ash = adaptive(light: 0x66666B, dark: 0x9A9DA4)
+    static let ash = adaptive(Palette.ash)
     /// Hairlines that carry structure (table rules), nothing else.
     static let rule = Color(uiColor: Dynamic.color { $0 ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.08) })
     /// The one accent: live and earned states (timers, rest ring, records, streak, this week).
-    static let signal = adaptive(light: 0xEE4B14, dark: 0xFFC72C)
+    static let signal = adaptive(Palette.signal)
     /// `signal` for small text: the light orange is only 3.7:1 on white, so text uses a deeper shade
-    /// (4.8:1 on iron). Fills, rings, dots and big numbers keep `signal`.
-    static let signalText = adaptive(light: 0xC43A0C, dark: 0xFFC72C)
-    /// Improvements (+% volume, a better measurement), as text.
-    static let positiveText = adaptive(light: 0x1B7A45, dark: 0x2BB673)
+    /// (5.0:1 on steel, the darkest light surface). Fills, rings, dots and big numbers keep `signal`.
+    static let signalText = adaptive(Palette.signalText)
+    /// Improvements (+% volume, a better measurement), as text (5.19:1 on steel in light mode).
+    static let positiveText = adaptive(Palette.positiveText)
     /// Near-black feature cards (weekly progress) in light mode; plain cards in dark.
-    static let hero = adaptive(light: 0x1E1E20, dark: 0x1B1C1F)
+    static let hero = adaptive(Palette.hero)
     /// Sheets and the keypad sit on this.
-    static let raised = adaptive(light: 0xFFFFFF, dark: 0x1B1C1F)
+    static let raised = adaptive(Palette.raised)
     /// Dims the page behind a sheet.
     static let scrim = Color(uiColor: Dynamic.color { $0 ? UIColor(white: 0, alpha: 0.6) : UIColor(white: 0, alpha: 0.32) })
 
@@ -37,7 +59,7 @@ enum Theme {
     static let stageTop = adaptiveRGB(light: (0.900, 0.902, 0.910), dark: (0.105, 0.110, 0.122))
     static let stageFloor = adaptiveRGB(light: (0.800, 0.804, 0.815), dark: (0.050, 0.053, 0.060))
     /// What the content under a figure sits on.
-    static let stagePanel = adaptive(light: 0xF3F3F4, dark: 0x0D0E0F)
+    static let stagePanel = adaptive(Palette.stagePanel)
 
     /// Calibrated plate colours, used as a data code: supersets, set types.
     enum Plate {
@@ -57,6 +79,10 @@ enum Theme {
         static let stage: CGFloat = 28
         static let card: CGFloat = 22
         static let field: CGFloat = 12
+    }
+
+    nonisolated static func adaptive(_ pair: HexPair) -> Color {
+        adaptive(light: pair.light, dark: pair.dark)
     }
 
     nonisolated static func adaptive(light: UInt32, dark: UInt32) -> Color {
@@ -84,6 +110,8 @@ nonisolated enum Dynamic {
 enum AppearanceMode: String, CaseIterable {
     case light, dark, system
     static let key = "appearance"
+    /// Follow the system until the user picks Light or Dark.
+    static let defaultValue: AppearanceMode = .system
 
     var scheme: ColorScheme? {
         switch self {
@@ -188,6 +216,9 @@ enum Motion {
     static func response(_ reduceMotion: Bool) -> Animation {
         reduceMotion ? .easeOut(duration: 0.15) : snappy
     }
+
+    /// `transition`, or a plain fade when Reduce Motion is on.
+    static func transition(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : transition }
 }
 
 // MARK: Buttons
