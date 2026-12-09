@@ -1,7 +1,7 @@
 # Generate the Xcode project with: cd App && xcodegen
 name: Lift
 options:
-  bundleIdPrefix: com.example
+  bundleIdPrefix: com.kubhi
   deploymentTarget:
     iOS: "26.1"
   createIntermediateGroups: true
@@ -17,6 +17,7 @@ settings:
     MARKETING_VERSION: "0.2"
     CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 343VM49F7W
 targets:
   Lift:
     type: application
@@ -40,19 +41,19 @@ targets:
     info:
       path: Config/Lift-Info.plist
       properties:
-        CFBundleURLTypes:
         CADisableMinimumFrameDurationOnPhone: true
-          - CFBundleURLName: com.example.lift
+        CFBundleURLTypes:
+          - CFBundleURLName: com.kubhi.spotter
             CFBundleURLSchemes: [lift]
     entitlements:
       path: Config/Lift.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
-        com.apple.security.application-groups: [group.com.example.lift]
+        com.apple.security.application-groups: [group.com.kubhi.spotter]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.lift
+        PRODUCT_BUNDLE_IDENTIFIER: com.kubhi.spotter
         PRODUCT_NAME: Lift
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSHealthShareUsageDescription: Spotter reads your body weight so bodyweight exercises and your weight chart stay up to date.
@@ -79,7 +80,7 @@ targets:
       - target: Lift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.lift.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.kubhi.spotter.tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Lift.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lift"
         BUNDLE_LOADER: "$(TEST_HOST)"
@@ -100,9 +101,9 @@ targets:
     entitlements:
       path: Config/LiftWidgets.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.example.lift]
+        com.apple.security.application-groups: [group.com.kubhi.spotter]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.lift.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.kubhi.spotter.widgets
         PRODUCT_NAME: LiftWidgets
         SKIP_INSTALL: YES

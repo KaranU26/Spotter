@@ -41,7 +41,7 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     /// Optional so snapshot files written by older builds still decode.
     var weekKey: String?
 
-    static let appGroup = "group.com.example.lift"
+    static let appGroup = "group.com.kubhi.spotter"
 
     static var fileURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?

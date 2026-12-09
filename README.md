@@ -106,6 +106,9 @@ planned but not built.
 
 ### Running on a real iPhone
 
-The Simulator runs without signing. A real device needs your development team set on the Lift and LiftWidgets
-targets, because HealthKit and the App Group (`group.com.example.lift`) are signed capabilities. If you change the
-bundle IDs, change the App Group in `App/project.yml` and `WidgetSnapshot.appGroup` to match.
+The bundle IDs are `com.kubhi.spotter` (plus `.widgets` and `.tests`) and the App Group is
+`group.com.kubhi.spotter`, signed with team `343VM49F7W`. The team is `DEVELOPMENT_TEAM` in `App/project.yml`: set
+it there, not in Xcode's Signing tab, because `xcodegen` rewrites the project. To run on a phone: sign in to the
+developer account in Xcode → Settings → Accounts, connect the iPhone (iOS 26.1 or later), turn on Settings → Privacy
+& Security → Developer Mode, then `cd App && xcodegen && open Lift.xcodeproj`, pick the phone and Run. If you change
+the bundle IDs, change the App Group in `App/project.yml` and `WidgetSnapshot.appGroup` to match.

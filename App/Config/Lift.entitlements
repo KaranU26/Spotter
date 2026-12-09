@@ -8,7 +8,7 @@
 	<array/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.example.lift</string>
+		<string>group.com.kubhi.spotter</string>
 	</array>
 </dict>
 </plist>
