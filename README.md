@@ -4,9 +4,9 @@ The app is called Spotter. The Xcode project, targets and Swift types still use 
 The app icon is a layered Icon Composer file (`App/Sources/AppIcon.icon`); `App/Icon/make-icon.py` regenerates it.
 
 A strength-training logger for iPhone, in the spirit of Hevy, where every exercise has a small rotatable 3D animation.
-Animations aren't videos or models: each is a 1–3 KB `.stk` file of joint positions, drawn on the phone in real time
-with Metal. The 71 bundled exercises take 175 KB together (variants like weighted or assisted pull-ups share
-their base exercise's file).
+Animations aren't videos or models: each is a 0.1–1.3 KB `.stk` file of joint positions (30 frames a second,
+delta-coded and compressed), drawn on the phone in real time with Metal at up to 120 fps. The 71 bundled exercises
+take 53 KB together (variants like weighted or assisted pull-ups share their base exercise's file).
 
 ## Layout
 

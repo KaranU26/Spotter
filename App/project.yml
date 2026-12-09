@@ -41,6 +41,7 @@ targets:
       path: Config/Lift-Info.plist
       properties:
         CFBundleURLTypes:
+        CADisableMinimumFrameDurationOnPhone: true
           - CFBundleURLName: com.example.lift
             CFBundleURLSchemes: [lift]
     entitlements:

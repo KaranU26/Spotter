@@ -28,7 +28,7 @@ public struct ExerciseDefinition: Decodable, Sendable {
     public var reuses: String?
     /// Seconds for one rep, including pauses.
     public var duration: Float?
-    /// Evenly spaced frames stored in the file. Defaults to 24.
+    /// Evenly spaced frames stored in the file. Defaults to 30 per second of rep (`SecondaryMotion.samplesPerSecond`).
     public var samples: Int?
     public var props: [PropSpec]?
     public var poses: [String: PoseSpec]?
@@ -55,7 +55,7 @@ public enum Ease: String, Decodable, Sendable {
     func apply(_ t: Float) -> Float {
         switch self {
         case .linear: t
-        case .inOut: easeInOut(t)
+        case .inOut: smootherstep(t)
         case .in: t * t
         case .out: 1 - (1 - t) * (1 - t)
         }

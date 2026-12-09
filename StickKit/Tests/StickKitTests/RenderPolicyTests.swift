@@ -12,9 +12,9 @@ struct RenderPolicyTests {
         #expect(RenderPolicy.mode(visible: true, moving: true) == .continuous)
     }
 
-    @Test func framesPerSecondHalvesInLowPower() {
+    @Test func framesPerSecondDropsInLowPower() {
         #expect(RenderPolicy.framesPerSecond(lowPower: true) == 30)
-        #expect(RenderPolicy.framesPerSecond(lowPower: false) == 60)
+        #expect(RenderPolicy.framesPerSecond(lowPower: false) == 120)
     }
 
     @MainActor

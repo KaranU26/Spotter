@@ -11,8 +11,9 @@ public struct RenderPolicy: Sendable {
         return moving ? .continuous : .onDemand
     }
 
-    /// 30 in Low Power Mode, else 60.
+    /// 30 in Low Power Mode, else 120. Displays cap it at their own rate (60 on iPhones without ProMotion), and
+    /// iPhones only go above 60 with `CADisableMinimumFrameDurationOnPhone` in the app's Info.plist.
     public static func framesPerSecond(lowPower: Bool) -> Int {
-        lowPower ? 30 : 60
+        lowPower ? 30 : 120
     }
 }
