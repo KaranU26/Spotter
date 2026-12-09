@@ -714,3 +714,86 @@ and version-mismatch notices are known).
 Files changed/created, the fixture generation steps you actually ran, every command with its result (test counts),
 deviations from this spec and why, and anything you couldn't verify (for example the Health sync identifier
 behaviour and the Live Activity, which need a device).
+
+---
+
+## Amendment (7 Dec 2026): Start fresh never moves or deletes files
+
+After four review rounds, every round found a new way an interrupted move/verify/delete of the old store could strand
+or lose data. The user chose a redesign. **This amendment replaces A2's `moveAside`/`recoveredBackups`, the
+`.partial` staging, the `.cleanup-pending` marker, `finishPendingCleanups`, `verifyIdentical`, the removal/copy hooks
+and every test of them.** Delete that code; don't keep it unused.
+
+### Design
+
+The old database is never touched. Start fresh switches the app to a **new store file** next to it, and the switch
+is a single saved setting.
+
+New `nonisolated enum DatabaseLocation` (in `Database.swift` or its own file):
+
+```swift
+nonisolated enum DatabaseLocation {
+    static let activeKey = "activeStoreFileName"
+
+    /// SwiftData's default store (in the app group container): ModelConfiguration().url.
+    static var defaultStoreURL: URL
+
+    /// The store the app opens: the file named under `activeKey` in the same folder as `defaultStoreURL`,
+    /// or `defaultStoreURL` when nothing is saved (every install until the first Start fresh).
+    /// A saved name that isn't a plain "fresh-….store" file name (path separators, "..") is ignored.
+    static func activeStoreURL(defaults: UserDefaults = .standard) -> URL
+
+    /// Points the app at a new, not-yet-existing store "fresh-<yyyyMMdd-HHmmss>.store" (POSIX, UTC; add "-2", "-3"…
+    /// if a file with that name exists) and returns its URL. Writes only the setting; no file is created, moved or deleted.
+    static func startFresh(now: Date = .now, defaults: UserDefaults = .standard) -> URL
+
+    /// Earlier stores in that folder that still exist and aren't active: `default.store` and any "fresh-*.store",
+    /// newest first (by the file's creation date), with their dates for display.
+    static func earlierStores(defaults: UserDefaults = .standard) -> [(url: URL, date: Date)]
+}
+```
+
+- `Database.open(url:)` keeps its signature; `AppServices.load()` calls `Database.open(url: DatabaseLocation.activeStoreURL())`.
+  Remove every cleanup step from `Database.open` (it only creates the parent folder, then the two container attempts).
+- `AppServices.startFresh()` becomes synchronous again (no file work): in DEBUG while simulating it only clears the
+  simulation; otherwise `DatabaseLocation.startFresh()`, then `state = load()`. If the fresh store also fails to open,
+  the recovery screen shows that failure (Share then shares the fresh store's files).
+- `DatabaseFiles` keeps only `items(for:)` and `archive(_:now:timeZone:)` (each zip in its own
+  `temporaryDirectory/<UUID>/` folder, one export at a time in the UI).
+
+### UI
+
+- **Recovery screen:** Share database files archives `DatabaseFiles.items(for: DatabaseLocation.activeStoreURL())`
+  (the complete, untouched files). Start fresh confirmation text: title "Start fresh?", message "Your current database
+  stays on this phone, untouched. Spotter starts a new, empty one. You can share the old one later from Settings ›
+  Data.", buttons "Start fresh" (destructive) and "Cancel". No progress state is needed (nothing slow happens), but
+  keep actions disabled while a share archive is being prepared.
+- **Settings › Data:** replace the "Recovered database" rows with one row per `DatabaseLocation.earlierStores()`:
+  title "Earlier database", value = its date, same icon and share behaviour (archive `items(for:)` of that store).
+  Computed in `.task`/`onAppear`, not in `body`. No delete option (non-goal).
+
+### Also (round-4 nit)
+
+- `OperationChains`' per-key depth accounting and `depth(_:)` accessor compile only under `#if DEBUG` (the ordering
+  test runs in Debug). No test hooks remain in `DatabaseFiles`.
+
+### Tests (replace the removed DatabaseFiles move/cleanup tests)
+
+Use `UserDefaults(suiteName: "batch4-\(UUID())")` and temp folders; pass the folder explicitly where needed (add an
+internal `directory:` parameter defaulting to `defaultStoreURL`'s folder if that makes tests possible).
+
+1. No saved name → `activeStoreURL == defaultStoreURL`.
+2. `startFresh` returns a "fresh-….store" URL in the same folder, saves it, `activeStoreURL` returns it; no file was
+   created, moved or deleted (directory listing and the old store's bytes unchanged).
+3. Same second twice with an existing file → "-2" suffix.
+4. Invalid saved names ("../x.store", "a/b.store", "", "default.store-wal") are ignored → default URL.
+5. `earlierStores` lists `default.store` (and an older fresh store) but not the active one, newest first.
+6. End to end: a garbage `default.store` → `Database.open` fails; `startFresh` → opening the new URL succeeds; the
+   garbage file is byte-identical afterwards and listed by `earlierStores`.
+7. `archive` (existing tests, including the concurrent one) still pass.
+
+### Acceptance (added)
+
+- `grep -n "moveAside\|cleanup-pending\|finishPendingCleanups\|verifyIdentical\|removalHook\|\.partial\|Recovered" -r App/Sources App/Tests`
+  → none.
+- `grep -rn "removeItem" App/Sources/Models/Database*.swift` → only temp-directory zip housekeeping, never a store file.

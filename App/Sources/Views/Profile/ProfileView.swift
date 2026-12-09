@@ -195,6 +195,8 @@ struct SettingsView: View {
     @AppStorage(HealthSync.enabledKey) private var healthEnabled = false
     @AppStorage(AppearanceMode.key) private var appearance: AppearanceMode = AppearanceMode.defaultValue
     @AppStorage(Haptics.enabledKey) private var hapticsEnabled = true
+    /// Whether Start fresh has left earlier databases behind; then "delete" only means the current one.
+    @State private var hasEarlierDatabases = false
 
     var body: some View {
         ScrollView {
@@ -319,7 +321,7 @@ struct SettingsView: View {
                 }
                 #endif
 
-                Button("Delete all data") { confirmReset() }
+                Button(hasEarlierDatabases ? "Clear current database" : "Delete all data") { confirmReset() }
                     .buttonStyle(PrimaryButtonStyle(fill: Theme.Plate.red.opacity(0.16), text: Theme.Plate.red))
             }
             .padding(16)
@@ -328,11 +330,15 @@ struct SettingsView: View {
         .background(Theme.ink)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .task { hasEarlierDatabases = !DatabaseLocation.earlierStores().isEmpty }
     }
 
     private func confirmReset() {
-        overlay.confirm("Delete all your data?", message: "Every workout, routine, measurement, photo and custom exercise. This can't be undone.",
-                        confirm: "Delete everything", destructive: true) {
+        let scoped = hasEarlierDatabases
+        overlay.confirm(scoped ? "Clear the current database?" : "Delete all your data?",
+                        message: scoped ? "Deletes everything in the current database. Earlier databases in Settings › Data are kept. This can't be undone."
+                                        : "Every workout, routine, measurement, photo and custom exercise. This can't be undone.",
+                        confirm: scoped ? "Clear current database" : "Delete everything", destructive: true) {
             session.discard()
             try? context.delete(model: Workout.self)
             try? context.delete(model: Routine.self)
@@ -343,7 +349,7 @@ struct SettingsView: View {
             UserDefaults.standard.removeObject(forKey: RoutineFolders.key)
             context.saveOrLog()
             catalog.reloadCustom(from: context)
-            overlay.toast("All data deleted", icon: "trash")
+            overlay.toast(scoped ? "Current database cleared" : "All data deleted", icon: "trash")
         }
     }
 }

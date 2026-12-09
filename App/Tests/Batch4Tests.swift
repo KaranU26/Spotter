@@ -14,8 +14,8 @@ private func gregorian(firstWeekday: Int = 2, zone: String = "UTC") -> Calendar 
     return calendar
 }
 
-private func utc(_ y: Int, _ m: Int, _ d: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
-    gregorian().date(from: DateComponents(year: y, month: m, day: d, hour: hour, minute: minute))!
+private func utc(_ y: Int, _ m: Int, _ d: Int, _ hour: Int = 0, _ minute: Int = 0, _ second: Int = 0) -> Date {
+    gregorian().date(from: DateComponents(year: y, month: m, day: d, hour: hour, minute: minute, second: second))!
 }
 
 private func tempDirectory() throws -> URL {
@@ -49,6 +49,24 @@ private func openFixture() throws -> (container: ModelContainer, url: URL) {
 
 @MainActor
 private final class Counter { var events: [String] = [] }
+
+/// Holds callers in `wait()` until `open()`, whichever happens first.
+@MainActor
+private final class Gate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func open() {
+        isOpen = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
 
 private func memoryContainer() throws -> ModelContainer {
     try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
@@ -204,12 +222,12 @@ struct MigrationTests {
     }
 
     @Test func theExplicitStoreURLIsSwiftDatasDefault() {
-        #expect(Database.defaultStoreURL.standardizedFileURL.resolvingSymlinksInPath()
+        #expect(DatabaseLocation.defaultStoreURL.standardizedFileURL.resolvingSymlinksInPath()
                 == ModelConfiguration().url.standardizedFileURL.resolvingSymlinksInPath())
     }
 }
 
-// MARK: - DatabaseFiles
+// MARK: - Database files and location
 
 @MainActor
 @Suite("Database files")
@@ -231,26 +249,14 @@ struct DatabaseFilesTests {
         #expect(Set(DatabaseFiles.items(for: store).map(\.lastPathComponent)) == ["x.store", "x.store-wal", "x.store-shm", ".x_SUPPORT"])
     }
 
-    @Test func moveAsideThenListThenArchive() throws {
-        let (directory, store) = try fakeStore()
+    @Test func archiveZipsEveryItemAndLeavesTheOriginals() throws {
+        let (_, store) = try fakeStore()
         let zip = try DatabaseFiles.archive(DatabaseFiles.items(for: store), now: utc(2026, 12, 4, 9, 30), timeZone: TimeZone(identifier: "UTC")!)
         #expect(zip.pathExtension == "zip")
         #expect(zip.lastPathComponent == "Spotter database 2026-12-04 0930.zip")
         let size = try #require(try FileManager.default.attributesOfItem(atPath: zip.path(percentEncoded: false))[.size] as? Int)
         #expect(size > 0)
-
-        let folder = try DatabaseFiles.moveAside(storeURL: store, now: utc(2026, 12, 4, 9, 30), timeZone: TimeZone(identifier: "UTC")!)
-        #expect(folder.lastPathComponent == "2026-12-04-093000")
-        #expect(folder.deletingLastPathComponent().lastPathComponent == "Recovered")
-        #expect(DatabaseFiles.items(for: store).isEmpty)
-        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)))
-                == ["x.store", "x.store-wal", "x.store-shm", ".x_SUPPORT"])
-        #expect(DatabaseFiles.recoveredBackups(storeURL: store).map(\.lastPathComponent) == ["2026-12-04-093000"])
-        #expect(DatabaseFiles.date(ofBackup: folder, timeZone: TimeZone(identifier: "UTC")!) == utc(2026, 12, 4, 9, 30))
-
-        // Nothing left to move now.
-        #expect(throws: (any Error).self) { try DatabaseFiles.moveAside(storeURL: store) }
-        withExtendedLifetime(directory) {}
+        #expect(DatabaseFiles.items(for: store).count == 4)
     }
 
     @Test func archivingNothingThrows() {
@@ -277,88 +283,187 @@ struct DatabaseFilesTests {
             }
         }
     }
+}
 
-    private struct Boom: Error {}
+@MainActor
+@Suite("Database location")
+struct DatabaseLocationTests {
+    private func freshDefaults() -> UserDefaults { UserDefaults(suiteName: "batch4-\(UUID().uuidString)")! }
 
-    private func contents(_ directory: URL) -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false))) ?? []).sorted()
+    private func snapshot(_ directory: URL) throws -> [String: Data] {
+        var result: [String: Data] = [:]
+        for name in try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)) {
+            result[name] = try? Data(contentsOf: directory.appending(path: name))
+        }
+        return result
     }
 
-    @Test func aFailureAfterAnyCopyLeavesTheOriginalsAndNoBackup() throws {
-        for failAfter in 1...4 {
-            let (directory, store) = try fakeStore()
-            var hooks = DatabaseFiles.Hooks()
-            hooks.afterCopy = { if $0 == failAfter { throw Boom() } }
-            #expect(throws: Boom.self) { try DatabaseFiles.moveAside(storeURL: store, hooks: hooks) }
-            #expect(DatabaseFiles.items(for: store).count == 4, "failing after copy \(failAfter)")
-            #expect(DatabaseFiles.recoveredBackups(storeURL: store).isEmpty)
-            // The staging folder is gone too.
-            #expect(contents(directory.appending(path: "Recovered")).isEmpty)
+    @Test func withNothingSavedTheDefaultStoreIsActive() throws {
+        let directory = try tempDirectory()
+        #expect(DatabaseLocation.activeStoreURL(defaults: freshDefaults(), directory: directory) == directory.appending(path: "default.store"))
+        #expect(DatabaseLocation.activeStoreURL(defaults: freshDefaults()) == DatabaseLocation.defaultStoreURL)
+    }
+
+    @Test func startFreshOnlyWritesTheSetting() throws {
+        let directory = try tempDirectory()
+        let old = directory.appending(path: "default.store")
+        try Data("old data".utf8).write(to: old)
+        let defaults = freshDefaults()
+        let before = try snapshot(directory)
+
+        let url = DatabaseLocation.startFresh(now: utc(2026, 12, 7, 15, 4, 5), defaults: defaults, directory: directory)
+        #expect(url == directory.appending(path: "fresh-20261207-150405.store"))
+        #expect(DatabaseLocation.activeStoreURL(defaults: defaults, directory: directory) == url)
+        #expect(try snapshot(directory) == before, "no file was created, moved or deleted")
+    }
+
+    @Test func theSameSecondTwiceGetsACounter() throws {
+        let directory = try tempDirectory()
+        let defaults = freshDefaults()
+        let now = utc(2026, 12, 7, 15, 4, 5)
+        let first = DatabaseLocation.startFresh(now: now, defaults: defaults, directory: directory)
+        try Data("x".utf8).write(to: first)
+        let second = DatabaseLocation.startFresh(now: now, defaults: defaults, directory: directory)
+        #expect(second.lastPathComponent == "fresh-20261207-150405-2.store")
+        try Data("x".utf8).write(to: second)
+        #expect(DatabaseLocation.startFresh(now: now, defaults: defaults, directory: directory).lastPathComponent == "fresh-20261207-150405-3.store")
+    }
+
+    @Test func invalidSavedNamesAreIgnored() throws {
+        let directory = try tempDirectory()
+        for bad in ["../x.store", "a/b.store", "", "default.store-wal", "default.store", "fresh-1.store", "fresh-20261207-150405.store/../x"] {
+            let defaults = freshDefaults()
+            defaults.set(bad, forKey: DatabaseLocation.activeKey)
+            #expect(DatabaseLocation.activeStoreURL(defaults: defaults, directory: directory) == directory.appending(path: "default.store"),
+                    "saved name \"\(bad)\"")
+        }
+        let good = freshDefaults()
+        good.set("fresh-20261207-150405-2.store", forKey: DatabaseLocation.activeKey)
+        #expect(DatabaseLocation.activeStoreURL(defaults: good, directory: directory).lastPathComponent == "fresh-20261207-150405-2.store")
+    }
+
+    @Test func earlierStoresListsEverythingButTheActiveOneNewestFirst() throws {
+        let directory = try tempDirectory()
+        let defaults = freshDefaults()
+        func make(_ name: String, created: Date) throws {
+            let url = directory.appending(path: name)
+            try Data(name.utf8).write(to: url)
+            try FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path(percentEncoded: false))
+        }
+        try make("default.store", created: utc(2026, 1, 1))
+        try make("fresh-20260601-000000.store", created: utc(2026, 6, 1))
+        try make("fresh-20261207-150405.store", created: utc(2026, 12, 7))
+        try make("default.store-wal", created: utc(2026, 12, 8))     // a sidecar, not a store
+        try make("notes.txt", created: utc(2026, 12, 9))
+
+        defaults.set("fresh-20261207-150405.store", forKey: DatabaseLocation.activeKey)
+        let earlier = DatabaseLocation.earlierStores(defaults: defaults, directory: directory)
+        #expect(earlier.map { $0.url.lastPathComponent } == ["fresh-20260601-000000.store", "default.store"])
+        #expect(earlier.first?.date == utc(2026, 6, 1))
+
+        // With nothing active-saved, the default store is the active one and so isn't listed.
+        let none = DatabaseLocation.earlierStores(defaults: freshDefaults(), directory: directory)
+        #expect(none.map { $0.url.lastPathComponent } == ["fresh-20261207-150405.store", "fresh-20260601-000000.store"])
+    }
+
+    private func write(_ name: String, in directory: URL, created: Date? = nil) throws {
+        let url = directory.appending(path: name)
+        try Data(name.utf8).write(to: url)
+        if let created {
+            try FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path(percentEncoded: false))
         }
     }
 
-    @Test func aFailureWhileRemovingOriginalsLeavesACompleteMarkedBackupAndTheNextOpenFinishesTheCleanup() throws {
-        for failAfter in 1...3 {
-            let (directory, store) = try fakeStore()
-            var hooks = DatabaseFiles.Hooks()
-            hooks.afterRemove = { if $0 == failAfter { throw Boom() } }
-            #expect(throws: (any Error).self) { try DatabaseFiles.moveAside(storeURL: store, hooks: hooks) }
-            let backup = try #require(DatabaseFiles.recoveredBackups(storeURL: store).first)
-            #expect(Set(contents(backup)) == ["x.store", "x.store-wal", "x.store-shm", ".x_SUPPORT", ".cleanup-pending"])
-            #expect(FileManager.default.fileExists(atPath: store.path(percentEncoded: false)), "the main store goes last")
+    @Test func aMissingMainFileWithSurvivorsFailsToOpenAndNothingIsCreated() throws {
+        let directory = try tempDirectory()
+        try write("default.store-wal", in: directory)
+        try write("default.store-shm", in: directory)
+        let url = directory.appending(path: "default.store")
+        switch Database.open(url: url) {
+        case .success: Issue.record("Opened an empty database beside surviving companions")
+        case let .failure(failure):
+            #expect(failure.summary == "Part of your workout database is missing.")
+            #expect(failure.details.contains("default.store-wal") && failure.details.contains("default.store-shm"))
+        }
+        #expect(!FileManager.default.fileExists(atPath: url.path(percentEncoded: false)), "no main file was created")
+        #expect(DatabaseFiles.items(for: url).map(\.lastPathComponent).sorted() == ["default.store-shm", "default.store-wal"])
+    }
 
-            // The next open finishes the removal first, then opens an empty store.
-            switch Database.open(url: store) {
-            case let .success(container):
-                #expect(try container.mainContext.fetchCount(FetchDescriptor<Workout>()) == 0)
-            case let .failure(failure):
-                Issue.record("Open after interrupted cleanup failed: \(failure.details)")
-            }
-            // SwiftData makes its own (empty) support folder; the old one's contents are gone.
-            #expect(!FileManager.default.fileExists(atPath: directory.appending(path: ".x_SUPPORT/a").path(percentEncoded: false)))
-            for (sidecar, old) in [("x.store-shm", "shm"), ("x.store-wal", "wal")] {
-                let url = directory.appending(path: sidecar)
-                let current = try? Data(contentsOf: url)
-                #expect(current != Data(old.utf8), "\(sidecar) from the old store is gone")
-            }
-            // x.store is now SwiftData's new database, not the old fake one.
-            #expect(try Data(contentsOf: store) != Data("db".utf8))
-            let after = try #require(DatabaseFiles.recoveredBackups(storeURL: store).first)
-            #expect(Set(contents(after)) == ["x.store", "x.store-wal", "x.store-shm", ".x_SUPPORT"])
-            #expect(try Data(contentsOf: after.appending(path: "x.store")) == Data("db".utf8))
-            #expect(try Data(contentsOf: after.appending(path: "x.store-wal")) == Data("wal".utf8))
+    @Test func aSurvivingSupportFolderAlsoCountsAsPartOfTheDatabase() throws {
+        let directory = try tempDirectory()
+        let support = directory.appending(path: ".default_SUPPORT")
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        if case .success = Database.open(url: directory.appending(path: "default.store")) {
+            Issue.record("Opened an empty database beside a surviving support folder")
         }
     }
 
-    @Test func theMainStoreIsRemovedLast() throws {
-        let (_, store) = try fakeStore()
-        var seen: [Bool] = []
-        var hooks = DatabaseFiles.Hooks()
-        hooks.afterRemove = { _ in seen.append(FileManager.default.fileExists(atPath: store.path(percentEncoded: false))) }
-        _ = try DatabaseFiles.moveAside(storeURL: store, hooks: hooks)
-        #expect(seen == [true, true, true, false])
+    @Test func aWhollyAbsentFamilyOpensAnEmptyDatabase() throws {
+        let directory = try tempDirectory()
+        switch Database.open(url: directory.appending(path: "default.store")) {
+        case let .success(container): #expect(try container.mainContext.fetchCount(FetchDescriptor<Workout>()) == 0)
+        case let .failure(failure): Issue.record("A new database didn't open: \(failure.details)")
+        }
     }
 
-    @Test func leftoverPartialFoldersAreCleanedAndIgnored() throws {
-        let (directory, store) = try fakeStore()
-        let partial = directory.appending(path: "Recovered/2026-12-04-093000.partial")
-        try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: true)
-        try Data("half".utf8).write(to: partial.appending(path: "x.store"))
-        #expect(DatabaseFiles.recoveredBackups(storeURL: store).isEmpty)
-        DatabaseFiles.removePartialBackups(storeURL: store)
-        #expect(!FileManager.default.fileExists(atPath: partial.path(percentEncoded: false)))
-        #expect(DatabaseFiles.items(for: store).count == 4)
-
-        // Database.open does it too, before touching SwiftData.
-        let again = directory.appending(path: "Recovered/2026-12-05-000000.partial")
-        try FileManager.default.createDirectory(at: again, withIntermediateDirectories: true)
-        _ = Database.open(url: directory.appending(path: "other.store"))
-        #expect(!FileManager.default.fileExists(atPath: again.path(percentEncoded: false)))
+    @Test func startFreshSkipsANameWhoseCompanionsSurvive() throws {
+        let directory = try tempDirectory()
+        let defaults = freshDefaults()
+        let now = utc(2026, 12, 7, 15, 4, 5)
+        try write("fresh-20261207-150405.store-wal", in: directory)
+        #expect(DatabaseLocation.startFresh(now: now, defaults: defaults, directory: directory).lastPathComponent
+                == "fresh-20261207-150405-2.store")
+        try FileManager.default.createDirectory(at: directory.appending(path: ".fresh-20261207-150405-2_SUPPORT"), withIntermediateDirectories: true)
+        #expect(DatabaseLocation.startFresh(now: now, defaults: defaults, directory: directory).lastPathComponent
+                == "fresh-20261207-150405-3.store")
     }
 
-    @Test func resaveKeepsTheOldCopyWhenItCantBeDeleted() {
-        #expect(HealthSync.resaveStep(deletedOld: true) == .saveReplacement)
-        #expect(HealthSync.resaveStep(deletedOld: false) == .keepOldCopy)
+    @Test func earlierStoresListsADatabaseWhoseMainFileIsGoneOncePerFamily() throws {
+        let directory = try tempDirectory()
+        let defaults = freshDefaults()
+        defaults.set("fresh-20261207-150405.store", forKey: DatabaseLocation.activeKey)
+        try write("default.store-wal", in: directory, created: utc(2026, 3, 1))
+        try write("default.store-shm", in: directory, created: utc(2026, 3, 2))
+        try write("fresh-20260601-000000.store", in: directory, created: utc(2026, 6, 1))
+        try write("fresh-20260601-000000.store-wal", in: directory, created: utc(2026, 6, 5))
+        try write("fresh-20261207-150405.store-wal", in: directory)   // the active store's own companion
+
+        let earlier = DatabaseLocation.earlierStores(defaults: defaults, directory: directory)
+        #expect(earlier.map { $0.url.lastPathComponent } == ["fresh-20260601-000000.store", "default.store"])
+        #expect(earlier[0].date == utc(2026, 6, 1), "dated by the main file when it exists")
+        #expect(earlier[1].date == utc(2026, 3, 2), "dated by the newest survivor when the main file is gone")
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "default.store").path(percentEncoded: false)))
+    }
+
+    @Test func sharingASurvivingFamilyArchivesWhateverExists() throws {
+        let directory = try tempDirectory()
+        try write("default.store-wal", in: directory)
+        try write("default.store-shm", in: directory)
+        let items = DatabaseFiles.items(for: directory.appending(path: "default.store"))
+        let zip = try DatabaseFiles.archive(items)
+        defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
+        #expect(FileManager.default.fileExists(atPath: zip.path(percentEncoded: false)))
+    }
+
+    @Test func aBrokenStoreIsLeftAloneWhenStartingFresh() throws {
+        let directory = try tempDirectory()
+        let broken = directory.appending(path: "default.store")
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        for i in bytes.indices { bytes[i] = UInt8.random(in: 0...255) }
+        try Data(bytes).write(to: broken)
+        let defaults = freshDefaults()
+
+        switch Database.open(url: DatabaseLocation.activeStoreURL(defaults: defaults, directory: directory)) {
+        case .success: Issue.record("A corrupt store opened")
+        case .failure: break
+        }
+        let fresh = DatabaseLocation.startFresh(now: utc(2026, 12, 7, 15, 4, 5), defaults: defaults, directory: directory)
+        switch Database.open(url: fresh) {
+        case let .success(container): #expect(try container.mainContext.fetchCount(FetchDescriptor<Workout>()) == 0)
+        case let .failure(failure): Issue.record("The fresh store didn't open: \(failure.details)")
+        }
+        #expect(try Data(contentsOf: broken) == Data(bytes), "the old file is byte-identical")
+        #expect(DatabaseLocation.earlierStores(defaults: defaults, directory: directory).map { $0.url.lastPathComponent } == ["default.store"])
     }
 }
 
@@ -515,26 +620,49 @@ struct HealthHelperTests {
         #expect(without[HKMetadataKeySyncIdentifier] == nil && without[HKMetadataKeySyncVersion] == nil)
     }
 
-    @Test func operationsForOneKeyRunInOrderAndDifferentKeysDontWait() async {
-        let chains = OperationChains<Int>()
-        let log = Counter()
-        // Slow first operation for key 1; the second must still finish after it. Main-actor tasks start in the order
-        // they're created (`async let` children don't), so the calls reach `run` in this order, as in the app.
-        let slow = Task {
-            await chains.run(1) {
-                for _ in 0..<20 { await Task.yield() }
-                log.events.append("slow")
-                return 1
-            }
-        }
-        let queued = Task { await chains.run(1) { log.events.append("queued"); return 2 } }
-        let other = Task { await chains.run(2) { log.events.append("other"); return 3 } }
-        let results = await (slow.value, queued.value, other.value)
-        #expect(results == (1, 2, 3))
-        #expect(log.events.firstIndex(of: "slow")! < log.events.firstIndex(of: "queued")!)
-        #expect(log.events.firstIndex(of: "other")! < log.events.firstIndex(of: "slow")!)
-        #expect(chains.activeCount == 0)
+    @Test func resaveKeepsTheOldCopyWhenItCantBeDeleted() {
+        #expect(HealthSync.resaveStep(deletedOld: false) == .keepOldCopy)
+        #expect(HealthSync.resaveStep(deletedOld: true) == .saveReplacement)
     }
+
+    #if DEBUG
+    // `depth(_:)` exists only in Debug builds.
+    @Test func operationsForOneKeyRunInOrderAndDifferentKeysDontWait() async {
+        // Deterministic: gates, not timing. Repeated to show it's stable.
+        for _ in 0..<25 {
+            let chains = OperationChains<Int>()
+            let log = Counter()
+            let entered = Gate(), hold = Gate()
+
+            let first = Task { @MainActor in
+                await chains.run(1) {
+                    entered.open()
+                    await hold.wait()
+                    log.events.append("key1-first")
+                    return 1
+                }
+            }
+            await entered.wait()   // the first operation is now running and held
+
+            let second = Task { @MainActor in
+                await chains.run(1) { log.events.append("key1-second"); return 2 }
+            }
+            while chains.depth(1) < 2 { await Task.yield() }   // the second is queued behind the first
+
+            let other = await chains.run(2) { log.events.append("key2"); return 3 }
+            #expect(other == 3)
+            #expect(log.events == ["key2"], "key 2 finished while key 1's first operation was held")
+            #expect(chains.activeCount == 1)
+
+            hold.open()
+            let results = await (first.value, second.value)
+            #expect(results == (1, 2))
+            #expect(log.events == ["key2", "key1-first", "key1-second"])
+            #expect(chains.activeCount == 0)
+            #expect(chains.depth(1) == 0)
+        }
+    }
+    #endif
 
     @Test func inFlightRejectsASecondBeginUntilEnded() {
         var flight = InFlight<Int>()

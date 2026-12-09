@@ -33,27 +33,23 @@ enum AppServices {
         return state
     }
 
-    /// Moves the current store aside (`DatabaseFiles.moveAside`) and opens a fresh one. Throws if the move fails;
-    /// `state` is then unchanged.
+    /// Switches to a new, empty store file (`DatabaseLocation.startFresh`) and opens it. The old database files are
+    /// left exactly as they are; only the saved name of the active store changes.
     @discardableResult
-    static func startFresh() async throws -> State {
+    static func startFresh() -> State {
         #if DEBUG
         let simulating = Database.simulateFailure
         Database.simulateFailure = false
+        if !simulating { DatabaseLocation.startFresh() }
         #else
-        let simulating = false
+        DatabaseLocation.startFresh()
         #endif
-        if !simulating {
-            // Copying and checking a large photo folder must not block the main actor.
-            let url = Database.defaultStoreURL
-            _ = try await Task.detached { try DatabaseFiles.moveAside(storeURL: url) }.value
-        }
         state = load()
         return state
     }
 
     private static func load() -> State {
-        switch Database.open() {
+        switch Database.open(url: DatabaseLocation.activeStoreURL()) {
         case let .failure(failure):
             return .failed(failure)
         case let .success(container):

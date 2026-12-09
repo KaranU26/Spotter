@@ -251,12 +251,26 @@ struct InFlight<Key: Hashable> {
 final class OperationChains<Key: Hashable> {
     private var tails: [Key: (id: UUID, task: Task<Void, Never>)] = [:]
 
+    #if DEBUG
+    private var depths: [Key: Int] = [:]
+
+    /// Operations for `key` queued or running. Only the ordering test needs it, so it isn't compiled into Release.
+    func depth(_ key: Key) -> Int { depths[key] ?? 0 }
+    #endif
+
     /// Keys with operations still queued or running.
     var activeCount: Int { tails.count }
 
     func run<T: Sendable>(_ key: Key, _ operation: @escaping @MainActor () async -> T) async -> T {
         let previous = tails[key]?.task
         let id = UUID()
+        #if DEBUG
+        depths[key, default: 0] += 1
+        defer {
+            depths[key, default: 1] -= 1
+            if depths[key] == 0 { depths[key] = nil }
+        }
+        #endif
         let work = Task { @MainActor () -> T in
             await previous?.value
             return await operation()
