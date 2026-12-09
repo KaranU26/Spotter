@@ -112,3 +112,6 @@ it there, not in Xcode's Signing tab, because `xcodegen` rewrites the project. T
 developer account in Xcode → Settings → Accounts, connect the iPhone (iOS 26.1 or later), turn on Settings → Privacy
 & Security → Developer Mode, then `cd App && xcodegen && open Lift.xcodeproj`, pick the phone and Run. If you change
 the bundle IDs, change the App Group in `App/project.yml` and `WidgetSnapshot.appGroup` to match.
+
+Xcode Cloud: the project isn't committed, so `App/ci_scripts/ci_post_clone.sh` installs XcodeGen and generates
+`App/Lift.xcodeproj` after each clone. Xcode Cloud sets the build number itself.
