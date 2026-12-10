@@ -16,7 +16,7 @@ settings:
     # iPhone only. XcodeGen's target presets override this with "1,2", so each target sets it again below.
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "0.2"
-    CURRENT_PROJECT_VERSION: "2"
+    CURRENT_PROJECT_VERSION: "3"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 343VM49F7W
 targets:
@@ -42,6 +42,8 @@ targets:
     info:
       path: Config/Lift-Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CADisableMinimumFrameDurationOnPhone: true
         CFBundleURLTypes:
           - CFBundleURLName: com.kubhi.spotter
@@ -98,6 +100,8 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Spotter
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
