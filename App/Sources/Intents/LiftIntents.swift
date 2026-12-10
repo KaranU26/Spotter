@@ -50,7 +50,7 @@ nonisolated struct RoutineQuery: EntityQuery, EntityStringQuery {
 /// "Start a workout in Spotter", "Start Push Day in Spotter"
 struct StartWorkoutIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Workout"
-    static let description = IntentDescription("Starts an empty workout, or one of your routines, in Lift.")
+    static let description = IntentDescription("Starts an empty workout, or one of your routines, in Spotter.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Routine")
@@ -80,7 +80,8 @@ struct StartWorkoutIntent: AppIntent {
 /// "Log my weight in Spotter"
 struct LogBodyWeightIntent: AppIntent {
     static let title: LocalizedStringResource = "Log Body Weight"
-    static let description = IntentDescription("Adds a weigh-in to Lift (and Apple Health, if syncing is on).")
+    // App Store processing rejects intent descriptions that contain "Apple" (ITMS-90626), so this says "the Health app".
+    static let description = IntentDescription("Adds a weigh-in to Spotter (and the Health app, if syncing is on).")
 
     @Parameter(title: "Weight", unit: .kilograms)
     var weight: Measurement<UnitMass>
